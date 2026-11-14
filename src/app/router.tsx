@@ -6,8 +6,11 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { AppShellLayout } from '@/app/shell/AppShellLayout';
-import { LoginPlaceholder } from '@/app/shell/LoginPlaceholder';
 import { WavePlaceholderPage } from '@/app/shell/WavePlaceholderPage';
+import { GroupsAdminPage } from '@/features/identity/pages/GroupsAdminPage';
+import { LoginPage } from '@/features/identity/pages/LoginPage';
+import { ProfilePage } from '@/features/identity/pages/ProfilePage';
+import { UsersAdminPage } from '@/features/identity/pages/UsersAdminPage';
 import { AdminGuard } from '@/shared/auth/AdminGuard';
 import { requireAuth } from '@/shared/auth/requireAuth';
 import { sessionStore } from '@/shared/auth/sessionStore';
@@ -35,7 +38,7 @@ const loginRoute = createRoute({
       throw redirect({ to: '/flatplan' });
     }
   },
-  component: LoginPlaceholder,
+  component: () => <LoginPage onLoginSuccess={() => void router.navigate({ to: '/flatplan' })} />,
 });
 
 const appLayoutRoute = createRoute({
@@ -94,12 +97,7 @@ const advertisingRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/profile',
-  component: () => (
-    <WavePlaceholderPage
-      title="Perfil y preferencias"
-      description="Las preferencias personales del usuario (F01) se habilitarán en C1."
-    />
-  ),
+  component: () => <ProfilePage />,
 });
 
 const adminUsersRoute = createRoute({
@@ -107,7 +105,7 @@ const adminUsersRoute = createRoute({
   path: '/admin/users',
   component: () => (
     <AdminGuard>
-      <WavePlaceholderPage title="Usuarios" description="ABM de usuarios (F01) en C1." />
+      <UsersAdminPage />
     </AdminGuard>
   ),
 });
@@ -117,7 +115,7 @@ const adminGroupsRoute = createRoute({
   path: '/admin/groups',
   component: () => (
     <AdminGuard>
-      <WavePlaceholderPage title="Grupos" description="ABM de grupos (F01) en C1." />
+      <GroupsAdminPage />
     </AdminGuard>
   ),
 });
