@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { AppShellLayout } from '@/app/shell/AppShellLayout';
 import { WavePlaceholderPage } from '@/app/shell/WavePlaceholderPage';
+import { EditorialAdminPage } from '@/features/editorial/pages/EditorialAdminPage';
 import { GroupsAdminPage } from '@/features/identity/pages/GroupsAdminPage';
 import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
@@ -125,10 +126,7 @@ const adminEditorialRoute = createRoute({
   path: '/admin/editorial',
   component: () => (
     <AdminGuard>
-      <WavePlaceholderPage
-        title="Estructura editorial"
-        description="Marcas, canales, ejemplares y secciones (F02) en C1."
-      />
+      <EditorialAdminPage />
     </AdminGuard>
   ),
 });
