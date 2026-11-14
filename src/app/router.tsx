@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { AppShellLayout } from '@/app/shell/AppShellLayout';
 import { WavePlaceholderPage } from '@/app/shell/WavePlaceholderPage';
+import { AuditLogsPage } from '@/features/audit/pages/AuditLogsPage';
 import { EditorialAdminPage } from '@/features/editorial/pages/EditorialAdminPage';
 import { GroupsAdminPage } from '@/features/identity/pages/GroupsAdminPage';
 import { LoginPage } from '@/features/identity/pages/LoginPage';
@@ -136,7 +137,7 @@ const adminAuditRoute = createRoute({
   path: '/admin/audit',
   component: () => (
     <AdminGuard>
-      <WavePlaceholderPage title="Auditoría" description="Registro de auditoría (F04) en C1." />
+      <AuditLogsPage />
     </AdminGuard>
   ),
 });
