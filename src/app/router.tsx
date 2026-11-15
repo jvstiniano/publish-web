@@ -6,7 +6,9 @@ import {
   redirect,
 } from '@tanstack/react-router';
 import { AppShellLayout } from '@/app/shell/AppShellLayout';
-import { WavePlaceholderPage } from '@/app/shell/WavePlaceholderPage';
+import { AdvertisingPage } from '@/features/advertising/pages/AdvertisingPage';
+import { AssetsPage } from '@/features/assets/pages/AssetsPage';
+import { DossiersPage } from '@/features/assets/pages/DossiersPage';
 import { AuditLogsPage } from '@/features/audit/pages/AuditLogsPage';
 import { EditorialAdminPage } from '@/features/editorial/pages/EditorialAdminPage';
 import { FlatplanPage } from '@/features/flatplan/pages/FlatplanPage';
@@ -64,34 +66,19 @@ const flatplanRoute = createRoute({
 const assetsRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/assets',
-  component: () => (
-    <WavePlaceholderPage
-      title="Activos"
-      description="El editor estructurado y la gestión de activos (F08) se implementarán en la etapa C3."
-    />
-  ),
+  component: () => <AssetsPage />,
 });
 
 const dossiersRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/dossiers',
-  component: () => (
-    <WavePlaceholderPage
-      title="Dossiers"
-      description="La gestión de dossiers y tareas editoriales (F08) se implementará en la etapa C3."
-    />
-  ),
+  component: () => <DossiersPage />,
 });
 
 const advertisingRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/advertising',
-  component: () => (
-    <WavePlaceholderPage
-      title="Reservas publicitarias"
-      description="La pauta comercial y grilla de área útil (F10) se implementarán en la etapa C3."
-    />
-  ),
+  component: () => <AdvertisingPage />,
 });
 
 const profileRoute = createRoute({
