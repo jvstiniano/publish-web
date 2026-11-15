@@ -16,16 +16,19 @@ import {
 } from '@mantine/core';
 import {
   IconAd2,
+  IconAdjustmentsHorizontal,
   IconArticle,
   IconBuilding,
   IconClock,
   IconFolders,
+  IconGitBranch,
   IconHistory,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconLogout,
   IconNotebook,
   IconSettings,
+  IconShieldLock,
   IconUser,
   IconUsers,
   IconUsersGroup,
@@ -187,6 +190,9 @@ export function AppShellLayout() {
 
   const adminNav: NavItem[] = [
     { to: '/admin/editorial', label: t('nav.editorial'), icon: IconBuilding },
+    { to: '/admin/workflow', label: t('nav.workflow'), icon: IconGitBranch },
+    { to: '/admin/properties', label: t('nav.properties'), icon: IconAdjustmentsHorizontal },
+    { to: '/admin/access-profiles', label: t('nav.accessProfiles'), icon: IconShieldLock },
     { to: '/admin/users', label: t('nav.users'), icon: IconUsers },
     { to: '/admin/groups', label: t('nav.groups'), icon: IconUsersGroup },
     { to: '/admin/audit', label: t('nav.audit'), icon: IconHistory },

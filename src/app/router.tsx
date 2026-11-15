@@ -9,10 +9,13 @@ import { AppShellLayout } from '@/app/shell/AppShellLayout';
 import { WavePlaceholderPage } from '@/app/shell/WavePlaceholderPage';
 import { AuditLogsPage } from '@/features/audit/pages/AuditLogsPage';
 import { EditorialAdminPage } from '@/features/editorial/pages/EditorialAdminPage';
+import { FlatplanPage } from '@/features/flatplan/pages/FlatplanPage';
 import { GroupsAdminPage } from '@/features/identity/pages/GroupsAdminPage';
 import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
 import { UsersAdminPage } from '@/features/identity/pages/UsersAdminPage';
+import { PropertiesAdminPage } from '@/features/properties/pages/PropertiesAdminPage';
+import { WorkflowAdminPage } from '@/features/workflow/pages/WorkflowAdminPage';
 import { AdminGuard } from '@/shared/auth/AdminGuard';
 import { requireAuth } from '@/shared/auth/requireAuth';
 import { sessionStore } from '@/shared/auth/sessionStore';
@@ -55,12 +58,7 @@ const appLayoutRoute = createRoute({
 const flatplanRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/flatplan',
-  component: () => (
-    <WavePlaceholderPage
-      title="Planillo"
-      description="El módulo visual de planillo (F06) se implementará en la etapa C2."
-    />
-  ),
+  component: () => <FlatplanPage />,
 });
 
 const assetsRoute = createRoute({
@@ -132,6 +130,36 @@ const adminEditorialRoute = createRoute({
   ),
 });
 
+const adminWorkflowRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/admin/workflow',
+  component: () => (
+    <AdminGuard>
+      <WorkflowAdminPage />
+    </AdminGuard>
+  ),
+});
+
+const adminPropertiesRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/admin/properties',
+  component: () => (
+    <AdminGuard>
+      <PropertiesAdminPage key="properties" defaultTab="properties" />
+    </AdminGuard>
+  ),
+});
+
+const adminAccessProfilesRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/admin/access-profiles',
+  component: () => (
+    <AdminGuard>
+      <PropertiesAdminPage key="profiles" defaultTab="profiles" />
+    </AdminGuard>
+  ),
+});
+
 const adminAuditRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/admin/audit',
@@ -154,6 +182,9 @@ const routeTree = rootRoute.addChildren([
     adminUsersRoute,
     adminGroupsRoute,
     adminEditorialRoute,
+    adminWorkflowRoute,
+    adminPropertiesRoute,
+    adminAccessProfilesRoute,
     adminAuditRoute,
   ]),
 ]);

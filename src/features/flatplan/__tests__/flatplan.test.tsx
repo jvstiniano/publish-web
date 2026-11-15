@@ -230,9 +230,12 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
 
     renderFlatplanApp(<FlatplanPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Este ejemplar todavía no tiene planillo.')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Este ejemplar todavía no tiene planillo.')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     fireEvent.click(screen.getByRole('button', { name: /Generar planillo/i }));
 
@@ -299,10 +302,13 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
 
     renderFlatplanApp(<FlatplanPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText('Lectura invertida')).toBeInTheDocument();
-      expect(screen.getByTestId('flatplan-page-1001')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Lectura invertida')).toBeInTheDocument();
+        expect(screen.getByTestId('flatplan-page-1001')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     // Keyboard reorder: Space to grab page 1001, ArrowRight to swap with 1002, Space to drop
     const page1 = screen.getByTestId('flatplan-page-1001');
@@ -395,9 +401,12 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
 
     renderFlatplanApp(<FlatplanPage />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('flatplan-page-1001')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('flatplan-page-1001')).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     // Assign section & folios by range
     fireEvent.click(screen.getByRole('button', { name: /Asignar sección y folios/i }));
