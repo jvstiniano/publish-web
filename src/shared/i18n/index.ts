@@ -253,6 +253,7 @@ const resources = {
         spreadLabel: 'Pliego {{from}}–{{to}}',
         keyboardHint: 'Arrastra páginas o usa Espacio para tomar/soltar, flechas para mover y Esc para cancelar.',
         grabbedAnnouncement: 'Página {{folio}} tomada. Usa flechas para mover y Espacio para soltar.',
+        editPage: 'Editar página {{order}}',
         pageDetailTitle: 'Detalle de página {{folio}}',
         pageSaved: 'Página actualizada',
         template: 'Plantilla',
@@ -345,6 +346,8 @@ const resources = {
         technicalDetail: 'Detalle técnico',
       },
       common: {
+        name: 'Nombre',
+        status: 'Estado',
         create: 'Crear',
         edit: 'Editar',
         save: 'Guardar',
@@ -615,6 +618,7 @@ const resources = {
         spreadLabel: 'Spread {{from}}–{{to}}',
         keyboardHint: 'Drag pages or press Space to grab/drop, arrow keys to move, and Esc to cancel.',
         grabbedAnnouncement: 'Grabbed page {{folio}}. Use arrow keys to move and Space to drop.',
+        editPage: 'Edit page {{order}}',
         pageDetailTitle: 'Page {{folio}} details',
         pageSaved: 'Page updated',
         template: 'Template',
@@ -707,6 +711,8 @@ const resources = {
         technicalDetail: 'Technical detail',
       },
       common: {
+        name: 'Name',
+        status: 'Status',
         create: 'Create',
         edit: 'Edit',
         save: 'Save',

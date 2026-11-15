@@ -1,0 +1,268 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  Button,
+  Drawer,
+  Group,
+  NumberInput,
+  Select,
+  Stack,
+  Switch,
+} from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
+import { applyProblemToForm } from '@/shared/api/formErrors';
+import type {
+  FlatplanRead,
+  LayoutTemplateRead,
+  PageRead,
+  PageUpdate,
+} from '@/shared/api/generated';
+import {
+  readFlatplanQueryKey,
+  updatePageMutation,
+} from '@/shared/api/generated/@tanstack/react-query.gen';
+import { ProblemAlert } from '@/shared/ui/ProblemAlert';
+
+const pageDetailSchema = z.object({
+  template_id: z.string().nullable().optional(),
+  layout_engine: z.enum(['indesign', 'designcraft', 'web_canvas']),
+  is_spread_with_next: z.boolean(),
+  is_color: z.boolean(),
+  width: z.number().positive().nullable().optional(),
+  height: z.number().positive().nullable().optional(),
+});
+
+type PageDetailFormValues = z.infer<typeof pageDetailSchema>;
+
+interface PageDetailFormProps {
+  issueId: number;
+  page: PageRead;
+  templates: Array<LayoutTemplateRead>;
+  onClose: () => void;
+}
+
+function PageDetailForm({ issueId, page, templates, onClose }: PageDetailFormProps) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  const initialEngine =
+    page.layout_engine === 'indesign' ||
+    page.layout_engine === 'designcraft' ||
+    page.layout_engine === 'web_canvas'
+      ? page.layout_engine
+      : 'web_canvas';
+
+  const {
+    control,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<PageDetailFormValues>({
+    resolver: zodResolver(pageDetailSchema),
+    defaultValues: {
+      template_id: page.template_id ? String(page.template_id) : null,
+      layout_engine: initialEngine,
+      is_spread_with_next: page.is_spread_with_next,
+      is_color: page.is_color,
+      width: page.width,
+      height: page.height,
+    },
+  });
+
+  const updateMut = useMutation({
+    ...updatePageMutation(),
+    onSuccess: (updatedPage) => {
+      setActionError(null);
+      queryClient.setQueryData<FlatplanRead>(
+        readFlatplanQueryKey({ path: { issue_id: issueId } }),
+        (prev) => {
+          if (!prev) {
+            return prev;
+          }
+          return {
+            ...prev,
+            pages: prev.pages.map((item) => (item.id === updatedPage.id ? updatedPage : item)),
+          };
+        },
+      );
+      notifications.show({ color: 'globo', message: t('flatplan.pageSaved') });
+      onClose();
+    },
+    onError: (err) => {
+      const problem = applyProblemToForm(err, setError);
+      if (problem.status !== 422) {
+        setActionError(problem);
+      }
+    },
+  });
+
+  const onSubmit = handleSubmit((values) => {
+    setActionError(null);
+    const body: PageUpdate = {
+      template_id: values.template_id ? Number(values.template_id) : null,
+      layout_engine: values.layout_engine,
+      is_spread_with_next: values.is_spread_with_next,
+      is_color: values.is_color,
+      width: values.width ?? null,
+      height: values.height ?? null,
+    };
+
+    updateMut.mutate({
+      path: { issue_id: issueId, page_id: page.id },
+      body,
+    });
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate>
+      <Stack gap="sm">
+        {actionError ? <ProblemAlert error={actionError} /> : null}
+
+        <Controller
+          name="template_id"
+          control={control}
+          render={({ field }) => (
+            <Select
+              label={t('flatplan.template')}
+              placeholder={t('flatplan.noTemplate')}
+              clearable
+              value={field.value ?? null}
+              onChange={field.onChange}
+              data={templates.map((tpl) => ({
+                value: String(tpl.id),
+                label: tpl.name,
+              }))}
+              error={errors.template_id?.message}
+            />
+          )}
+        />
+
+        <Controller
+          name="layout_engine"
+          control={control}
+          render={({ field }) => (
+            <Select
+              label={t('flatplan.layoutEngine')}
+              value={field.value}
+              onChange={(val) =>
+                field.onChange(
+                  val === 'indesign' || val === 'designcraft' ? val : 'web_canvas',
+                )
+              }
+              data={[
+                { value: 'web_canvas', label: 'Web Canvas' },
+                { value: 'indesign', label: 'InDesign' },
+                { value: 'designcraft', label: 'DesignCraft' },
+              ]}
+              error={errors.layout_engine?.message}
+            />
+          )}
+        />
+
+        <Controller
+          name="is_spread_with_next"
+          control={control}
+          render={({ field }) => (
+            <Switch
+              label={t('flatplan.isSpreadWithNext')}
+              checked={field.value}
+              onChange={(e) => field.onChange(e.currentTarget.checked)}
+            />
+          )}
+        />
+
+        <Controller
+          name="is_color"
+          control={control}
+          render={({ field }) => (
+            <Switch
+              label={t('flatplan.isColor')}
+              checked={field.value}
+              onChange={(e) => field.onChange(e.currentTarget.checked)}
+            />
+          )}
+        />
+
+        <Group grow>
+          <Controller
+            name="width"
+            control={control}
+            render={({ field }) => (
+              <NumberInput
+                label={t('flatplan.width')}
+                value={field.value ?? ''}
+                onChange={(val) => field.onChange(val === '' ? null : Number(val))}
+                error={errors.width?.message}
+              />
+            )}
+          />
+          <Controller
+            name="height"
+            control={control}
+            render={({ field }) => (
+              <NumberInput
+                label={t('flatplan.height')}
+                value={field.value ?? ''}
+                onChange={(val) => field.onChange(val === '' ? null : Number(val))}
+                error={errors.height?.message}
+              />
+            )}
+          />
+        </Group>
+
+        <Group justify="flex-end" mt="md">
+          <Button variant="default" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" loading={updateMut.isPending}>
+            {t('common.save')}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+interface PageDetailDrawerProps {
+  opened: boolean;
+  onClose: () => void;
+  issueId: number;
+  page: PageRead | null;
+  templates: Array<LayoutTemplateRead>;
+}
+
+/** Side drawer for updating individual flatplan page properties without moving page order. */
+export function PageDetailDrawer({
+  opened,
+  onClose,
+  issueId,
+  page,
+  templates,
+}: PageDetailDrawerProps) {
+  const { t } = useTranslation();
+
+  return (
+    <Drawer
+      opened={opened}
+      onClose={onClose}
+      position="right"
+      size="md"
+      title={page ? t('flatplan.pageDetailTitle', { folio: page.page_number }) : ''}
+    >
+      {opened && page ? (
+        <PageDetailForm
+          key={`${page.id}-${page.updated_at}`}
+          issueId={issueId}
+          page={page}
+          templates={templates}
+          onClose={onClose}
+        />
+      ) : null}
+    </Drawer>
+  );
+}
