@@ -52,3 +52,13 @@ body,
 .mp-mono {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
+
+.mp-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    var(--mp-border-strong) 5px,
+    var(--mp-border-strong) 6px
+  );
+}
