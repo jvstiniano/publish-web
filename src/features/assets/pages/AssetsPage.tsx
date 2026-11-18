@@ -31,6 +31,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
+import { AssetFitBar } from '@/features/assets/components/AssetFitBar';
 import { AssetLockBar } from '@/features/assets/components/AssetLockBar';
 import { AssetMetadataForm } from '@/features/assets/components/AssetMetadataForm';
 import { AssetStateTransitionBar } from '@/features/assets/components/AssetStateTransitionBar';
@@ -282,6 +283,7 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
         invalidateQueryById(queryClient, 'readAsset'),
         invalidateQueryById(queryClient, 'listAssets'),
         invalidateQueryById(queryClient, 'listVersions'),
+        invalidateQueryById(queryClient, 'readAssetFit'),
       ]);
       notifications.show({ color: 'globo', message: t('assets.assetSaved') });
     },
@@ -547,11 +549,18 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         <Text size="xs" c="dimmed" className="mp-mono">
                           {item.slugline || item.public_uid}
                         </Text>
-                        {stateObj ? (
-                          <Badge size="xs" variant="light" color="conecta">
-                            {stateObj.name}
-                          </Badge>
-                        ) : null}
+                        <Group gap={4}>
+                          {item.placed_page_range ? (
+                            <Badge size="xs" variant="outline" color="gray" className="mp-tabular">
+                              P. {item.placed_page_range}
+                            </Badge>
+                          ) : null}
+                          {stateObj ? (
+                            <Badge size="xs" variant="light" color="conecta">
+                              {stateObj.name}
+                            </Badge>
+                          ) : null}
+                        </Group>
                       </Group>
                     </Box>
                   );
@@ -718,6 +727,8 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                       paragraphs: detail.paragraph_count,
                     })}
                   </Text>
+
+                  <AssetFitBar asset={detail} />
 
                   <Tabs defaultValue="content" keepMounted={false}>
                     <Tabs.List mb="sm">

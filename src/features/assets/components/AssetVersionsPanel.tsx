@@ -79,6 +79,7 @@ export function AssetVersionsPanel({ assetId, canEdit, ensureCheckout }: AssetVe
         invalidateQueryById(queryClient, 'readAsset'),
         invalidateQueryById(queryClient, 'listVersions'),
         invalidateQueryById(queryClient, 'listAssets'),
+        invalidateQueryById(queryClient, 'readAssetFit'),
       ]);
       notifications.show({ color: 'globo', message: t('assets.versions.restored') });
     },

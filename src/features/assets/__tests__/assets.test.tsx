@@ -293,6 +293,18 @@ beforeEach(() => {
       }),
     ),
     http.get(`${API_BASE}/assets/:assetId/issues`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/assets/:assetId/fit`, ({ params }) =>
+      HttpResponse.json({
+        asset_id: Number(params.assetId),
+        word_count: 120,
+        char_count: 740,
+        line_count: 14,
+        char_capacity: null,
+        difference: null,
+        status: null,
+        frames: [],
+      }),
+    ),
     http.get(`${API_BASE}/brands/1/admins`, () => HttpResponse.json([])),
     http.get(`${API_BASE}/workflow-states/:stateId/transitions`, () => HttpResponse.json([])),
     http.post(`${API_BASE}/assets/:assetId/checkout`, ({ params }) =>

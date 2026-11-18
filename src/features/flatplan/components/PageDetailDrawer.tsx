@@ -7,6 +7,7 @@ import {
   Select,
   Stack,
   Switch,
+  Tabs,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +15,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacementsPanel';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
   FlatplanRead,
@@ -232,16 +234,20 @@ interface PageDetailDrawerProps {
   opened: boolean;
   onClose: () => void;
   issueId: number;
+  brandId?: number | null;
   page: PageRead | null;
+  allPages?: Array<PageRead>;
   templates: Array<LayoutTemplateRead>;
 }
 
-/** Side drawer for updating individual flatplan page properties without moving page order. */
+/** Side drawer for updating individual flatplan page properties and F13 placements. */
 export function PageDetailDrawer({
   opened,
   onClose,
   issueId,
+  brandId = null,
   page,
+  allPages = [],
   templates,
 }: PageDetailDrawerProps) {
   const { t } = useTranslation();
@@ -251,17 +257,34 @@ export function PageDetailDrawer({
       opened={opened}
       onClose={onClose}
       position="right"
-      size="md"
+      size="xl"
       title={page ? t('flatplan.pageDetailTitle', { folio: page.page_number }) : ''}
     >
       {opened && page ? (
-        <PageDetailForm
-          key={`${page.id}-${page.updated_at}`}
-          issueId={issueId}
-          page={page}
-          templates={templates}
-          onClose={onClose}
-        />
+        <Tabs key={`${page.id}-${page.updated_at}`} defaultValue="properties" keepMounted={false}>
+          <Tabs.List mb="md">
+            <Tabs.Tab value="properties">{t('properties.generalTab')}</Tabs.Tab>
+            <Tabs.Tab value="placements">{t('placements.tabTitle')}</Tabs.Tab>
+          </Tabs.List>
+
+          <Tabs.Panel value="properties">
+            <PageDetailForm
+              issueId={issueId}
+              page={page}
+              templates={templates}
+              onClose={onClose}
+            />
+          </Tabs.Panel>
+
+          <Tabs.Panel value="placements">
+            <PagePlacementsPanel
+              issueId={issueId}
+              brandId={brandId}
+              page={page}
+              allPages={allPages}
+            />
+          </Tabs.Panel>
+        </Tabs>
       ) : null}
     </Drawer>
   );

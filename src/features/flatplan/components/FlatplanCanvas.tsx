@@ -53,6 +53,7 @@ import {
   reorderFlatplanMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { normalizeProblem } from '@/shared/api/problem';
+import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { DEFAULT_SECTION_COLOR, ensureVisible } from '@/shared/ui/theme/color';
 
@@ -172,6 +173,15 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
     queryClient.setQueryData(readFlatplanQueryKey({ path: { issue_id: issueId } }), data);
   };
 
+  const invalidatePlacedAssetsAndFit = () => {
+    void Promise.all([
+      invalidateQueryById(queryClient, 'readAsset'),
+      invalidateQueryById(queryClient, 'listAssets'),
+      invalidateQueryById(queryClient, 'readAssetFit'),
+      invalidateQueryById(queryClient, 'listPlacements'),
+    ]);
+  };
+
   const generateMut = useMutation({
     ...generateFlatplanMutation(),
     onSuccess: (data) => {
@@ -191,6 +201,7 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
       draftIdsRef.current = null;
       setDraftPageIds(null);
       updateFlatplanCache(data);
+      invalidatePlacedAssetsAndFit();
       notifications.show({ color: 'globo', message: t('flatplan.reordered') });
     },
     onError: (err) => {
@@ -211,6 +222,7 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
     onSuccess: (data) => {
       setActionError(null);
       updateFlatplanCache(data);
+      invalidatePlacedAssetsAndFit();
       closeInsert();
       notifications.show({ color: 'globo', message: t('flatplan.spreadsInserted') });
     },
@@ -233,6 +245,7 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
     onSuccess: (data) => {
       setActionError(null);
       updateFlatplanCache(data);
+      invalidatePlacedAssetsAndFit();
       closeDelete();
       notifications.show({ color: 'globo', message: t('flatplan.spreadsDeleted') });
     },
@@ -260,6 +273,7 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
     onSuccess: (data) => {
       setActionError(null);
       updateFlatplanCache(data);
+      invalidatePlacedAssetsAndFit();
       closeAssign();
       notifications.show({ color: 'globo', message: t('flatplan.rangeAssigned') });
     },
@@ -912,7 +926,9 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
         opened={editingPageId !== null}
         onClose={() => setEditingPageId(null)}
         issueId={issueId}
+        brandId={brandId}
         page={selectedPage}
+        allPages={serverPages}
         templates={templates}
       />
     </Stack>
