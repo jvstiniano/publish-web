@@ -28,6 +28,7 @@ import {
   IconLogout,
   IconMessage2,
   IconNotebook,
+  IconSearch,
   IconSettings,
   IconShieldLock,
   IconTrash,
@@ -189,6 +190,7 @@ export function AppShellLayout() {
     { to: '/dossiers', label: t('nav.dossiers'), icon: IconFolders },
     { to: '/advertising', label: t('nav.advertising'), icon: IconAd2 },
     { to: '/annotations', label: t('nav.annotations'), icon: IconMessage2 },
+    { to: '/search', label: t('nav.search'), icon: IconSearch },
     { to: '/trash', label: t('nav.trash'), icon: IconTrash },
   ];
 

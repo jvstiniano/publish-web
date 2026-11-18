@@ -19,6 +19,7 @@ import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
 import { UsersAdminPage } from '@/features/identity/pages/UsersAdminPage';
 import { PropertiesAdminPage } from '@/features/properties/pages/PropertiesAdminPage';
+import { SearchPage } from '@/features/search/pages/SearchPage';
 import { TrashPage } from '@/features/trash/pages/TrashPage';
 import { WorkflowAdminPage } from '@/features/workflow/pages/WorkflowAdminPage';
 import { AdminGuard } from '@/shared/auth/AdminGuard';
@@ -97,6 +98,12 @@ const annotationsRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/annotations',
   component: () => <AnnotationsInboxPage />,
+});
+
+const searchRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/search',
+  component: () => <SearchPage />,
 });
 
 const trashRoute = createRoute({
@@ -191,6 +198,7 @@ const routeTree = rootRoute.addChildren([
     dossiersRoute,
     advertisingRoute,
     annotationsRoute,
+    searchRoute,
     trashRoute,
     profileRoute,
     adminUsersRoute,
