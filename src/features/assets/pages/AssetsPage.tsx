@@ -31,6 +31,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
+import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
 import { AssetFitBar } from '@/features/assets/components/AssetFitBar';
 import { AssetLockBar } from '@/features/assets/components/AssetLockBar';
 import { AssetMetadataForm } from '@/features/assets/components/AssetMetadataForm';
@@ -595,8 +596,9 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
             <ProblemAlert error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
           ) : detail ? (
             <Paper p="md" withBorder style={{ borderColor: 'var(--mp-border)' }}>
-              <form onSubmit={onSaveSubmit} noValidate>
-                <Stack gap="md">
+              <Stack gap="md">
+                <form onSubmit={onSaveSubmit} noValidate>
+                  <Stack gap="md">
                   <Group justify="space-between" align="flex-start" wrap="wrap">
                     <Group gap="xs">
                       <AssetTypeIcon assetType={detail.asset_type} size={20} />
@@ -718,6 +720,8 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                       />
                     </Grid.Col>
                   </Grid>
+                  </Stack>
+                </form>
 
                   <Text size="xs" c="dimmed" className="mp-tabular">
                     {t('assets.metricsSummary', {
@@ -739,6 +743,7 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         <Tabs.Tab value="dossier">{t('assets.tabs.dossier')}</Tabs.Tab>
                       ) : null}
                       <Tabs.Tab value="issues">{t('assets.tabs.issues')}</Tabs.Tab>
+                      <Tabs.Tab value="annotations">{t('assets.tabs.annotations')}</Tabs.Tab>
                     </Tabs.List>
 
                     <Tabs.Panel value="content">
@@ -863,9 +868,16 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         )}
                       </Stack>
                     </Tabs.Panel>
+
+                    <Tabs.Panel value="annotations">
+                      <AnnotationsPanel
+                        assetId={detail.id}
+                        assetParagraphCount={detail.paragraph_count}
+                        brandId={detail.brand_id}
+                      />
+                    </Tabs.Panel>
                   </Tabs>
                 </Stack>
-              </form>
             </Paper>
           ) : null}
         </Grid.Col>

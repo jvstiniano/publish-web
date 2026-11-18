@@ -25,6 +25,7 @@ import {
   IconBan,
   IconEdit,
   IconLayoutGridAdd,
+  IconMessage2,
   IconPlus,
   IconX,
 } from '@tabler/icons-react';
@@ -34,6 +35,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
+import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
 import { PageAdGridCanvas } from '@/features/advertising/components/PageAdGridCanvas';
 import {
   type BookingStatus,
@@ -119,6 +121,7 @@ export function AdvertisingPage() {
   const [actionError, setActionError] = useState<unknown>(null);
 
   const [editingBooking, setEditingBooking] = useState<BookingRead | null>(null);
+  const [notesBooking, setNotesBooking] = useState<BookingRead | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
 
   const flatplanQuery = useQuery({
@@ -673,6 +676,15 @@ export function AdvertisingPage() {
                                   <Button
                                     size="xs"
                                     variant="subtle"
+                                    leftSection={<IconMessage2 size={14} />}
+                                    onClick={() => setNotesBooking(booking)}
+                                  >
+                                    {t('annotations.bookingNotesAction')}
+                                  </Button>
+
+                                  <Button
+                                    size="xs"
+                                    variant="subtle"
                                     leftSection={<IconEdit size={14} />}
                                     onClick={() => handleOpenEdit(booking)}
                                   >
@@ -947,6 +959,25 @@ export function AdvertisingPage() {
             </Group>
           </Stack>
         </form>
+      </Drawer>
+
+      <Drawer
+        opened={Boolean(notesBooking)}
+        onClose={() => setNotesBooking(null)}
+        position="right"
+        size="lg"
+        title={
+          notesBooking
+            ? `${t('annotations.title')} — ${notesBooking.advertiser_name}`
+            : t('annotations.title')
+        }
+      >
+        {notesBooking ? (
+          <AnnotationsPanel
+            adBookingId={notesBooking.id}
+            brandId={effectiveBrandId}
+          />
+        ) : null}
       </Drawer>
     </Stack>
   );
