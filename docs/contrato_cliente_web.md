@@ -1,7 +1,7 @@
-# Contrato del Cliente Web — MyPublish (Olas 0 a 3)
+# Contrato del Cliente Web - MyPublish (Olas 0 a 4)
 
-**Fuentes:** `docs/plan_implementacion_api.md`, `docs/prd_mypublish.md` y el OpenAPI que genera el API (`GET /openapi.json`, 126 operaciones, 94 esquemas).
-**Alcance:** las features cerradas del API: F00 a F10 (Olas 0, 1, 2 y 3).
+**Fuentes:** `docs/plan_implementacion_api.md`, `docs/prd_mypublish.md`, el catálogo del `README.md` y el OpenAPI generado por el API (`GET /openapi.json`).
+**Alcance:** F00 a F19. La Ola 4 cubre bloqueo de edición, estados, placements, notas, papelera, imágenes, artes publicitarias, búsqueda y actualización en vivo. El contrato describe capacidades del API, no pantallas React ya implementadas.
 **Stack decidido (2026-11-13):** React + TypeScript.
 
 Este documento es el acuerdo entre el API y el cliente web. **El OpenAPI es la fuente de verdad de rutas y DTOs**; este documento cubre lo que el OpenAPI no dice: autenticación, errores, permisos, reglas de dominio que la UI debe respetar, brechas del API y el plan de pantallas por ola. El lenguaje visual, los temas claro y oscuro y los patrones de pantalla están en `docs/diseno_cliente_web.md`.
@@ -139,7 +139,7 @@ Los errores de validación (`422`) agregan `errors`:
 | 401 | Sin token, token inválido o vencido (`WWW-Authenticate: Bearer`) | Refresh y reintento (§3.2); si falla, login |
 | 403 | Autenticado pero sin permiso | Mensaje "sin permiso"; no reintentar |
 | 404 | No existe, o el activo está en la papelera | Pantalla de no encontrado; invalidar la caché de ese recurso |
-| 409 | Conflicto: duplicado, en uso por otro registro, solapamiento, transición inválida | Mostrar `detail`; refrescar los datos afectados |
+| 409 | Conflicto: duplicado, en uso por otro registro, solapamiento, transición inválida, activo bloqueado por otro usuario o sin check-out (§5, F11: el problema trae `code`) | Mostrar `detail`; refrescar los datos afectados |
 | 422 | Validación | Mapear `errors[].loc` a los campos del formulario (ver abajo); el resto como error general |
 | 500 | Error inesperado | Mensaje genérico; el `detail` no trae información interna |
 
@@ -197,6 +197,11 @@ La UI oculta o deshabilita acciones para mejorar la experiencia. **La seguridad 
 | `PATCH /assets/{id}` | `edit`; si cambia `section_id`, también `edit` en la sección nueva |
 | Restaurar versión, agregar o quitar miembros, crear tareas, asignar ejemplares | `edit` |
 | `DELETE /assets/{id}` | `delete` (va a la papelera; después responde 404) |
+| `GET /trash` | Filtra por `read` (el `total` cuenta solo lo visible) |
+| `POST /trash/{asset_id}/restore` | `delete` (el mismo permiso que envía el activo a la papelera) |
+| `DELETE /trash/{asset_id}` (purga definitiva) | Solo administrador del sistema o de la marca del activo; tener todos los permisos en un perfil no basta |
+| `GET /assets/{id}/fit` | `read` |
+| Crear, modificar, mover o borrar un placement | `edit_geometry` en el contexto de la **página** (marca, ejemplar, sección y estado de la página); para mover a otra página, también en la página destino |
 
 **Hook recomendado:** `usePermissions({ brandId, issueId, sectionId, stateId })` sobre `effective-permissions`, con `staleTime` de unos minutos, devuelve `has(permission)`. Para un activo se usa su propio contexto (`brand_id`, `issue_id`, `section_id`, `state_id`). Los administradores del sistema y los de la marca reciben el catálogo completo.
 
@@ -318,13 +323,13 @@ Tipos de dato y control sugerido: `string` → texto · `multistring` → lista 
 |-----------|------|------|--------------|
 | `GET /assets?brand_id&issue_id&section_id&state_id&asset_type` | U, filtra `listed` | ✓ | Listado (`AssetSummary`, sin contenido) |
 | `POST /assets` | P(edit) | | Crear activo (versión 0.1) |
-| `GET /assets/{asset_id}` | P(read) | | Detalle con `content_blocks` y métricas |
-| `PATCH /assets/{asset_id}` | P(edit) | | Guardar (nueva versión menor si algo cambia) |
+| `GET /assets/{asset_id}` | P(read) | | Detalle con `content_blocks`, métricas y `lock` (el bloqueo vigente, o `null`; ver F11) |
+| `PATCH /assets/{asset_id}` | P(edit) + check-out propio | | Guardar (nueva versión menor si algo cambia); sin el check-out responde `409` (ver F11) |
 | `DELETE /assets/{asset_id}` | P(delete) | | Enviar a la papelera |
 | `GET /assets/{asset_id}/versions` | P(read) | ✓ | Historial, más reciente primero |
 | `GET /assets/{asset_id}/versions/{version_id}` | P(read) | | Versión con contenido |
 | `GET /assets/{asset_id}/versions/diff?from_version_id&to_version_id` | P(read) | | Diff unificado de `plain_content` |
-| `POST /assets/{asset_id}/versions/{version_id}/restore` | P(edit) | | Restaurar (crea una versión nueva) |
+| `POST /assets/{asset_id}/versions/{version_id}/restore` | P(edit) + check-out propio | | Restaurar (crea una versión nueva); sin el check-out responde `409` (ver F11) |
 | `GET /assets/{asset_id}/members?asset_type` | P(read), filtra `listed` | | Miembros del dossier (`asset_type=task` lista sus tareas) |
 | `POST /assets/{asset_id}/members` (`{ asset_id }`) · `DELETE /assets/{asset_id}/members/{member_id}` | P(edit) | | Agregar o quitar miembros |
 | `POST /assets/{asset_id}/tasks` | P(edit) | | Crear tarea en el dossier, ruteada a un usuario **o** un grupo |
@@ -334,7 +339,7 @@ Tipos de dato y control sugerido: `string` → texto · `multistring` → lista 
 
 | `asset_type` | Bloques |
 |--------------|---------|
-| `article` | `kicker` (volanta), `headline` (titular), `standfirst` (bajada), `body: string[]` (un elemento por párrafo), `highlights: string[]` (destacados), `byline` (firma), `captions: string[]` (epígrafes) |
+| `article` | `kicker` (volanta), `headline` (titular), `standfirst` (bajada), `body: string[]` (un elemento por párrafo), `highlights: string[]` (destacados), `byline` (firma), `captions: string[]` (epígrafes), `tracked_changes` (marcas de control de cambios, opcional; ver F14) |
 | `image` | `caption`, `credit` |
 | `task` | `description` |
 | `dossier` | `summary` |
@@ -348,7 +353,8 @@ Reglas para la UI:
 - `issue_id` es el ejemplar principal; los adicionales viven en `/assets/{id}/issues`.
 - Un miembro de dossier es un activo de la misma marca que no es dossier; agregarlo dos veces da `409`.
 - Tras `DELETE`, el activo responde `404`: quitarlo de las cachés de listado.
-- Los tipos `ad`, `layout`, `image` con binario y el check-out llegan en la Ola 4 (F11, F16, F17).
+- Guardar (`PATCH`) y restaurar exigen tener el check-out del activo (ver F11 más abajo). Crear activos, miembros, tareas, ejemplares adicionales y borrar no lo exigen.
+- Para subir archivos a activos `image` o `ad`, ver F16 y F17. Este flujo no admite `layout`.
 
 ### Ola 3 — F09 Matriz de permisos
 
@@ -398,7 +404,311 @@ Reglas para la UI:
 - Una reserva `cancelled` no admite cambios (`409`).
 - Después de ubicar, desubicar o cancelar: invalidar `ad-space` de las páginas afectadas y el listado de reservas.
 
+### Ola 4 — F11 Check-out / Check-in
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `POST /assets/{asset_id}/checkout` (cuerpo opcional `{ lock_mode?, app_name? }`) | P(edit) | | Abrir para editar: toma el bloqueo y devuelve `LockRead` |
+| `POST /assets/{asset_id}/heartbeat` | P(edit) | | Mantener vivo el bloqueo mientras el editor sigue abierto |
+| `POST /assets/{asset_id}/checkin` | P(edit) | | Cerrar el editor: libera el bloqueo (`204`) |
+| `POST /assets/{asset_id}/abort-checkout` | A o administrador de la marca del activo | | Liberar el bloqueo de otro usuario (`204`); otro perfil recibe `403` aunque tenga todos los permisos |
+| `GET /assets/{asset_id}/lock` | P(read) | | Quién tiene el activo y desde cuándo; `404` si no hay un bloqueo vigente |
+
+`LockRead`: `asset_id`, `user_id`, `full_name` (nombre para mostrar del titular), `lock_mode` (`edit`, `offline`, `ai_processing` o `layout_engine`; `edit` por defecto), `app_name`, `locked_at` y `expires_at`. `GET /assets/{asset_id}` trae el mismo objeto en `lock` (o `null`), así que el detalle ya dice si el activo está bloqueado; el listado no lo incluye.
+
+Códigos de los `409` (el problema agrega `code`):
+
+| `code` | Cuándo | Miembros extra del problema |
+|--------|--------|-----------------------------|
+| `asset_locked` | Otro usuario tiene un bloqueo vigente: al hacer `checkout`, `heartbeat` o `checkin`, y al guardar o restaurar | `user_id`, `full_name`, `locked_at` del titular |
+| `asset_not_checked_out` | El activo está libre o el bloqueo del usuario venció: al hacer `heartbeat` o `checkin`, al guardar o restaurar, y al usar `abort-checkout` sobre un activo sin bloqueo | — |
+
+Reglas para la UI:
+
+- Flujo del editor: `checkout` al abrir; `heartbeat` periódico mientras sigue abierto; `checkin` al cerrar. El bloqueo vence tras un periodo de inactividad que fija el servidor (30 minutos por defecto, `ASSET_LOCK_TTL_MINUTES`); la respuesta trae `expires_at`, así que conviene enviar el `heartbeat` bastante antes (por ejemplo a la mitad del tiempo restante).
+- Si `checkout` responde `409 asset_locked`, abrir el activo en modo solo lectura y mostrar "Bloqueado por `full_name` desde `locked_at`". El titular que repite `checkout` solo renueva su bloqueo (`200`), así que es seguro llamarlo de nuevo al recargar.
+- Guardar (`PATCH`) y restaurar exigen que el usuario tenga el bloqueo vigente; los administradores tampoco se lo saltan. Sin él, el `409` no escribe nada. Con `asset_not_checked_out`, el bloqueo venció (por ejemplo por pérdida de conexión): volver a hacer `checkout` antes de reintentar, y si falla con `asset_locked`, conservar el borrador local y avisar quién lo tiene. Con `asset_locked`, otro usuario tomó el activo tras el vencimiento.
+- Un bloqueo vencido no bloquea a nadie: `GET .../lock` responde `404` y cualquiera con `edit` puede tomarlo.
+- Crear activos, miembros, tareas, ejemplares adicionales y borrar no exigen bloqueo.
+- Al recibir `asset.lock_changed` (F19), volver a pedir el bloqueo o el detalle; el evento no identifica al titular ni sustituye el heartbeat del editor.
+
+### Ola 4 — F12 Motor de estados y ruteo
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `POST /assets/{asset_id}/state` (cuerpo opcional `{ state_id?, comment? }`) | P(change_state_forward) o P(change_state_backward) según la dirección | | Cambiar el estado del activo; devuelve el detalle del activo (`AssetDetail`) con todos los efectos aplicados |
+
+`StateChange`: `state_id` (entero; omitido o `null` = el `next_state_id` del estado actual) y `comment` (hasta 255 caracteres; queda en la auditoría y en la versión permanente si el estado la crea).
+
+Transiciones válidas desde el estado actual: las filas de `workflow_transitions` con `from_state_id` igual al estado actual (su `direction` dice si es hacia adelante o hacia atrás) y el `next_state_id` del estado, que cuenta como hacia adelante. La UI debe ofrecer solo esos destinos: `GET /workflow-states/{state_id}/transitions` más `next_state_id` de `GET /workflow-states/{state_id}`.
+
+Errores:
+
+| Código | `code` | Cuándo | Miembros extra del problema |
+|--------|--------|--------|-----------------------------|
+| `409` | `invalid_transition` | El destino no es una transición del estado actual (incluido el mismo estado o un estado de otro flujo), o se omitió `state_id` y el estado no tiene `next_state_id`. No cambia nada | `from_state_id`, `to_state_id` (`null` si no hay siguiente) |
+| `409` | `asset_locked` | Otro usuario tiene un bloqueo vigente (igual que en F11) | `user_id`, `full_name`, `locked_at` del titular |
+| `409` | — | El estado crea una versión permanente y el activo ya está en la versión mayor `32767` | — |
+| `403` | — | Falta `change_state_forward` o `change_state_backward` en el estado actual del activo (`Missing permission: <clave>.`); quien no tiene ninguna de las dos recibe `403` aunque el destino no sea válido | — |
+| `422` | — | `state_id` no existe, o el cuerpo no es válido | `errors` |
+
+Efectos al entrar a un estado (en el orden del servidor):
+
+- **Ruteo (*Route To*)**: si hay una regla de `routing_rules` para el estado, `routed_to_user_id` o `routed_to_group_id` cambian (el otro queda en `null`); sin regla, el ruteo no cambia. Gana la regla más específica (ejemplar y sección, ejemplar, sección, ninguno).
+- **Versión permanente**: si el estado tiene `create_permanent_version`, el activo pasa a la versión `N.0` (`major_version + 1`, `minor_version = 0`) y el historial suma una versión con `is_permanent = true`; los guardados siguientes son `N.1`, `N.2`… Con `remove_intermediate_versions` también se borran las versiones no permanentes de las mayores anteriores, así que la UI debe volver a pedir `GET /assets/{id}/versions`. Un cambio de estado normal no crea versiones.
+- **Envío automático**: si el estado tiene `auto_send_to_next` y `next_state_id`, el servidor sigue solo al siguiente estado (sin pedir permiso) y aplica también sus efectos, hasta un estado sin la marca; cada estado se visita una sola vez por solicitud. La respuesta trae el estado final: no asumir que `state_id` es el destino pedido.
+- **Salida**: si el estado tiene `is_output_trigger`, el activo queda con `is_closed = true` y se encola la generación del PDF (job `asset_output`; la generación llega con F25, hasta entonces el job falla como `output_not_implemented`). Pasar luego a otro estado no reabre el activo.
+
+Reglas para la UI:
+
+- No hace falta `checkout` para cambiar de estado, pero si otro usuario tiene el bloqueo vigente el cambio responde `409 asset_locked`. El bloqueo propio se conserva.
+- Dos cambios simultáneos del mismo activo se serializan: el segundo se evalúa desde el estado en que quedó el activo, así que lo normal es un `409 invalid_transition`; ante ese error, recargar el detalle y los destinos válidos.
+- Cada estado visitado (también los automáticos) deja una entrada `ChangeState` en la auditoría, con `from_state_id`, `to_state_id`, `automatic`, `comment` y, si aplica, `permanent_version` y `removed_versions`.
+- Tras el cambio: invalidar el detalle del activo, su historial de versiones, el listado de activos y las bandejas por ruteo.
+
+### Ola 4 — F13 Placements y Write-to-Fit
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `GET /issue-pages/{page_id}/placements` | U | | Cajas de la página (arreglo plano, por `frame_order` y luego `id`) |
+| `POST /issue-pages/{page_id}/placements` | P(edit_geometry) | | Agregar una caja (`PlacementCreate`) |
+| `GET /placements/{placement_id}` | U | | Detalle de una caja |
+| `PATCH /placements/{placement_id}` | P(edit_geometry) | | Mover, redimensionar o cambiar datos; con `issue_page_id`, pasar a otra página del mismo ejemplar (exige `edit_geometry` también en la página destino) |
+| `DELETE /placements/{placement_id}` | P(edit_geometry) | | Quitar la caja (`204`) |
+| `GET /assets/{asset_id}/fit` | P(read) | | Conteo actual del texto frente a la capacidad de sus cajas |
+
+`PlacementCreate`: `placement_type` (`article_frame`, `image_frame`, `ad_slot` o `graphic_rule`), `width` y `height` (obligatorios, en mm), `pos_left` y `pos_top` (por defecto 0), `columns_count` (1), `frame_order` (0), `element_name`, `element_guid`, `frame_id`, `layer_name`, `content_dx`, `content_dy`, `scale_x`, `scale_y`, `char_capacity`, `overset_height`, `overset_lines`, `style_overrides`, `geometry_snapshot`, más la referencia del tipo: `placed_asset_id` (`article_frame`: un activo `article`; `image_frame`: un activo `image`), `ad_booking_id` (`ad_slot`: una reserva del mismo ejemplar; ninguno para `graphic_rule`) y `layout_asset_id` opcional. Cada tipo admite solo su referencia. `overset_chars` no se envía: lo calcula el servidor. `PlacementRead` devuelve todas las columnas, incluidos `char_capacity` y los cuatro `overset_*`. `PlacementUpdate` admite los mismos campos salvo el tipo, `placed_asset_id` y `ad_booking_id`, que no cambian.
+
+`FitRead`: `asset_id`, `word_count`, `char_count`, `line_count`, `char_capacity` (suma de las capacidades de las cajas `article_frame` del activo), `difference` (`char_count - char_capacity`), `status` y `frames` (`id`, `issue_page_id`, `page_number`, `frame_id`, `char_capacity`, `overset_chars`; por página, luego `frame_order` y luego `id`). Un activo sin cajas de artículo responde `null` en `char_capacity`, `difference` y `status`.
+
+| `status` | Cuándo | Qué muestra la UI |
+|----------|--------|-------------------|
+| `overset` | `char_count > char_capacity` | Alerta de desborde: `difference` caracteres de más |
+| `short` | `char_count < char_capacity × (1 − margen)`; el margen es `FIT_SHORT_RATIO` (10 % por defecto) | Aviso de texto demasiado corto |
+| `fits` | Cualquier otro caso (incluida la capacidad exacta) | Sin alerta |
+
+Códigos de error:
+
+| Código | Cuándo |
+|--------|--------|
+| `403` | Falta `edit_geometry` en la página (`Missing permission: edit_geometry.`), o `read` en el activo al pedir `fit` |
+| `404` | La página, la caja o el activo no existen (un activo en la papelera también) |
+| `422` | Tipo o referencia que no corresponde (activo de otro tipo o de otra marca, reserva de otro ejemplar, referencia que sobra o falta); `width` o `height` no positivos; posición negativa; la caja se sale de la página (`pos_left + width > ancho de la página` o `pos_top + height > alto`); `null` en un campo obligatorio; campos desconocidos; mover a una página de otro ejemplar |
+
+Reglas para la UI:
+
+- La geometría va en milímetros, la misma unidad que `width` y `height` de la página. Una caja que termina exactamente en el borde es válida; las cajas pueden solaparse entre sí (las reservas publicitarias no).
+- **Capacidad.** La herramienta de maquetación es la autoridad: una `char_capacity` enviada se guarda tal cual. Si una caja `article_frame` se crea sin ella, el servidor la estima como `floor(width × height × FIT_CHARS_PER_MM2)` (0,55 por defecto). Al cambiar `width` o `height` sin enviar `char_capacity`, la vuelve a estimar. Los otros tipos quedan en 0 salvo que se envíe una.
+- **Después de redimensionar una caja**, la siguiente consulta a `GET /assets/{id}/fit` ya muestra la capacidad nueva: invalidar `fit`, el detalle del activo y las cajas de la página. Lo mismo vale tras guardar o restaurar el texto: el servidor recalcula `overset_chars`.
+- **Desborde.** `overset_chars` es `max(0, char_count − capacidad total del activo)` y se guarda en la **última** caja del activo (mayor orden de página, luego `frame_order`, luego `id`); las demás quedan en 0. `overset_height` y `overset_lines` los informa el cliente tal cual (0 por defecto).
+- **`placed_page_range`** del activo (en `GET /assets/{id}`) lo mantiene el servidor al crear, mover o borrar cajas: folios de las páginas con cajas del activo, en orden de página, con las consecutivas juntas (`3`, `3-4`, `2-3, 7`); `null` si no tiene ninguna. Si pasa de 50 caracteres se corta en el último elemento completo con `…`. Reordenar el planillo, insertar o borrar pliegos y asignar folios (`folio_start`) también lo recalculan, junto con `overset_chars`, para todos los activos con cajas en ese ejemplar y en la misma operación (borrar pliegos elimina las cajas de esas páginas y recalcula el resto); una asignación solo de sección no cambia nada. Tras esas operaciones del planillo, invalidar también el detalle y `fit` de los activos colocados. Borrar un ejemplar, canal o marca desde la estructura editorial no recalcula el rango de los activos ubicados en él.
+- Borrar pliegos del planillo borra también las cajas de esas páginas. Una reserva publicitaria ubicada sigue bloqueando el borrado (`409`); un `ad_slot` por sí solo no.
+- Al mover una caja, refrescar origen y destino. Las demás sesiones reciben invalidaciones `placement.changed` de los ámbitos afectados (F19), no los IDs de las cajas ni de las páginas.
+- Escribir cajas no exige `checkout` del activo.
+
+### Ola 4 — F14 Notas adhesivas y control de cambios
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `POST /annotations` | U (+ P(read) en el activo si lo hay) | | Crear una nota o un mensaje (`AnnotationCreate`) |
+| `GET /annotations?asset_id&issue_page_id&ad_booking_id&is_resolved&annotation_type&recipient=me&author=me` | U, filtra por `read` del activo | ✓ | Notas más recientes primero; `recipient=me` es la bandeja de entrada |
+| `GET /annotations/{annotation_id}` | U | | Detalle de una nota |
+| `PATCH /annotations/{annotation_id}` | Autor o administrador | | Cambiar `message`, `severity`, `color`, anclajes o `expires_at` |
+| `DELETE /annotations/{annotation_id}` | Autor o administrador | | Borrar la nota (`204`) |
+| `POST /annotations/{annotation_id}/resolve` | U que ve la nota | | Marcar como resuelta |
+| `POST /annotations/{annotation_id}/reopen` | U que ve la nota | | Reabrir |
+
+`AnnotationCreate`: al menos uno de `asset_id`, `issue_page_id` o `ad_booking_id`; `message` (obligatorio, sin espacios sobrantes); `annotation_type` (`sticky_note` por defecto, o `user_message`); `severity` (`info` por defecto, `warning` o `error`); `color` (`#RRGGBB`); `recipient_user_id`; `anchor_x`, `anchor_y`, `box_left`, `box_top`, `box_width`, `box_height` (≥ 0, por defecto 0); `expires_at` (con zona horaria). `AnnotationRead` devuelve todas las columnas: además de lo anterior, `id`, `author_user_id`, `page_number`, `is_resolved`, `resolved_by_user_id`, `resolved_at`, `created_at` y `updated_at`. `AnnotationUpdate` admite `message`, `severity`, `color`, los seis anclajes y `expires_at`; los destinos, el tipo y el destinatario no cambian. `null` limpia `color` y `expires_at`; en los demás campos es `422`.
+
+**Anclajes.** Las mismas seis columnas significan dos cosas según el destino:
+
+| Nota con | `anchor_y` | `anchor_x` | `box_*` |
+|----------|-----------|-----------|---------|
+| Una página (con o sin activo) | Milímetros sobre la página; entre 0 y el alto | Milímetros sobre la página; entre 0 y el ancho | Milímetros; `box_left + box_width` ≤ ancho y `box_top + box_height` ≤ alto de la página |
+| Solo un activo | Índice del párrafo (desde 0) del texto del activo; menor que `paragraph_count`; entero | Desplazamiento en caracteres dentro del párrafo; entero | Se guardan tal cual (≥ 0) |
+| Solo una reserva | Se guarda tal cual (≥ 0) | Se guarda tal cual (≥ 0) | Se guardan tal cual (≥ 0) |
+
+En una nota de activo los anclajes se validan solo si el cliente los envía: sin ellos la nota queda en `0, 0` ("sin anclar"). `page_number` lo llena el servidor con el folio de la página cuando es numérico (`null` para `iv`, `A-3` o una nota sin página).
+
+Códigos de error:
+
+| Código | Cuándo |
+|--------|--------|
+| `401` | Sin token |
+| `403` | Escribir (crear, `PATCH`, `DELETE`, `resolve`, `reopen`) una nota de un activo sin `read` sobre él (`Missing permission: read.`); `PATCH` o `DELETE` sin ser el autor ni administrador (`Only the author or an administrator can do this.`) |
+| `404` | La nota no existe, o es de un activo sin `read` para quien lee, o es de un activo en la papelera |
+| `409` | `annotation_already_resolved` (resolver una nota resuelta) o `annotation_not_resolved` (reabrir una abierta); el campo `code` del problema distingue ambos |
+| `422` | Sin destino (`An annotation needs a target: asset_id, issue_page_id or ad_booking_id.`); destino que no existe o activo en la papelera; destinos de distinta marca o ejemplar; tipo reservado al sistema (`ai_preflight_flag`, `ad_approval_note`) o desconocido; `user_message` sin destinatario, o destinatario inexistente o inactivo; anclaje fuera de la página o del texto, o no entero en una nota de activo; `severity` o `color` inválidos; `message` vacío; campos desconocidos |
+
+Reglas para la UI:
+
+- Visibilidad: las notas de un activo se ven con `read` sobre el activo; las de páginas y reservas las ve cualquier usuario autenticado. Las notas de un activo en la papelera desaparecen. El listado ya trae solo las notas visibles y `total` cuenta solo esas. Quien recibe un mensaje sobre un activo que no puede leer no lo ve en su bandeja.
+- Editar y borrar: solo el autor, los administradores del sistema y los administradores de la marca (la marca sale del activo, o de la página, o de la reserva). Tener un perfil con todos los permisos no basta. Resolver y reabrir los puede hacer cualquiera que vea la nota; `resolved_by_user_id` es quien resolvió.
+- Un `PATCH` que no cambia nada no escribe nada ni mueve `updated_at`; cualquier cambio sí lo mueve. Dos usuarios que resuelven a la vez: uno recibe `200` y el otro `409`.
+- Crear una nota con activo y página a la vez usa las reglas de la página para los anclajes. Si el activo tiene ejemplar, la página debe ser de ese ejemplar o de uno de sus ejemplares adicionales; un activo sin ejemplar sirve con cualquier página de su marca.
+- `expires_at` se guarda y se devuelve; el servidor no oculta ni borra las notas vencidas: filtrarlas en el cliente si hace falta.
+- F19 no emite eventos de notas: refrescar el listado tras escribir.
+
+**Control de cambios en `content_blocks` (G5).** Los artículos aceptan `tracked_changes`, una lista opcional de marcas dentro de `content_blocks` (los demás tipos la rechazan con `422`). Cada marca:
+
+| Campo | Tipo | Significado |
+|-------|------|-------------|
+| `id` | UUID (texto) | Identificador de la marca; opcional al crearla, el servidor lo asigna |
+| `kind` | `insert` \| `delete` | Texto insertado o suprimido |
+| `block` | `kicker`, `headline`, `standfirst`, `body`, `highlights`, `byline` o `captions` | Bloque del artículo donde está |
+| `paragraph` | entero ≥ 0 \| `null` | Índice del elemento en los bloques lista (`body`, `highlights`, `captions`; obligatorio); `null` o ausente en los bloques de texto simple |
+| `offset` | entero ≥ 0 | Desplazamiento en caracteres dentro de ese texto (el servidor no comprueba que caiga dentro del texto: una supresión apunta a texto que ya no está) |
+| `text` | texto no vacío | Texto insertado o suprimido |
+| `user_id` | entero | Autor; **lo pone el servidor** |
+| `created_at` | fecha y hora | Momento del guardado en que apareció la marca; **lo pone el servidor** |
+
+Reglas para la UI:
+
+- La autoría no se puede falsificar: al guardar (`POST /assets`, `PATCH /assets/{id}`), una marca cuyo `id` ya está en el contenido guardado del activo y cuyos `kind`, `block`, `paragraph` y `text` no cambian conserva su `user_id` y `created_at` aunque el cliente envíe otros; su `offset` es el que envía el cliente (editar mueve los desplazamientos). Si el cliente reescribe el cambio de una marca existente, la marca pasa a ser de quien guarda. Cualquier otra marca es nueva: recibe el `user_id` de quien guarda, la hora del guardado y, si no traía, un `id` nuevo. Un `user_id` o `created_at` enviado por el cliente se ignora. Enviar de nuevo el contenido tal como se recibió no es un guardado (no crea versión).
+- Una marca que se quitó en un guardado y vuelve en uno posterior cuenta como nueva y queda a nombre de quien la envía.
+- Restaurar una versión devuelve sus `tracked_changes` tal como se guardaron, con sus autores y horas originales.
+- Las marcas no son texto: `plain_content`, las métricas (`word_count`, `char_count`, `line_count`, `paragraph_count`) y el desborde las ignoran. Aceptar o rechazar un cambio es guardar el texto editado sin esa marca (`tracked_changes` sin ella, o `[]`). Un `422` por una marca inválida lista cada error en `errors` con `loc` `["content_blocks", "tracked_changes", índice, campo]`.
+- **Color por autor.** El servidor no guarda colores. El cliente asigna uno por `user_id` con la paleta `["#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C", "#0891B2", "#CA8A04", "#DB2777", "#4F46E5", "#65A30D", "#0D9488", "#7C3AED"]` y el índice `(user_id − 1) mod 12`, así que cada autor tiene siempre el mismo color y hasta 12 autores distintos no se repiten. `users.track_changes_color` es la preferencia de cada usuario y solo los administradores pueden listar usuarios (brecha B5), por eso no sirve como fuente de los colores de otros autores.
+
+### Ola 4 — F15 Papelera
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `GET /trash?brand_id&issue_id&asset_type` | U, filtra por `read` del activo | ✓ | Papelera: los activos eliminados, el borrado más reciente primero |
+| `POST /trash/{asset_id}/restore` | P(delete) | | Restaurar un activo (`200`, devuelve el activo) |
+| `DELETE /trash/{asset_id}` | A o administrador de la marca del activo | | Purgar definitivamente (`204`); no se puede deshacer |
+
+`TrashItem`: `id`, `name`, `asset_type`, `brand_id`, `issue_id`, `section_id`, `deleted_at`, `deleted_by` (el usuario que lo eliminó), `purge_after` y `has_permanent_version`. No trae el contenido: para verlo, restaurar el activo. Enviar un activo a la papelera sigue siendo `DELETE /assets/{asset_id}` (`204`, y después `404`).
+
+Códigos de error:
+
+| Código | Cuándo |
+|--------|--------|
+| `401` | Sin token |
+| `403` | Restaurar sin `delete` sobre el activo (`Missing permission: delete.`); purgar sin ser administrador del sistema ni de la marca del activo (`Only administrators can do this.`) |
+| `404` | El activo no existe **o no está en la papelera** (`Asset N is not in the trash.`); también un activo vivo. Se responde antes que cualquier `403` |
+| `409` | La purga choca con una clave que restringe el borrado (`The request conflicts with existing data.`), o el activo volvió a ubicarse en el planillo mientras esperaba los bloqueos: no cambia nada, reintentar |
+| `422` | Id inválido, `asset_type` desconocido o `limit`/`offset` fuera de rango |
+
+Reglas para la UI:
+
+- Un activo en la papelera no aparece en ningún listado (activos, miembros y tareas de un dossier, notas y bandejas) y todos sus `GET /assets/{id}...` responden `404`; solo se ve en `/trash`. Las cajas del planillo que lo usan siguen en sus páginas hasta que se purga. La búsqueda (F18) tampoco los mostrará.
+- **Retención.** `purge_after` es `deleted_at` más los días `auto_purge_trash_days` de la marca (30 por defecto, configurable por marca; el job `trash_purge` lo aplica). Es `null` cuando la marca tiene `0` (no purga automáticamente) o cuando el activo tiene una versión permanente (`has_permanent_version`): **las versiones permanentes no se purgan automáticamente**; esos activos quedan en la papelera hasta que un administrador los purgue a mano. Mostrar "se purga el …" solo si `purge_after` no es `null`, y avisar de que purgar es definitivo (se llevan las versiones, el check-out, las notas y las cajas del planillo del activo).
+- **Restaurar** deja el activo igual que estaba (versiones, relaciones de dossier, ejemplares adicionales, cajas y notas) y no crea una versión; el único cambio es `updated_by` (quien restaura). Tras restaurar: invalidar la papelera, el listado de activos, el dossier que lo contenía y las notas del activo. Si otro usuario lo purgó antes, la respuesta es `404`.
+- **Purgar** quita el activo y, por cascada, sus versiones (también las permanentes), el bloqueo de check-out, las relaciones, los ejemplares adicionales, las notas y las cajas del planillo (se recalculan `placed_page_range` y el desborde de los demás activos afectados). Una página cuyo `layout_asset_id` apuntaba a él y una reserva con `ad_asset_id` quedan sin ese vínculo (`null`). Purgar un dossier no purga a sus miembros. Los archivos guardados se borran después de confirmar la purga; si un archivo no se puede borrar, la purga igual vale.
+- La auditoría guarda `RestoreObject` y `PurgeObject`; las purgas del job no tienen usuario (`system`). El historial de auditoría sobrevive a la purga.
+- El job `trash_purge` no tiene programación propia: lo encola un cron del despliegue. La UI no lo llama; solo refleja su efecto en `/trash`.
+
+### Ola 4 — F17 Artes publicitarias y aprobación opcional
+
+1. Crear un activo `ad`, tomar su check-out y cargar el archivo con `POST /assets/{id}/file`.
+   Los avisos admiten PDF; se conserva el original sin rasterizarlo. Los archivos cifrados,
+   de varias páginas o no medibles quedan para revisión técnica y no pueden aprobarse.
+2. Un administrador vincula el PDF/TIFF con `PUT /ad-bookings/{id}/art`, cuerpo `{"asset_id": 123}`.
+   `GET /ad-bookings/{id}/art` devuelve la versión entregada y su validación.
+3. La retícula de la marca define módulos/columnas y tamaño físico de página. El aviso ocupa
+   exactamente los módulos/columnas contratados; el archivo debe ajustarse proporcionalmente,
+   sin recortes ni deformación. No se exige igualdad de milímetros nativos ni margen de ±0,5 mm.
+   Una incompatibilidad queda en `in_review` con `ad_approval_note` de severidad `error`.
+4. La aprobación externa solo se solicita cuando corresponde. Un administrador envía
+   `POST /ad-bookings/{id}/approval` con `contact_name` y `contact_email`; el servidor remite
+   un código de seis dígitos al correo designado. `GET /ad-bookings/{id}/approval` consulta
+   la evidencia registrada. El cliente no necesita una cuenta interna.
+5. La aplicación web debe implementar `/ad-approvals/{public_approval_uid}`. El UUID por sí solo
+   no permite consultar el arte ni decidir. El frontend intercambia el código mediante
+   `POST /public/ad-approvals/{uid}/verify` y usa el token devuelto como `Authorization: Bearer ...`:
+   `GET /public/ad-approvals/{uid}`, `GET .../{uid}/content` y `POST .../{uid}/decision`.
+   La decisión admite `approved` o `rejected` y un comentario opcional.
+6. Los códigos y tokens caducan; el código se consume al verificar y el token al decidir.
+   Se registra nombre, correo verificado, fecha, comentario y versión exacta del arte. Verificar
+   acceso al correo no demuestra identidad legal ni facultades de representación. La aprobación
+   del cliente nunca omite errores técnicos. Un cambio de archivo o de tamaño contratado exige
+   nueva validación; una revisión externa previamente solicitada no se cancela silenciosamente.
+
+El backend configura el relay SMTP y el remitente por entorno; el relay gestiona Gmail.
+Sin configuración o ante un fallo de correo, solicitar aprobación devuelve `503` y no persiste
+la solicitud nueva. No se incluyen la interfaz pública ni una prueba de composición de página.
+
+### Ola 4 — F16 Imágenes y renditions
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `POST /assets/{asset_id}/file` | P(edit) y check-out del activo | | Subir (o reemplazar) el archivo de un activo `image` o `ad` (`multipart/form-data`, campo `file`); responde `202` |
+| `GET /assets/{asset_id}/renditions?major&minor` | P(read) | | Listar las renditions de la versión actual, o de otra versión con `major` y `minor` |
+| `GET /assets/{asset_id}/renditions/{rendition_id}/content` | P(read) | | Descargar los bytes de una rendition con su `Content-Type` |
+
+El archivo se sube a un activo que ya existe (`POST /assets` con `asset_type` `image` o `ad`); crear el activo y subir el archivo en un solo paso no existe por ahora. Subir es **un guardado**: hay que tener el check-out del activo, y la respuesta es:
+
+```json
+{ "asset_id": 12, "version": { "id": 40, "major_version": 0, "minor_version": 2, "storage_key": "assets/12/0.2/native.jpg", "file_format": "image/jpeg", "file_size_bytes": 4821033, "...": "..." }, "job_id": 77 }
+```
+
+`RenditionRead`: `id`, `asset_id`, `major_version`, `minor_version`, `rendition_type`, `file_format` (tipo MIME), `file_size_bytes`, `width`, `height`, `dpi` y `created_at`. `width`, `height` y `dpi` son `null` en la rendition `native` hasta que el job termina.
+
+Códigos de error:
+
+| Código | Cuándo |
+|--------|--------|
+| `401` | Sin token |
+| `403` | Sin `edit` (subir) o sin `read` (listar y descargar) sobre el activo: `Missing permission: <clave>.` |
+| `404` | El activo no existe o está en la papelera; una rendition que no existe o es de otro activo (`Rendition N of asset M not found.`); una versión que el activo no tiene (`Version X.Y of asset N not found.`); el archivo guardado ya no está |
+| `409` | Subir sin el check-out: `asset_not_checked_out`, o `asset_locked` si lo tiene otro usuario (mismo cuerpo que F11) |
+| `413` | El archivo supera `UPLOAD_MAX_BYTES` (100 MiB por defecto): `The file is larger than the limit of N bytes.` |
+| `422` | Falta el campo `file`; el activo no es `image` ni `ad` (`Only image and ad assets take a file; this one is an article.`); archivo vacío (`The file is empty.`); formato no admitido: `unsupported_file_format` en `code` |
+
+Reglas para la UI:
+
+- **Formatos.** Para imágenes se aceptan JPEG, PNG, TIFF y WebP; `ad` también admite PDF (F17), sin generar miniatura ni vista previa del PDF. El API detecta el formato por los bytes: cambiar el MIME no convierte un GIF en un JPEG. La validación local no sustituye las respuestas `413` y `422`.
+- **Subir es un guardado.** Hace `minor_version + 1`, escribe una fila en el historial con `storage_key`, `file_format` y `file_size_bytes`, registra la rendition `native` de esa versión y encola el job `image_rendition`; la auditoría guarda `SaveObject` con `details.fields` `["file_format", "file_size_bytes", "storage_key"]`. Subir otra vez reemplaza el archivo en una versión nueva y las anteriores conservan el suyo. Un `PATCH` sigue sin aceptar el archivo.
+- **`202` no es "listo".** La miniatura y la vista previa las genera el job `image_rendition` en el worker: hasta que termina, `GET .../renditions` lista solo `native` (con `width`, `height` y `dpi` en `null`). La UI debe consultar de nuevo (por ejemplo, con un intervalo corto mientras falten `thumb` y `preview`) y mostrar un marcador mientras tanto. Si el job falla (archivo dañado: `image_corrupt`; demasiados píxeles: `image_too_large`), no aparecen `thumb` ni `preview`; el estado del job queda en la cola. Cuando el worker corre sin `JWT_SECRET_KEY` el job falla con `storage_not_configured`.
+- **Renditions.** `native` es el archivo subido; `thumb` tiene el lado mayor de 256 px y `preview` de 1600 px, ambas en JPEG y sin ampliar nunca la imagen original (una imagen más chica se queda como está). CMYK y la transparencia se convierten a RGB (la transparencia sobre blanco). Para maquetar y listar, usar `thumb` y `preview`; el original (`native`) puede pesar decenas de MiB.
+- **Guardados posteriores.** Editar el slugline u otros datos conservando el archivo copia las filas de renditions a la versión nueva en la misma transacción, sin duplicar archivos. Restaurar toma las renditions de la versión elegida; una versión permanente también las conserva. Si se guarda antes de terminar el job, este completa todas las versiones existentes que comparten el archivo, incluso si la consolidación eliminó la versión original de la subida. Una nueva subida inicia sus propias renditions y no hereda las del archivo anterior. Las versiones históricas que ya carecían de filas no se completan retroactivamente.
+- **Información técnica.** Cuando el job termina, `metadata.image` del activo (y de esa versión) trae `width` y `height` en píxeles, `dpi` (resolución horizontal, `null` si el archivo no la trae), `color_space` (`RGB`, `CMYK`, `Grayscale`, `Indexed`, ...) y `credits` con los créditos incrustados EXIF/IPTC que existan: `creator`, `copyright`, `credit` y `caption` (`credits` es `{}` si no hay ninguno). La clave `image` es reservada: **un `PATCH` de `metadata` la conserva** aunque el cliente no la envíe o envíe otro valor; el resto del objeto se sigue reemplazando completo. Al formular el `PATCH`, enviar `metadata` sin `image` o con el valor leído es equivalente. No definir una propiedad personalizada llamada `image` en un tipo `image` o `ad`.
+- **Descarga.** `.../content` devuelve los bytes con el tipo MIME de la rendition (`image/jpeg` para `thumb` y `preview`, el formato subido para `native`). Se pueden descargar también las renditions de una versión anterior (listarlas con `?major=&minor=`; un número omitido es el de la versión actual; una versión sin archivo devuelve `[]`). Como el token va en el encabezado `Authorization`, una etiqueta `<img src>` no sirve: pedir con `fetch` y mostrar con `URL.createObjectURL`.
+- **Papelera.** Un activo en la papelera responde `404` en todos estos endpoints. Al purgarlo se borran sus renditions y los archivos de todas sus versiones (los de las renditions también), salvo un archivo que otro activo o versión todavía referencie.
+- El job `image_rendition` no se programa a mano: lo encola cada subida y lo ejecuta el worker (`uv run python -m publish_api.jobs.worker`). La UI no lo llama.
+
 ---
+
+### Ola 4 - F18 Búsqueda, bandejas y consultas guardadas
+
+Usar `GET /search/assets` para la pantalla de búsqueda. Devuelve resúmenes ordenados por ID y admite `limit` (1–100, por defecto 50) y `offset` (por defecto 0). Tanto las filas como el total excluyen la papelera y requieren `listed`; para abrir el detalle sigue siendo necesario `read`.
+
+| Filtro | Regla para la UI |
+|---|---|
+| `brand_id`, `issue_id`, `section_id`, `state_id`, `asset_type`, `routed_to_user_id` | Coincidencia exacta; el ejemplar es el principal y el usuario es el asignado directamente. |
+| `q`, `advertiser_name` | Subcadena literal sin distinguir mayúsculas sobre `plain_content` o el anunciante de la reserva, respectivamente. `%` y `_` no son comodines. |
+| `publication_date_from`, `publication_date_to` | Fechas de publicación del ejemplar principal, inclusivas; no son fechas de edición del activo. |
+| `inbox=mine` o `inbox=my_group` | Asignación directa al usuario conectado o a uno de sus grupos actuales. No enviar IDs en su nombre. |
+
+Los filtros se combinan con AND. Al cambiar filtros, reiniciar `offset`; omitir campos vacíos y no repetir parámetros escalares (`422`). Ejemplo: `GET /search/assets?asset_type=article&inbox=mine`.
+
+| Operación | Acción del cliente |
+|---|---|
+| `POST /saved-queries` | Guardar una definición, no resultados. Ejemplo: `{"name":"Mis artículos","filter_definition":{"asset_type":"article","inbox":"mine"}}`. No incluir paginación en los filtros. |
+| `GET /saved-queries` y `GET /saved-queries/{id}` | Mostrar definiciones propias, globales y compartidas con grupos actuales. Una definición no visible responde `404`. |
+| `PATCH` o `DELETE /saved-queries/{id}` | El propietario gestiona su consulta personal; el administrador del sistema gestiona las globales. Compartir no concede edición. Al modificar filtros o grupos, enviar el conjunto completo; `shared_with_group_ids: []` deja de compartir. |
+| `GET /saved-queries/{id}/results` | Ejecutar como el usuario actual, no como el propietario. Solo se admiten `limit` y `offset`, igual que al listar definiciones. |
+
+Para compartir al crear, enviar `shared_with_group_ids` con grupos propios (un administrador puede seleccionar cualquier grupo existente). Solo un administrador puede crear con `is_global: true`. No reutilizar resultados en caché entre sesiones de usuarios distintos.
+
+### Ola 4 - F19 Actualización en vivo
+
+Abrir `GET /events` con `Authorization: Bearer <access_token>` mediante `fetch` en streaming o un cliente SSE que admita cabeceras. No usar el token en la URL ni `EventSource` nativo. `brand_id` e `issue_id` son filtros opcionales; si se envían ambos, el ejemplar debe pertenecer a la marca.
+
+1. Al abrir o reconectar, esperar `ready` (`{"resync":true}`) y **después** volver a consultar las vistas visibles. No hay historial ni reproducción de eventos perdidos.
+2. Cada evento de dominio contiene solo `brand_id` e `issue_id` (este último puede ser `null`). Invalidar las consultas del ámbito y volver a leer por HTTP con los permisos actuales; no reconstruir objetos desde el evento.
+3. Ante `auth_expired`, renovar la sesión antes de reconectar. Si llega `resync`, se corta el transporte o la apertura devuelve `503`, reconectar con espera progresiva y refrescar después del siguiente `ready`. Cerrar el stream al desmontar la vista, cambiar de ámbito o cerrar sesión.
+
+| Evento | Consultas que conviene refrescar |
+|---|---|
+| `asset.lock_changed` | Bloqueo y detalle del activo abierto (F11). |
+| `asset.state_changed` | Detalle, bandejas, búsqueda y vistas de workflow (F12/F18). |
+| `placement.changed` | Cajas de las páginas afectadas y ajuste del texto (F13). |
+| `booking.changed` | Reservas y estado del arte o de su aprobación (F17). |
+| `page.changed` | Planillo, páginas y espacio publicitario afectado. |
+
+La notificación se intenta después del commit; un rollback no genera evento. El stream no confirma mutaciones ni anuncia que una miniatura esté lista. Para notas, papelera y renditions, mantener los refrescos de F14–F16.
 
 ## 6. Brechas del API para el cliente
 
@@ -424,6 +734,7 @@ Cada etapa del cliente se apoya en una ola cerrada del API. Las etapas se implem
 | **C1 Identidad y estructura** | Ola 1 | Login, logout, refresh single-flight y multi-pestaña; guards por sesión y `adm`; perfil y preferencias; ABM de usuarios y grupos; marcas, canales, ejemplares (con actual y clonar) y secciones; consulta de auditoría | Un token vencido se renueva sin que el usuario lo note; dos refresh simultáneos no cierran la sesión; un no administrador no ve la administración y un `403` se muestra bien |
 | **C2 Workflow y planillo** | Ola 2 | Estados y transiciones por tipo de activo, reglas de ruteo, deadlines por sección; plantillas; **planillo visual** con generar, reordenar por drag & drop, insertar y quitar pliegos, asignar sección y folios, dobles páginas; definiciones de propiedades personalizadas | Reordenar envía todos los ids y la vista usa la respuesta; `409`/`422` del planillo se muestran sin perder el estado |
 | **C3 Activos, permisos y avisos** | Ola 3 | Listado y detalle de activos; editor estructurado de artículo por bloques; formulario de `metadata` desde las propiedades; historial, diff y restaurar; dossiers con miembros y tareas; perfiles, autorizaciones y admins de marca; permisos efectivos en la UI; reservas con ubicación en la grilla de la página y área útil | Las acciones de un activo respetan los permisos efectivos; un solapamiento de reserva muestra el `409`; restaurar crea una versión nueva visible en el historial |
+| **C4 Operación editorial** | Ola 4 (F11–F19) | Edición con bloqueo, estados, cajas y ajuste, notas, papelera, renditions, arte publicitario, búsqueda guardada y vistas en vivo | Dos sesiones ven el cambio de estado sin recargar; una reconexión recupera la vista actual. Las búsquedas compartidas nunca muestran activos no visibles para quien las ejecuta. |
 
 **Estrategia de tests:**
 

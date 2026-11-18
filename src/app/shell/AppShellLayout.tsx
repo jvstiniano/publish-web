@@ -49,6 +49,7 @@ import {
   logoutMutation,
   readMeOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
+import { useLiveEvents } from '@/shared/api/liveEvents';
 import { sessionStore, useIsAdmin, useSession } from '@/shared/auth/sessionStore';
 import i18n from '@/shared/i18n';
 import { Monogram } from '@/shared/ui/Monogram';
@@ -163,6 +164,12 @@ export function AppShellLayout() {
   const currentOrFirstIssue = issues.find((item) => item.is_current) ?? issues[0];
   const activeIssueId = issueId ?? currentOrFirstIssue?.id ?? null;
   const activeIssue = issues.find((item) => item.id === activeIssueId) ?? null;
+
+  useLiveEvents({
+    brandId: activeBrandId,
+    issueId: activeIssueId,
+    enabled: session.isAuthenticated,
+  });
 
   const logoutMut = useMutation({
     ...logoutMutation(),

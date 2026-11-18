@@ -35,10 +35,8 @@ import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsP
 import { AssetFitBar } from '@/features/assets/components/AssetFitBar';
 import { AssetLockBar } from '@/features/assets/components/AssetLockBar';
 import { AssetMetadataForm } from '@/features/assets/components/AssetMetadataForm';
-import {
-  AssetRenditionsPanel,
-  downloadOriginalNativeRendition,
-} from '@/features/assets/components/AssetRenditionsPanel';
+import { AssetRenditionsPanel } from '@/features/assets/components/AssetRenditionsPanel';
+import { downloadOriginalNativeRendition } from '@/features/assets/utils/renditionDownload';
 import { AssetStateTransitionBar } from '@/features/assets/components/AssetStateTransitionBar';
 import { AssetTypeIcon } from '@/features/assets/components/AssetTypeIcon';
 import { AssetVersionsPanel } from '@/features/assets/components/AssetVersionsPanel';

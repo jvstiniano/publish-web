@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import { IconAlertTriangle, IconCheck, IconDownload, IconKey, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   content as fetchPublicApprovalContent,
@@ -57,8 +57,6 @@ export function PublicAdApprovalPage({ uid }: PublicAdApprovalPageProps) {
   const [comment, setComment] = useState('');
   const [decisionError, setDecisionError] = useState<unknown>(null);
   const [decidedResult, setDecidedResult] = useState<Record<string, unknown> | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewMime, setPreviewMime] = useState<string | null>(null);
 
   const authHeaders = verifyToken ? { authorization: `Bearer ${verifyToken}` } : undefined;
 
@@ -119,20 +117,19 @@ export function PublicAdApprovalPage({ uid }: PublicAdApprovalPageProps) {
     },
   });
 
+  const previewUrl = useMemo(
+    () => (contentQuery.data?.blob ? URL.createObjectURL(contentQuery.data.blob) : null),
+    [contentQuery.data],
+  );
+  const previewMime = contentQuery.data?.mime ?? null;
+
   useEffect(() => {
-    const payload = contentQuery.data;
-    if (!payload) {
-      setPreviewUrl(null);
-      setPreviewMime(null);
-      return;
-    }
-    const url = URL.createObjectURL(payload.blob);
-    setPreviewUrl(url);
-    setPreviewMime(payload.mime);
     return () => {
-      URL.revokeObjectURL(url);
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
     };
-  }, [contentQuery.data]);
+  }, [previewUrl]);
 
   const decideMut = useMutation({
     mutationFn: async (decision: 'approved' | 'rejected') => {

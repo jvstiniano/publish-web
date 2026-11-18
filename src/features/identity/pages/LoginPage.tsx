@@ -76,9 +76,20 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   });
 
   return (
-    <Box style={{ minHeight: '100vh', backgroundColor: 'var(--mp-bg)' }}>
+    <Box
+      style={{
+        minHeight: '100vh',
+        backgroundColor: 'var(--mp-bg)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
       <Box className="mp-aurora-bar" />
-      <Grid gap={0} style={{ minHeight: 'calc(100vh - 3px)' }}>
+      <Grid
+        gap={0}
+        style={{ flex: 1, display: 'flex', flexDirection: 'column' }}
+        styles={{ inner: { flex: 1 } }}
+      >
         <Grid.Col
           span={{ base: 12, md: 6 }}
           style={{

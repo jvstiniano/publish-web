@@ -236,7 +236,7 @@ describe('F18 Search, Inboxes & Saved Queries', () => {
   });
 
   it('creates, updates, unshares, executes, and respects permissions on saved queries', async () => {
-    let createdPayload: Record<string, unknown> | null = null;
+    const createdPayloads: Array<Record<string, unknown>> = [];
     let updatedPayload: Record<string, unknown> | null = null;
     let deletedId: number | null = null;
     let executedParams: Record<string, string> | null = null;
@@ -275,16 +275,17 @@ describe('F18 Search, Inboxes & Saved Queries', () => {
         HttpResponse.json({ items: queriesList, total: queriesList.length, limit: 50, offset: 0 }),
       ),
       http.post(`${API_BASE}/saved-queries`, async ({ request }) => {
-        createdPayload = (await request.json()) as Record<string, unknown>;
+        const body = (await request.json()) as Record<string, unknown>;
+        createdPayloads.push(body);
         const created: SavedQueryRead = {
           id: 3,
-          name: String(createdPayload.name),
+          name: String(body.name),
           owner_user_id: 2,
-          is_global: Boolean(createdPayload.is_global),
+          is_global: Boolean(body.is_global),
           check_access_rights: true,
-          description: (createdPayload.description as string | null) ?? null,
-          filter_definition: (createdPayload.filter_definition as Record<string, unknown>) ?? {},
-          shared_with_group_ids: (createdPayload.shared_with_group_ids as Array<number>) ?? [],
+          description: (body.description as string | null) ?? null,
+          filter_definition: (body.filter_definition as Record<string, unknown>) ?? {},
+          shared_with_group_ids: (body.shared_with_group_ids as Array<number>) ?? [],
           created_at: '2026-11-18T09:00:00Z',
         };
         queriesList.push(created);
@@ -337,12 +338,13 @@ describe('F18 Search, Inboxes & Saved Queries', () => {
     fireEvent.click(screen.getByRole('button', { name: /Crear consulta/i }));
 
     await waitFor(() => {
-      expect(createdPayload).not.toBeNull();
+      expect(createdPayloads.length).toBe(1);
     });
+    const latestCreated = createdPayloads[0];
     // filter_definition must never store limit/offset
-    expect(createdPayload?.filter_definition).not.toHaveProperty('limit');
-    expect(createdPayload?.filter_definition).not.toHaveProperty('offset');
-    expect(createdPayload?.is_global).toBe(false);
+    expect(latestCreated?.filter_definition).not.toHaveProperty('limit');
+    expect(latestCreated?.filter_definition).not.toHaveProperty('offset');
+    expect(latestCreated?.is_global).toBe(false);
 
     // Execute shared query
     fireEvent.click(screen.getByRole('button', { name: /Ejecutar Compartida de otro/i }));

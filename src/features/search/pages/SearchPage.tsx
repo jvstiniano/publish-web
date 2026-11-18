@@ -56,7 +56,7 @@ import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 const PAGE_LIMIT = 50;
 
 /** Strips empty values and guarantees `limit`/`offset` are never stored in `filter_definition`. */
-export function buildCleanSearchFilters(filters: SearchFilters): SearchFilters {
+function buildCleanSearchFilters(filters: SearchFilters): SearchFilters {
   const clean: SearchFilters = {};
 
   if (typeof filters.brand_id === 'number' && Number.isFinite(filters.brand_id)) {
@@ -368,7 +368,7 @@ export function SearchPage() {
             />
           </Group>
 
-          <Grid gutter="xs">
+          <Grid gap="xs">
             <Grid.Col span={{ base: 12, sm: 6, md: 3 }}>
               <TextInput
                 label={t('search.qLabel')}
@@ -493,7 +493,7 @@ export function SearchPage() {
         </Stack>
       </Paper>
 
-      <Grid gutter="md" align="flex-start">
+      <Grid gap="md" align="flex-start">
         <Grid.Col span={{ base: 12, md: 4 }}>
           <Paper p="sm" withBorder style={{ borderColor: 'var(--mp-border)' }}>
             <Stack gap="xs">

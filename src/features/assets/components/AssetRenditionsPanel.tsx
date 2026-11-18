@@ -17,15 +17,16 @@ import {
 import { notifications } from '@mantine/notifications';
 import { IconDownload, IconPhoto, IconUpload } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { executeWithCheckoutRetry } from '@/features/assets/hooks/useAssetLock';
+import { downloadRenditionBlob } from '@/features/assets/utils/renditionDownload';
 import type { AssetDetail, RenditionRead } from '@/shared/api/generated';
 import {
   listRenditionsOptions,
   listVersionsOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
-import { listRenditions, readRenditionContent, uploadAssetFile } from '@/shared/api/generated/sdk.gen';
+import { readRenditionContent, uploadAssetFile } from '@/shared/api/generated/sdk.gen';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 
@@ -76,63 +77,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function extensionForMime(mime: string): string {
-  switch (mime) {
-    case 'image/jpeg':
-      return 'jpg';
-    case 'image/png':
-      return 'png';
-    case 'image/tiff':
-      return 'tiff';
-    case 'image/webp':
-      return 'webp';
-    case 'application/pdf':
-      return 'pdf';
-    default:
-      return 'bin';
-  }
-}
-
-/** Downloads a single rendition using authenticated fetch and triggers a browser file download. */
-export async function downloadRenditionBlob(
-  assetId: number,
-  assetSluglineOrName: string,
-  rendition: RenditionRead,
-): Promise<void> {
-  const { data } = await readRenditionContent({
-    path: { asset_id: assetId, rendition_id: rendition.id },
-    parseAs: 'blob',
-    throwOnError: true,
-  });
-  const blob = data instanceof Blob ? data : new Blob([data as unknown as BlobPart], { type: rendition.file_format });
-  const objectUrl = URL.createObjectURL(blob);
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    const baseName = assetSluglineOrName || `asset-${assetId}`;
-    anchor.download = `${baseName}-v${rendition.major_version}.${rendition.minor_version}-${rendition.rendition_type}.${extensionForMime(rendition.file_format)}`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
-}
-
-/** Downloads the current native rendition for an asset via `listRenditions` + `readRenditionContent`. */
-export async function downloadOriginalNativeRendition(asset: AssetDetail): Promise<boolean> {
-  const { data: renditions } = await listRenditions({
-    path: { asset_id: asset.id },
-    throwOnError: true,
-  });
-  const nativeRendition = renditions.find((r) => r.rendition_type === 'native');
-  if (!nativeRendition) {
-    return false;
-  }
-  await downloadRenditionBlob(asset.id, asset.slugline || asset.name, nativeRendition);
-  return true;
-}
-
 interface AssetRenditionsPanelProps {
   asset: AssetDetail;
   canEdit: boolean;
@@ -160,7 +104,7 @@ export function AssetRenditionsPanel({
     minor: number;
     jobId: number;
   } | null>(null);
-  const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
+  const refreshedJobIdRef = useRef<number | null>(null);
 
   const versionsQuery = useQuery(
     listVersionsOptions({
@@ -228,10 +172,18 @@ export function AssetRenditionsPanel({
     (r) => r.rendition_type === 'thumb' || r.rendition_type === 'preview',
   );
 
+  const isUploadResolved = Boolean(
+    pendingUploadState?.assetId === asset.id &&
+      nativeRendition &&
+      nativeRendition.width !== null &&
+      (nativeRendition.file_format === 'application/pdf' || hasThumbOrPreview),
+  );
+
   const isExpectingDerivedRenditions =
     isViewingCurrent &&
     nativeRendition?.file_format !== 'application/pdf' &&
     ((pendingUploadState?.assetId === asset.id &&
+      !isUploadResolved &&
       (!nativeRendition || nativeRendition.width === null || !hasThumbOrPreview)) ||
       (asset.asset_type === 'image' &&
         Boolean(nativeRendition) &&
@@ -240,15 +192,14 @@ export function AssetRenditionsPanel({
   // Refresh asset detail once image_rendition populates native dimensions / metadata.image.
   useEffect(() => {
     if (
-      pendingUploadState?.assetId === asset.id &&
-      nativeRendition &&
-      nativeRendition.width !== null &&
-      (nativeRendition.file_format === 'application/pdf' || hasThumbOrPreview)
+      isUploadResolved &&
+      pendingUploadState &&
+      refreshedJobIdRef.current !== pendingUploadState.jobId
     ) {
-      setPendingUploadState(null);
+      refreshedJobIdRef.current = pendingUploadState.jobId;
       void invalidateQueryById(queryClient, 'readAsset');
     }
-  }, [asset.id, hasThumbOrPreview, nativeRendition, pendingUploadState, queryClient]);
+  }, [isUploadResolved, pendingUploadState, queryClient]);
 
   const previewTarget = useMemo(() => {
     const preview = renditions.find((r) => r.rendition_type === 'preview');
@@ -278,18 +229,18 @@ export function AssetRenditionsPanel({
     },
   });
 
+  const previewObjectUrl = useMemo(
+    () => (previewContentQuery.data ? URL.createObjectURL(previewContentQuery.data) : null),
+    [previewContentQuery.data],
+  );
+
   useEffect(() => {
-    const blob = previewContentQuery.data;
-    if (!blob) {
-      setPreviewObjectUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    setPreviewObjectUrl(url);
     return () => {
-      URL.revokeObjectURL(url);
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+      }
     };
-  }, [previewContentQuery.data]);
+  }, [previewObjectUrl]);
 
   const uploadMut = useMutation({
     mutationFn: (file: File) =>
@@ -399,10 +350,12 @@ export function AssetRenditionsPanel({
                     resetRef={resetFileRef}
                     accept={acceptMime}
                     disabled={!canEdit || uploadMut.isPending}
-                    inputProps={{
-                      'data-testid': 'rendition-file-input',
-                      'aria-label': t('assets.renditions.uploadAction'),
-                    }}
+                    inputProps={
+                      {
+                        'data-testid': 'rendition-file-input',
+                        'aria-label': t('assets.renditions.uploadAction'),
+                      } as InputHTMLAttributes<HTMLInputElement>
+                    }
                     onChange={(file) => {
                       if (file) {
                         uploadMut.mutate(file);
