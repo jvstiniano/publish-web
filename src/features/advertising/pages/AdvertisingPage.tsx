@@ -26,6 +26,7 @@ import {
   IconEdit,
   IconLayoutGridAdd,
   IconMessage2,
+  IconPhotoCheck,
   IconPlus,
   IconX,
 } from '@tabler/icons-react';
@@ -36,6 +37,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
 import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
+import { BookingArtworkModal } from '@/features/advertising/components/BookingArtworkModal';
 import { PageAdGridCanvas } from '@/features/advertising/components/PageAdGridCanvas';
 import {
   type BookingStatus,
@@ -122,6 +124,7 @@ export function AdvertisingPage() {
 
   const [editingBooking, setEditingBooking] = useState<BookingRead | null>(null);
   const [notesBooking, setNotesBooking] = useState<BookingRead | null>(null);
+  const [artworkBooking, setArtworkBooking] = useState<BookingRead | null>(null);
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
 
   const flatplanQuery = useQuery({
@@ -676,6 +679,15 @@ export function AdvertisingPage() {
                                   <Button
                                     size="xs"
                                     variant="subtle"
+                                    leftSection={<IconPhotoCheck size={14} />}
+                                    onClick={() => setArtworkBooking(booking)}
+                                  >
+                                    {t('advertising.artwork.manageButton')}
+                                  </Button>
+
+                                  <Button
+                                    size="xs"
+                                    variant="subtle"
                                     leftSection={<IconMessage2 size={14} />}
                                     onClick={() => setNotesBooking(booking)}
                                   >
@@ -979,6 +991,14 @@ export function AdvertisingPage() {
           />
         ) : null}
       </Drawer>
+
+      <BookingArtworkModal
+        key={artworkBooking?.id ?? 'none'}
+        booking={artworkBooking}
+        brandId={effectiveBrandId}
+        opened={Boolean(artworkBooking)}
+        onClose={() => setArtworkBooking(null)}
+      />
     </Stack>
   );
 }

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { AppShellLayout } from '@/app/shell/AppShellLayout';
 import { AdvertisingPage } from '@/features/advertising/pages/AdvertisingPage';
+import { PublicAdApprovalPage } from '@/features/advertising/pages/PublicAdApprovalPage';
 import { AnnotationsInboxPage } from '@/features/annotations/pages/AnnotationsInboxPage';
 import { AssetsPage } from '@/features/assets/pages/AssetsPage';
 import { DossiersPage } from '@/features/assets/pages/DossiersPage';
@@ -48,6 +49,15 @@ const loginRoute = createRoute({
     }
   },
   component: () => <LoginPage onLoginSuccess={() => void router.navigate({ to: '/flatplan' })} />,
+});
+
+const publicAdApprovalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/ad-approvals/$uid',
+  component: function PublicAdApprovalRouteComponent() {
+    const { uid } = publicAdApprovalRoute.useParams();
+    return <PublicAdApprovalPage uid={uid} />;
+  },
 });
 
 const appLayoutRoute = createRoute({
@@ -174,6 +184,7 @@ const adminAuditRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  publicAdApprovalRoute,
   appLayoutRoute.addChildren([
     flatplanRoute,
     assetsRoute,

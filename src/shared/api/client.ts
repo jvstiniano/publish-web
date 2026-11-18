@@ -9,7 +9,11 @@ let configuredBaseUrl = DEFAULT_API_BASE_URL.replace(/\/+$/, '');
 let inFlightRefresh: Promise<boolean> | null = null;
 
 function isPublicEndpoint(pathname: string): boolean {
-  return pathname === '/health' || pathname.startsWith('/auth/');
+  return (
+    pathname === '/health' ||
+    pathname.startsWith('/auth/') ||
+    pathname.startsWith('/public/')
+  );
 }
 
 async function performRefreshRequest(expectedRefreshToken: string): Promise<boolean> {
