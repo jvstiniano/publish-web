@@ -4,6 +4,28 @@ export const DEFAULT_SECTION_COLOR = '#3B82F6';
 export const DEFAULT_TRACK_CHANGES_COLOR = '#2563EB';
 export const DEFAULT_WORKFLOW_STATE_COLOR = '#64748B';
 
+/** Deterministic 12-color author palette for F14 article `tracked_changes` (`(user_id - 1) mod 12`). */
+export const TRACK_CHANGES_AUTHOR_PALETTE = [
+  '#2563EB',
+  '#DC2626',
+  '#16A34A',
+  '#9333EA',
+  '#EA580C',
+  '#0891B2',
+  '#CA8A04',
+  '#DB2777',
+  '#4F46E5',
+  '#65A30D',
+  '#0D9488',
+  '#7C3AED',
+] as const;
+
+/** Maps a numeric `user_id` to its deterministic F14 author color. */
+export function getAuthorTrackChangesColor(userId: number): string {
+  const index = (((userId - 1) % 12) + 12) % 12;
+  return TRACK_CHANGES_AUTHOR_PALETTE[index];
+}
+
 function parseHex(hex: string): [number, number, number] {
   const clean = hex.trim().replace(/^#/, '');
   const full =

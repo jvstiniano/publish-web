@@ -2,7 +2,7 @@ import { Alert, Button, Collapse, Group, Stack, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconAlertCircle, IconAlertTriangle, IconLock, IconRefresh } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { normalizeProblem } from '@/shared/api/problem';
+import { getProblemLockInfo, normalizeProblem } from '@/shared/api/problem';
 
 interface ProblemAlertProps {
   error: unknown;
@@ -34,7 +34,23 @@ export function ProblemAlert({ error, onRetry, title }: ProblemAlertProps) {
   } else if (status === 409) {
     color = 'sol';
     Icon = IconAlertTriangle;
-    message = t('errors.conflict');
+    const lockInfo = getProblemLockInfo(problem);
+    if (lockInfo.code === 'asset_locked') {
+      message = t('assets.lock.lockedByConflict', {
+        name: lockInfo.fullName ?? `#${lockInfo.userId ?? '?'}`,
+        since: lockInfo.lockedAt ? new Date(lockInfo.lockedAt).toLocaleString() : '',
+      });
+    } else if (lockInfo.code === 'asset_not_checked_out') {
+      message = t('assets.lock.notCheckedOutConflict');
+    } else if (lockInfo.code === 'invalid_transition') {
+      message = t('assets.state.invalidTransitionConflict');
+    } else if (lockInfo.code === 'annotation_already_resolved') {
+      message = t('annotations.alreadyResolvedConflict');
+    } else if (lockInfo.code === 'annotation_not_resolved') {
+      message = t('annotations.notResolvedConflict');
+    } else {
+      message = t('errors.conflict');
+    }
   } else if (status === 422) {
     message = t('errors.validation');
   }

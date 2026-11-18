@@ -293,6 +293,31 @@ beforeEach(() => {
       }),
     ),
     http.get(`${API_BASE}/assets/:assetId/issues`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/brands/1/admins`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/workflow-states/:stateId/transitions`, () => HttpResponse.json([])),
+    http.post(`${API_BASE}/assets/:assetId/checkout`, ({ params }) =>
+      HttpResponse.json({
+        asset_id: Number(params.assetId),
+        user_id: 2,
+        full_name: 'Editor',
+        lock_mode: 'edit',
+        app_name: 'MyPublish Web',
+        locked_at: '2026-11-15T10:00:00Z',
+        expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      }),
+    ),
+    http.post(`${API_BASE}/assets/:assetId/checkin`, () => new HttpResponse(null, { status: 204 })),
+    http.post(`${API_BASE}/assets/:assetId/heartbeat`, ({ params }) =>
+      HttpResponse.json({
+        asset_id: Number(params.assetId),
+        user_id: 2,
+        full_name: 'Editor',
+        lock_mode: 'edit',
+        app_name: 'MyPublish Web',
+        locked_at: '2026-11-15T10:00:00Z',
+        expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      }),
+    ),
   );
 });
 

@@ -31,14 +31,18 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
+import { AssetLockBar } from '@/features/assets/components/AssetLockBar';
 import { AssetMetadataForm } from '@/features/assets/components/AssetMetadataForm';
+import { AssetStateTransitionBar } from '@/features/assets/components/AssetStateTransitionBar';
 import { AssetTypeIcon } from '@/features/assets/components/AssetTypeIcon';
 import { AssetVersionsPanel } from '@/features/assets/components/AssetVersionsPanel';
 import { DossierMembersTasksPanel } from '@/features/assets/components/DossierMembersTasksPanel';
 import { StructuredBlockEditor } from '@/features/assets/components/StructuredBlockEditor';
 import { ASSET_TYPES, type AssetType } from '@/features/assets/constants';
+import { executeWithCheckoutRetry, useAssetLock } from '@/features/assets/hooks/useAssetLock';
 import { applyProblemToForm } from '@/shared/api/formErrors';
-import type { SectionRead } from '@/shared/api/generated';
+import type { AssetUpdate, SectionRead } from '@/shared/api/generated';
+import { updateAsset } from '@/shared/api/generated/sdk.gen';
 import {
   addAssignmentMutation,
   createAssetMutation,
@@ -49,8 +53,8 @@ import {
   listBrandStatesOptions,
   listIssueSectionsOptions,
   readAssetOptions,
+  readAssetQueryKey,
   removeAssignmentMutation,
-  updateAssetMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { usePermissions } from '@/shared/permissions/usePermissions';
@@ -173,6 +177,11 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
   const canEdit = permissions.has('edit');
   const canDelete = permissions.has('delete');
   const canDownload = permissions.has('download_original');
+  const canChangeForward = permissions.has('change_state_forward');
+  const canChangeBackward = permissions.has('change_state_backward');
+
+  const assetLock = useAssetLock(detail, canEdit);
+  const effectiveCanEdit = canEdit && assetLock.holdsLock && !assetLock.lockedByOther;
 
   const sections = useMemo(() => {
     const map = new Map<number, SectionRead>();
@@ -253,14 +262,26 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
   });
 
   const updateMut = useMutation({
-    ...updateAssetMutation(),
-    onSuccess: async () => {
+    mutationFn: (vars: { path: { asset_id: number }; body: AssetUpdate }) =>
+      executeWithCheckoutRetry(assetLock.checkoutNow, async () => {
+        const { data } = await updateAsset({ ...vars, throwOnError: true });
+        return data;
+      }),
+    onSuccess: async (updatedAsset, vars) => {
       setActionError(null);
-      setBlocksDraftState(null);
-      setMetadataDraftState(null);
+      setBlocksDraftState((prev) => (prev?.value === vars.body.content_blocks ? null : prev));
+      setMetadataDraftState((prev) => (prev?.value === vars.body.metadata ? null : prev));
+      queryClient.setQueryData(
+        readAssetQueryKey({ path: { asset_id: updatedAsset.id } }),
+        (prev: unknown) =>
+          prev && typeof prev === 'object' && 'lock' in prev
+            ? { ...updatedAsset, lock: (prev as { lock?: unknown }).lock ?? null }
+            : updatedAsset,
+      );
       await Promise.all([
         invalidateQueryById(queryClient, 'readAsset'),
         invalidateQueryById(queryClient, 'listAssets'),
+        invalidateQueryById(queryClient, 'listVersions'),
       ]);
       notifications.show({ color: 'globo', message: t('assets.assetSaved') });
     },
@@ -611,13 +632,25 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         </span>
                       </Tooltip>
 
-                      <Tooltip label={t('assets.noPermEdit')} disabled={canEdit}>
+                      <Tooltip
+                        label={
+                          assetLock.lockedByOther
+                            ? t('assets.lock.lockedByBanner', {
+                                name: assetLock.lockedByName ?? '?',
+                                since: assetLock.lockedSince
+                                  ? new Date(assetLock.lockedSince).toLocaleString()
+                                  : '',
+                              })
+                            : t('assets.noPermEdit')
+                        }
+                        disabled={effectiveCanEdit}
+                      >
                         <span>
                           <Button
                             type="submit"
                             size="xs"
                             leftSection={<IconDeviceFloppy size={14} />}
-                            disabled={!canEdit}
+                            disabled={!effectiveCanEdit}
                             loading={updateMut.isPending}
                           >
                             {t('common.save')}
@@ -627,11 +660,25 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                     </Group>
                   </Group>
 
+                  <AssetLockBar
+                    key={`lock-${detail.id}`}
+                    asset={detail}
+                    canEdit={canEdit}
+                    lockController={assetLock}
+                  />
+
+                  <AssetStateTransitionBar
+                    asset={detail}
+                    states={states}
+                    canForward={canChangeForward}
+                    canBackward={canChangeBackward}
+                  />
+
                   <Grid gap="sm">
                     <Grid.Col span={{ base: 12, sm: 5 }}>
                       <TextInput
                         label={t('common.name')}
-                        readOnly={!canEdit}
+                        readOnly={!effectiveCanEdit}
                         {...editForm.register('name')}
                         error={editForm.formState.errors.name?.message}
                       />
@@ -639,7 +686,7 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                     <Grid.Col span={{ base: 12, sm: 4 }}>
                       <TextInput
                         label={t('assets.slugline')}
-                        readOnly={!canEdit}
+                        readOnly={!effectiveCanEdit}
                         {...editForm.register('slugline')}
                         error={editForm.formState.errors.slugline?.message}
                       />
@@ -652,7 +699,7 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                           <Select
                             label={t('workflow.sectionScope')}
                             clearable
-                            disabled={!canEdit}
+                            disabled={!effectiveCanEdit}
                             data={sectionOptions}
                             value={field.value ?? null}
                             onChange={(val) => field.onChange(val)}
@@ -690,7 +737,7 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         onChange={(next) =>
                           setBlocksDraftState({ assetKey: detailKey, value: next })
                         }
-                        readOnly={!canEdit}
+                        readOnly={!effectiveCanEdit}
                       />
                     </Tabs.Panel>
 
@@ -702,12 +749,17 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         onChange={(next) =>
                           setMetadataDraftState({ assetKey: detailKey, value: next })
                         }
-                        readOnly={!canEdit}
+                        readOnly={!effectiveCanEdit}
                       />
                     </Tabs.Panel>
 
                     <Tabs.Panel value="versions">
-                      <AssetVersionsPanel key={detail.id} assetId={detail.id} canEdit={canEdit} />
+                      <AssetVersionsPanel
+                        key={detail.id}
+                        assetId={detail.id}
+                        canEdit={effectiveCanEdit}
+                        ensureCheckout={assetLock.checkoutNow}
+                      />
                     </Tabs.Panel>
 
                     {detail.asset_type === 'dossier' ? (

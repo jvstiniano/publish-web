@@ -5,6 +5,28 @@ export interface ExtractedProblemErrors {
   formError: string | null;
 }
 
+export interface ProblemLockInfo {
+  code: string | null;
+  userId: number | null;
+  fullName: string | null;
+  lockedAt: string | null;
+}
+
+/** Extracts the Wave 4 machine-readable `code` from an RFC 9457 Problem if present. */
+export function getProblemCode(problem: Problem): string | null {
+  return typeof problem.code === 'string' && problem.code.length > 0 ? problem.code : null;
+}
+
+/** Extracts F11/F12 lock holder fields (`code`, `user_id`, `full_name`, `locked_at`) from a Problem. */
+export function getProblemLockInfo(problem: Problem): ProblemLockInfo {
+  return {
+    code: getProblemCode(problem),
+    userId: typeof problem.user_id === 'number' ? problem.user_id : null,
+    fullName: typeof problem.full_name === 'string' ? problem.full_name : null,
+    lockedAt: typeof problem.locked_at === 'string' ? problem.locked_at : null,
+  };
+}
+
 /** Checks whether an unknown error payload matches RFC 9457 Problem shape. */
 export function isProblemDetail(value: unknown): value is Problem {
   if (typeof value !== 'object' || value === null) {

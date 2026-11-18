@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractProblemFieldErrors,
+  getProblemCode,
+  getProblemLockInfo,
   isProblemDetail,
   mapProblemLocToFieldPath,
   normalizeProblem,
@@ -101,6 +103,44 @@ describe('problem.ts (RFC 9457 parser and loc mapper)', () => {
     expect(extractProblemFieldErrors(conflict)).toEqual({
       fieldErrors: {},
       formError: 'User is referenced by existing assets.',
+    });
+  });
+
+  it('extracts Wave 4 problem code and lock holder info', () => {
+    const lockedProblem: Problem = {
+      type: 'about:blank',
+      title: 'Conflict',
+      status: 409,
+      instance: '/assets/101/checkout',
+      detail: 'Asset is locked by another user.',
+      code: 'asset_locked',
+      user_id: 9,
+      full_name: 'María Pérez',
+      locked_at: '2026-11-18T08:00:00Z',
+    };
+
+    expect(getProblemCode(lockedProblem)).toBe('asset_locked');
+    expect(getProblemLockInfo(lockedProblem)).toEqual({
+      code: 'asset_locked',
+      userId: 9,
+      fullName: 'María Pérez',
+      lockedAt: '2026-11-18T08:00:00Z',
+    });
+
+    const plainProblem: Problem = {
+      type: 'about:blank',
+      title: 'Conflict',
+      status: 409,
+      instance: '/assets/101',
+      detail: 'Generic conflict',
+    };
+
+    expect(getProblemCode(plainProblem)).toBeNull();
+    expect(getProblemLockInfo(plainProblem)).toEqual({
+      code: null,
+      userId: null,
+      fullName: null,
+      lockedAt: null,
     });
   });
 });

@@ -1,6 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { readEffectivePermissionsOptions } from '@/shared/api/generated/@tanstack/react-query.gen';
+import {
+  listBrandAdminsOptions,
+  readEffectivePermissionsOptions,
+} from '@/shared/api/generated/@tanstack/react-query.gen';
 import type { Permissions } from '@/shared/api/generated';
 import { useSession } from '@/shared/auth/sessionStore';
 
@@ -47,4 +50,30 @@ export function usePermissions({
     permissions,
     has,
   };
+}
+
+/**
+ * Returns true when the active user is a system administrator (`adm` claim)
+ * or belongs to a brand administrator group for `brandId`.
+ */
+export function useIsBrandAdmin(brandId?: number | null): boolean {
+  const { isAuthenticated, claims } = useSession();
+  const isSystemAdmin = Boolean(claims?.adm);
+
+  const adminsQuery = useQuery({
+    ...listBrandAdminsOptions({ path: { brand_id: brandId ?? 0 } }),
+    enabled: isAuthenticated && Boolean(brandId) && !isSystemAdmin,
+    staleTime: 2 * 60 * 1000,
+  });
+
+  return useMemo(() => {
+    if (isSystemAdmin) {
+      return true;
+    }
+    if (!brandId || !claims?.grp?.length) {
+      return false;
+    }
+    const adminGroups = adminsQuery.data ?? [];
+    return adminGroups.some((item) => claims.grp.includes(item.group_id));
+  }, [adminsQuery.data, brandId, claims, isSystemAdmin]);
 }

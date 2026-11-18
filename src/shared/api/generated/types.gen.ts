@@ -137,6 +137,250 @@ export type AdSpaceRead = {
 };
 
 /**
+ * AnnotationCreate
+ *
+ * A note on an asset, a page or an ad booking: at least one target is required.
+ *
+ * `anchor_x`, `anchor_y` and the `box_*` fields locate the note. On an asset note `anchor_y` is
+ * the 0-based paragraph index and `anchor_x` the character offset in it (whole numbers); on a
+ * page note they are millimetres on the page, like the placements. The author, the page number
+ * and the resolution are the server's.
+ */
+export type AnnotationCreate = {
+    /**
+     * Asset Id
+     */
+    asset_id?: number | null;
+    /**
+     * Issue Page Id
+     */
+    issue_page_id?: number | null;
+    /**
+     * Ad Booking Id
+     */
+    ad_booking_id?: number | null;
+    /**
+     * Annotation Type
+     */
+    annotation_type?: 'sticky_note' | 'user_message' | 'ai_preflight_flag' | 'ad_approval_note';
+    /**
+     * Severity
+     */
+    severity?: 'info' | 'warning' | 'error';
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Color
+     */
+    color?: string | null;
+    /**
+     * Recipient User Id
+     */
+    recipient_user_id?: number | null;
+    /**
+     * Anchor X
+     */
+    anchor_x?: number;
+    /**
+     * Anchor Y
+     */
+    anchor_y?: number;
+    /**
+     * Box Left
+     */
+    box_left?: number;
+    /**
+     * Box Top
+     */
+    box_top?: number;
+    /**
+     * Box Width
+     */
+    box_width?: number;
+    /**
+     * Box Height
+     */
+    box_height?: number;
+    /**
+     * Expires At
+     */
+    expires_at?: string | null;
+};
+
+/**
+ * AnnotationRead
+ */
+export type AnnotationRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Asset Id
+     */
+    asset_id: number | null;
+    /**
+     * Issue Page Id
+     */
+    issue_page_id: number | null;
+    /**
+     * Ad Booking Id
+     */
+    ad_booking_id: number | null;
+    /**
+     * Author User Id
+     */
+    author_user_id: number;
+    /**
+     * Recipient User Id
+     */
+    recipient_user_id: number | null;
+    /**
+     * Annotation Type
+     */
+    annotation_type: string;
+    /**
+     * Severity
+     */
+    severity: string;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Color
+     */
+    color: string | null;
+    /**
+     * Page Number
+     */
+    page_number: number | null;
+    /**
+     * Anchor X
+     */
+    anchor_x: number;
+    /**
+     * Anchor Y
+     */
+    anchor_y: number;
+    /**
+     * Box Left
+     */
+    box_left: number;
+    /**
+     * Box Top
+     */
+    box_top: number;
+    /**
+     * Box Width
+     */
+    box_width: number;
+    /**
+     * Box Height
+     */
+    box_height: number;
+    /**
+     * Is Resolved
+     */
+    is_resolved: boolean;
+    /**
+     * Resolved By User Id
+     */
+    resolved_by_user_id: number | null;
+    /**
+     * Resolved At
+     */
+    resolved_at: string | null;
+    /**
+     * Expires At
+     */
+    expires_at: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * AnnotationUpdate
+ *
+ * What the author or an administrator may change. The targets, the type and the recipient
+ * are fixed. `null` clears `color` and `expires_at` and is a 422 for every other field.
+ */
+export type AnnotationUpdate = {
+    /**
+     * Message
+     */
+    message?: string | null;
+    /**
+     * Severity
+     */
+    severity?: 'info' | 'warning' | 'error' | null;
+    /**
+     * Color
+     */
+    color?: string | null;
+    /**
+     * Anchor X
+     */
+    anchor_x?: number | null;
+    /**
+     * Anchor Y
+     */
+    anchor_y?: number | null;
+    /**
+     * Box Left
+     */
+    box_left?: number | null;
+    /**
+     * Box Top
+     */
+    box_top?: number | null;
+    /**
+     * Box Width
+     */
+    box_width?: number | null;
+    /**
+     * Box Height
+     */
+    box_height?: number | null;
+    /**
+     * Expires At
+     */
+    expires_at?: string | null;
+};
+
+/**
+ * ApprovalRequest
+ */
+export type ApprovalRequest = {
+    /**
+     * Contact Name
+     */
+    contact_name: string;
+    /**
+     * Contact Email
+     */
+    contact_email: string;
+};
+
+/**
+ * ArtworkWrite
+ */
+export type ArtworkWrite = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+};
+
+/**
  * AssetCreate
  *
  * The state is not chosen here by default: it starts in the lowest `sort_order` state of the
@@ -192,6 +436,163 @@ export type AssetCreate = {
      * External Document Id
      */
     external_document_id?: string | null;
+};
+
+/**
+ * AssetDetail
+ *
+ * The asset as `GET /assets/{id}` returns it, with its active check-out (or null).
+ */
+export type AssetDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Public Uid
+     */
+    public_uid: string;
+    /**
+     * Brand Id
+     */
+    brand_id: number;
+    /**
+     * Issue Id
+     */
+    issue_id: number | null;
+    /**
+     * Section Id
+     */
+    section_id: number | null;
+    /**
+     * State Id
+     */
+    state_id: number;
+    /**
+     * Asset Type
+     */
+    asset_type: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slugline
+     */
+    slugline: string;
+    /**
+     * Routed To User Id
+     */
+    routed_to_user_id: number | null;
+    /**
+     * Routed To Group Id
+     */
+    routed_to_group_id: number | null;
+    /**
+     * Major Version
+     */
+    major_version: number;
+    /**
+     * Minor Version
+     */
+    minor_version: number;
+    /**
+     * Deadline
+     */
+    deadline: string | null;
+    /**
+     * Deadline Soft
+     */
+    deadline_soft: string | null;
+    /**
+     * Deadline Manually Changed
+     */
+    deadline_manually_changed: boolean;
+    /**
+     * Word Count
+     */
+    word_count: number;
+    /**
+     * Char Count
+     */
+    char_count: number;
+    /**
+     * Line Count
+     */
+    line_count: number;
+    /**
+     * Paragraph Count
+     */
+    paragraph_count: number;
+    /**
+     * Planned Page Range
+     */
+    planned_page_range: string | null;
+    /**
+     * Placed Page Range
+     */
+    placed_page_range: string | null;
+    /**
+     * Storage Key
+     */
+    storage_key: string | null;
+    /**
+     * File Format
+     */
+    file_format: string | null;
+    /**
+     * File Size Bytes
+     */
+    file_size_bytes: number;
+    /**
+     * Content Source
+     */
+    content_source: string | null;
+    /**
+     * External Document Id
+     */
+    external_document_id: string | null;
+    /**
+     * Rating
+     */
+    rating: number;
+    /**
+     * Is Closed
+     */
+    is_closed: boolean;
+    /**
+     * Created By
+     */
+    created_by: number;
+    /**
+     * Updated By
+     */
+    updated_by: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Content Blocks
+     */
+    content_blocks: {
+        [key: string]: unknown;
+    };
+    /**
+     * Plain Content
+     */
+    plain_content: string;
+    /**
+     * Metadata
+     */
+    metadata: {
+        [key: string]: unknown;
+    };
+    lock?: LockRead | null;
 };
 
 /**
@@ -740,6 +1141,18 @@ export type AuthorizationUpdate = {
 };
 
 /**
+ * Body_upload_asset_file
+ */
+export type BodyUploadAssetFile = {
+    /**
+     * File
+     *
+     * JPEG, PNG, TIFF, WebP; PDF for ad assets (review at delivery).
+     */
+    file: Blob | File;
+};
+
+/**
  * BookingCreate
  *
  * Commercial data of a native booking. Placement and status have their own endpoints.
@@ -1260,6 +1673,32 @@ export type ChannelUpdate = {
 };
 
 /**
+ * CheckoutRequest
+ *
+ * Optional body of a check-out; the client address comes from the request.
+ */
+export type CheckoutRequest = {
+    /**
+     * Lock Mode
+     */
+    lock_mode?: 'edit' | 'offline' | 'ai_processing' | 'layout_engine';
+    /**
+     * App Name
+     */
+    app_name?: string | null;
+};
+
+/**
+ * CodeVerify
+ */
+export type CodeVerify = {
+    /**
+     * Code
+     */
+    code: string;
+};
+
+/**
  * CurrentIssueWindow
  *
  * The channel's current issue and its neighbours by publication date (B3).
@@ -1513,6 +1952,20 @@ export type DeadlineUpdate = {
 };
 
 /**
+ * Decision
+ */
+export type Decision = {
+    /**
+     * Decision
+     */
+    decision: 'approved' | 'rejected';
+    /**
+     * Comment
+     */
+    comment?: string | null;
+};
+
+/**
  * EffectivePermissionsRead
  *
  * `permissions` lists the granted catalog keys in catalog order.
@@ -1542,6 +1995,101 @@ export type EffectivePermissionsRead = {
      * Permissions
      */
     permissions: Array<string>;
+};
+
+/**
+ * FileUploadAccepted
+ *
+ * The save the upload made and the job that will make the renditions.
+ */
+export type FileUploadAccepted = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * The new version, with the stored file.
+     */
+    version: VersionSummary;
+    /**
+     * Job Id
+     *
+     * The queued `image_rendition` job.
+     */
+    job_id: number;
+};
+
+/**
+ * FitFrame
+ *
+ * One article frame of the asset, in reading order.
+ */
+export type FitFrame = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Issue Page Id
+     */
+    issue_page_id: number;
+    /**
+     * Page Number
+     */
+    page_number: string;
+    /**
+     * Frame Id
+     */
+    frame_id: string | null;
+    /**
+     * Char Capacity
+     */
+    char_capacity: number;
+    /**
+     * Overset Chars
+     */
+    overset_chars: number;
+};
+
+/**
+ * FitRead
+ *
+ * The text of an asset against the capacity its frames give it. `char_capacity`,
+ * `difference` and `status` are null while the asset has no article frame.
+ */
+export type FitRead = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Word Count
+     */
+    word_count: number;
+    /**
+     * Char Count
+     */
+    char_count: number;
+    /**
+     * Line Count
+     */
+    line_count: number;
+    /**
+     * Char Capacity
+     */
+    char_capacity: number | null;
+    /**
+     * Difference
+     */
+    difference: number | null;
+    /**
+     * Status
+     */
+    status: 'fits' | 'overset' | 'short' | null;
+    /**
+     * Frames
+     */
+    frames: Array<FitFrame>;
 };
 
 /**
@@ -2064,6 +2612,42 @@ export type LayoutTemplateUpdate = {
 };
 
 /**
+ * LockRead
+ *
+ * Who holds an asset and since when; the lock is active until `expires_at`.
+ */
+export type LockRead = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * User Id
+     */
+    user_id: number;
+    /**
+     * Full Name
+     */
+    full_name: string;
+    /**
+     * Lock Mode
+     */
+    lock_mode: string;
+    /**
+     * App Name
+     */
+    app_name: string | null;
+    /**
+     * Locked At
+     */
+    locked_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+};
+
+/**
  * LoginRequest
  */
 export type LoginRequest = {
@@ -2230,6 +2814,28 @@ export type PageAccessProfileRead = {
      * Items
      */
     items: Array<AccessProfileRead>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+};
+
+/**
+ * Page[AnnotationRead]
+ */
+export type PageAnnotationRead = {
+    /**
+     * Items
+     */
+    items: Array<AnnotationRead>;
     /**
      * Total
      */
@@ -2465,6 +3071,50 @@ export type PageRoutingRuleRead = {
 };
 
 /**
+ * Page[SavedQueryRead]
+ */
+export type PageSavedQueryRead = {
+    /**
+     * Items
+     */
+    items: Array<SavedQueryRead>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+};
+
+/**
+ * Page[TrashItem]
+ */
+export type PageTrashItem = {
+    /**
+     * Items
+     */
+    items: Array<TrashItem>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+};
+
+/**
  * Page[UserRead]
  */
 export type PageUserRead = {
@@ -2550,6 +3200,327 @@ export type Permissions = {
 };
 
 /**
+ * PlacementCreate
+ *
+ * A box on a page. `width` and `height` are required (mm, like the page); `char_capacity`
+ * left out is estimated for an article frame. `overset_chars` is the server's, not the
+ * client's.
+ */
+export type PlacementCreate = {
+    /**
+     * Placement Type
+     */
+    placement_type: 'article_frame' | 'image_frame' | 'ad_slot' | 'graphic_rule';
+    /**
+     * Placed Asset Id
+     */
+    placed_asset_id?: number | null;
+    /**
+     * Ad Booking Id
+     */
+    ad_booking_id?: number | null;
+    /**
+     * Layout Asset Id
+     */
+    layout_asset_id?: number | null;
+    /**
+     * Element Guid
+     */
+    element_guid?: string | null;
+    /**
+     * Element Name
+     */
+    element_name?: string | null;
+    /**
+     * Frame Id
+     */
+    frame_id?: string | null;
+    /**
+     * Frame Order
+     */
+    frame_order?: number;
+    /**
+     * Layer Name
+     */
+    layer_name?: string | null;
+    /**
+     * Pos Left
+     */
+    pos_left?: number;
+    /**
+     * Pos Top
+     */
+    pos_top?: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Columns Count
+     */
+    columns_count?: number;
+    /**
+     * Content Dx
+     */
+    content_dx?: number;
+    /**
+     * Content Dy
+     */
+    content_dy?: number;
+    /**
+     * Scale X
+     */
+    scale_x?: number;
+    /**
+     * Scale Y
+     */
+    scale_y?: number;
+    /**
+     * Char Capacity
+     */
+    char_capacity?: number | null;
+    /**
+     * Overset Height
+     */
+    overset_height?: number;
+    /**
+     * Overset Lines
+     */
+    overset_lines?: number;
+    /**
+     * Style Overrides
+     */
+    style_overrides?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Geometry Snapshot
+     */
+    geometry_snapshot?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * PlacementRead
+ */
+export type PlacementRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Issue Page Id
+     */
+    issue_page_id: number;
+    /**
+     * Layout Asset Id
+     */
+    layout_asset_id: number | null;
+    /**
+     * Placed Asset Id
+     */
+    placed_asset_id: number | null;
+    /**
+     * Ad Booking Id
+     */
+    ad_booking_id: number | null;
+    /**
+     * Placement Type
+     */
+    placement_type: string;
+    /**
+     * Element Guid
+     */
+    element_guid: string | null;
+    /**
+     * Element Name
+     */
+    element_name: string | null;
+    /**
+     * Frame Id
+     */
+    frame_id: string | null;
+    /**
+     * Frame Order
+     */
+    frame_order: number;
+    /**
+     * Layer Name
+     */
+    layer_name: string | null;
+    /**
+     * Pos Left
+     */
+    pos_left: number;
+    /**
+     * Pos Top
+     */
+    pos_top: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Columns Count
+     */
+    columns_count: number;
+    /**
+     * Content Dx
+     */
+    content_dx: number;
+    /**
+     * Content Dy
+     */
+    content_dy: number;
+    /**
+     * Scale X
+     */
+    scale_x: number;
+    /**
+     * Scale Y
+     */
+    scale_y: number;
+    /**
+     * Char Capacity
+     */
+    char_capacity: number;
+    /**
+     * Overset Height
+     */
+    overset_height: number;
+    /**
+     * Overset Chars
+     */
+    overset_chars: number;
+    /**
+     * Overset Lines
+     */
+    overset_lines: number;
+    /**
+     * Style Overrides
+     */
+    style_overrides: {
+        [key: string]: unknown;
+    };
+    /**
+     * Geometry Snapshot
+     */
+    geometry_snapshot: {
+        [key: string]: unknown;
+    };
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * PlacementUpdate
+ *
+ * What a PATCH may change. The type, the asset and the booking of a placement are fixed.
+ * `null` clears the optional labels and is a 422 for every other field.
+ */
+export type PlacementUpdate = {
+    /**
+     * Issue Page Id
+     */
+    issue_page_id?: number | null;
+    /**
+     * Layout Asset Id
+     */
+    layout_asset_id?: number | null;
+    /**
+     * Element Guid
+     */
+    element_guid?: string | null;
+    /**
+     * Element Name
+     */
+    element_name?: string | null;
+    /**
+     * Frame Id
+     */
+    frame_id?: string | null;
+    /**
+     * Frame Order
+     */
+    frame_order?: number | null;
+    /**
+     * Layer Name
+     */
+    layer_name?: string | null;
+    /**
+     * Pos Left
+     */
+    pos_left?: number | null;
+    /**
+     * Pos Top
+     */
+    pos_top?: number | null;
+    /**
+     * Width
+     */
+    width?: number | null;
+    /**
+     * Height
+     */
+    height?: number | null;
+    /**
+     * Columns Count
+     */
+    columns_count?: number | null;
+    /**
+     * Content Dx
+     */
+    content_dx?: number | null;
+    /**
+     * Content Dy
+     */
+    content_dy?: number | null;
+    /**
+     * Scale X
+     */
+    scale_x?: number | null;
+    /**
+     * Scale Y
+     */
+    scale_y?: number | null;
+    /**
+     * Char Capacity
+     */
+    char_capacity?: number | null;
+    /**
+     * Overset Height
+     */
+    overset_height?: number | null;
+    /**
+     * Overset Lines
+     */
+    overset_lines?: number | null;
+    /**
+     * Style Overrides
+     */
+    style_overrides?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Geometry Snapshot
+     */
+    geometry_snapshot?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
  * PlacementWrite
  *
  * A page of the booking's issue and the 1-based grid module of its top-left corner.
@@ -2601,6 +3572,63 @@ export type RefreshRequest = {
      * Refresh Token
      */
     refresh_token: string;
+};
+
+/**
+ * RenditionRead
+ *
+ * A file derived from one version of an asset. `width` and `height` are pixels and `dpi` the
+ * horizontal resolution; all three are null until the `image_rendition` job has read the file.
+ */
+export type RenditionRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Major Version
+     */
+    major_version: number;
+    /**
+     * Minor Version
+     */
+    minor_version: number;
+    /**
+     * Rendition Type
+     *
+     * `native`, `thumb` or `preview`.
+     */
+    rendition_type: string;
+    /**
+     * File Format
+     *
+     * The MIME type of the file, e.g. `image/jpeg`.
+     */
+    file_format: string;
+    /**
+     * File Size Bytes
+     */
+    file_size_bytes: number;
+    /**
+     * Width
+     */
+    width: number | null;
+    /**
+     * Height
+     */
+    height: number | null;
+    /**
+     * Dpi
+     */
+    dpi: number | null;
+    /**
+     * Created At
+     */
+    created_at: string;
 };
 
 /**
@@ -2707,6 +3735,142 @@ export type RoutingRuleUpdate = {
      * Route To Group Id
      */
     route_to_group_id?: number | null;
+};
+
+/**
+ * SavedQueryCreate
+ */
+export type SavedQueryCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Is Global
+     */
+    is_global?: boolean;
+    filter_definition?: SearchFilters;
+    /**
+     * Shared With Group Ids
+     */
+    shared_with_group_ids?: Array<number>;
+};
+
+/**
+ * SavedQueryRead
+ */
+export type SavedQueryRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Owner User Id
+     */
+    owner_user_id: number | null;
+    /**
+     * Is Global
+     */
+    is_global: boolean;
+    /**
+     * Check Access Rights
+     */
+    check_access_rights: boolean;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Filter Definition
+     */
+    filter_definition: {
+        [key: string]: unknown;
+    };
+    /**
+     * Shared With Group Ids
+     */
+    shared_with_group_ids: Array<number>;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * SavedQueryUpdate
+ */
+export type SavedQueryUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    filter_definition?: SearchFilters | null;
+    /**
+     * Shared With Group Ids
+     */
+    shared_with_group_ids?: Array<number> | null;
+};
+
+/**
+ * SearchFilters
+ */
+export type SearchFilters = {
+    /**
+     * Brand Id
+     */
+    brand_id?: number | null;
+    /**
+     * Issue Id
+     */
+    issue_id?: number | null;
+    /**
+     * Section Id
+     */
+    section_id?: number | null;
+    /**
+     * State Id
+     */
+    state_id?: number | null;
+    /**
+     * Asset Type
+     */
+    asset_type?: 'dossier' | 'article' | 'image' | 'layout' | 'ad' | 'task' | 'template' | null;
+    /**
+     * Routed To User Id
+     */
+    routed_to_user_id?: number | null;
+    /**
+     * Advertiser Name
+     */
+    advertiser_name?: string | null;
+    /**
+     * Publication Date From
+     */
+    publication_date_from?: string | null;
+    /**
+     * Publication Date To
+     */
+    publication_date_to?: string | null;
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Inbox
+     */
+    inbox?: 'mine' | 'my_group' | null;
 };
 
 /**
@@ -2825,6 +3989,24 @@ export type SectionUpdate = {
      * Sort Order
      */
     sort_order?: number | null;
+};
+
+/**
+ * StateChange
+ *
+ * Move an asset to another state. Without `state_id` (omitted or null) the asset goes to the
+ * `next_state_id` of its current state. `comment` is kept in the audit entry and on the
+ * permanent version the state may create.
+ */
+export type StateChange = {
+    /**
+     * State Id
+     */
+    state_id?: number | null;
+    /**
+     * Comment
+     */
+    comment?: string | null;
 };
 
 /**
@@ -3095,6 +4277,58 @@ export type TransitionUpdate = {
      * Direction
      */
     direction?: 'forward' | 'backward' | null;
+};
+
+/**
+ * TrashItem
+ *
+ * A trashed asset, without its content.
+ */
+export type TrashItem = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Asset Type
+     */
+    asset_type: string;
+    /**
+     * Brand Id
+     */
+    brand_id: number;
+    /**
+     * Issue Id
+     */
+    issue_id: number | null;
+    /**
+     * Section Id
+     */
+    section_id: number | null;
+    /**
+     * Deleted At
+     */
+    deleted_at: string;
+    /**
+     * Deleted By
+     *
+     * The user who deleted it (`updated_by` set by the delete).
+     */
+    deleted_by: number;
+    /**
+     * Purge After
+     *
+     * `deleted_at` plus the brand's `auto_purge_trash_days`; null when the brand does not purge automatically (`0`) or the asset has a permanent version.
+     */
+    purge_after: string | null;
+    /**
+     * Has Permanent Version
+     */
+    has_permanent_version: boolean;
 };
 
 /**
@@ -7008,6 +8242,264 @@ export type UpdatePageResponses = {
 
 export type UpdatePageResponse = UpdatePageResponses[keyof UpdatePageResponses];
 
+export type ListPlacementsData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/placements';
+};
+
+export type ListPlacementsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListPlacementsError = ListPlacementsErrors[keyof ListPlacementsErrors];
+
+export type ListPlacementsResponses = {
+    /**
+     * Response List Placements
+     *
+     * Successful Response
+     */
+    200: Array<PlacementRead>;
+};
+
+export type ListPlacementsResponse = ListPlacementsResponses[keyof ListPlacementsResponses];
+
+export type CreatePlacementData = {
+    body: PlacementCreate;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/placements';
+};
+
+export type CreatePlacementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreatePlacementError = CreatePlacementErrors[keyof CreatePlacementErrors];
+
+export type CreatePlacementResponses = {
+    /**
+     * Successful Response
+     */
+    201: PlacementRead;
+};
+
+export type CreatePlacementResponse = CreatePlacementResponses[keyof CreatePlacementResponses];
+
+export type DeletePlacementData = {
+    body?: never;
+    path: {
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: never;
+    url: '/placements/{placement_id}';
+};
+
+export type DeletePlacementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeletePlacementError = DeletePlacementErrors[keyof DeletePlacementErrors];
+
+export type DeletePlacementResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePlacementResponse = DeletePlacementResponses[keyof DeletePlacementResponses];
+
+export type ReadPlacementData = {
+    body?: never;
+    path: {
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: never;
+    url: '/placements/{placement_id}';
+};
+
+export type ReadPlacementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadPlacementError = ReadPlacementErrors[keyof ReadPlacementErrors];
+
+export type ReadPlacementResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlacementRead;
+};
+
+export type ReadPlacementResponse = ReadPlacementResponses[keyof ReadPlacementResponses];
+
+export type UpdatePlacementData = {
+    body: PlacementUpdate;
+    path: {
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: never;
+    url: '/placements/{placement_id}';
+};
+
+export type UpdatePlacementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UpdatePlacementError = UpdatePlacementErrors[keyof UpdatePlacementErrors];
+
+export type UpdatePlacementResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlacementRead;
+};
+
+export type UpdatePlacementResponse = UpdatePlacementResponses[keyof UpdatePlacementResponses];
+
+export type ReadAssetFitData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/fit';
+};
+
+export type ReadAssetFitErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadAssetFitError = ReadAssetFitErrors[keyof ReadAssetFitErrors];
+
+export type ReadAssetFitResponses = {
+    /**
+     * Successful Response
+     */
+    200: FitRead;
+};
+
+export type ReadAssetFitResponse = ReadAssetFitResponses[keyof ReadAssetFitResponses];
+
 export type ListAuditLogsData = {
     body?: never;
     path?: never;
@@ -8116,7 +9608,7 @@ export type ReadAssetResponses = {
     /**
      * Successful Response
      */
-    200: AssetRead;
+    200: AssetDetail;
 };
 
 export type ReadAssetResponse = ReadAssetResponses[keyof ReadAssetResponses];
@@ -8696,6 +10188,525 @@ export type RemoveAssignmentResponses = {
 
 export type RemoveAssignmentResponse = RemoveAssignmentResponses[keyof RemoveAssignmentResponses];
 
+export type CheckoutAssetData = {
+    /**
+     * Body
+     */
+    body?: CheckoutRequest | null;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/checkout';
+};
+
+export type CheckoutAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CheckoutAssetError = CheckoutAssetErrors[keyof CheckoutAssetErrors];
+
+export type CheckoutAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LockRead;
+};
+
+export type CheckoutAssetResponse = CheckoutAssetResponses[keyof CheckoutAssetResponses];
+
+export type HeartbeatAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/heartbeat';
+};
+
+export type HeartbeatAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type HeartbeatAssetError = HeartbeatAssetErrors[keyof HeartbeatAssetErrors];
+
+export type HeartbeatAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: LockRead;
+};
+
+export type HeartbeatAssetResponse = HeartbeatAssetResponses[keyof HeartbeatAssetResponses];
+
+export type CheckinAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/checkin';
+};
+
+export type CheckinAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CheckinAssetError = CheckinAssetErrors[keyof CheckinAssetErrors];
+
+export type CheckinAssetResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CheckinAssetResponse = CheckinAssetResponses[keyof CheckinAssetResponses];
+
+export type AbortCheckoutData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/abort-checkout';
+};
+
+export type AbortCheckoutErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type AbortCheckoutError = AbortCheckoutErrors[keyof AbortCheckoutErrors];
+
+export type AbortCheckoutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AbortCheckoutResponse = AbortCheckoutResponses[keyof AbortCheckoutResponses];
+
+export type ReadLockData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/lock';
+};
+
+export type ReadLockErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadLockError = ReadLockErrors[keyof ReadLockErrors];
+
+export type ReadLockResponses = {
+    /**
+     * Successful Response
+     */
+    200: LockRead;
+};
+
+export type ReadLockResponse = ReadLockResponses[keyof ReadLockResponses];
+
+export type ChangeAssetStateData = {
+    /**
+     * Body
+     */
+    body?: StateChange | null;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/state';
+};
+
+export type ChangeAssetStateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ChangeAssetStateError = ChangeAssetStateErrors[keyof ChangeAssetStateErrors];
+
+export type ChangeAssetStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssetDetail;
+};
+
+export type ChangeAssetStateResponse = ChangeAssetStateResponses[keyof ChangeAssetStateResponses];
+
+export type UploadAssetFileData = {
+    body: BodyUploadAssetFile;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/file';
+};
+
+export type UploadAssetFileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Content Too Large
+     */
+    413: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UploadAssetFileError = UploadAssetFileErrors[keyof UploadAssetFileErrors];
+
+export type UploadAssetFileResponses = {
+    /**
+     * Successful Response
+     */
+    202: FileUploadAccepted;
+};
+
+export type UploadAssetFileResponse = UploadAssetFileResponses[keyof UploadAssetFileResponses];
+
+export type ListRenditionsData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: {
+        /**
+         * Major
+         */
+        major?: number | null;
+        /**
+         * Minor
+         */
+        minor?: number | null;
+    };
+    url: '/assets/{asset_id}/renditions';
+};
+
+export type ListRenditionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListRenditionsError = ListRenditionsErrors[keyof ListRenditionsErrors];
+
+export type ListRenditionsResponses = {
+    /**
+     * Response List Renditions
+     *
+     * Successful Response
+     */
+    200: Array<RenditionRead>;
+};
+
+export type ListRenditionsResponse = ListRenditionsResponses[keyof ListRenditionsResponses];
+
+export type ReadRenditionContentData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+        /**
+         * Rendition Id
+         */
+        rendition_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/renditions/{rendition_id}/content';
+};
+
+export type ReadRenditionContentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadRenditionContentError = ReadRenditionContentErrors[keyof ReadRenditionContentErrors];
+
+export type ReadRenditionContentResponses = {
+    /**
+     * The bytes of the rendition, with its own content type.
+     */
+    200: Blob | File;
+};
+
+export type ReadRenditionContentResponse = ReadRenditionContentResponses[keyof ReadRenditionContentResponses];
+
+export type ReadArtworkData = {
+    body?: never;
+    path: {
+        /**
+         * Booking Id
+         */
+        booking_id: number;
+    };
+    query?: never;
+    url: '/ad-bookings/{booking_id}/art';
+};
+
+export type ReadArtworkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadArtworkError = ReadArtworkErrors[keyof ReadArtworkErrors];
+
+export type ReadArtworkResponses = {
+    /**
+     * Response Read Artwork
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ReadArtworkResponse = ReadArtworkResponses[keyof ReadArtworkResponses];
+
+export type AttachArtworkData = {
+    body: ArtworkWrite;
+    path: {
+        /**
+         * Booking Id
+         */
+        booking_id: number;
+    };
+    query?: never;
+    url: '/ad-bookings/{booking_id}/art';
+};
+
+export type AttachArtworkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type AttachArtworkError = AttachArtworkErrors[keyof AttachArtworkErrors];
+
+export type AttachArtworkResponses = {
+    /**
+     * Response Attach Artwork
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type AttachArtworkResponse = AttachArtworkResponses[keyof AttachArtworkResponses];
+
 export type ListBookingsData = {
     body?: never;
     path: {
@@ -9102,3 +11113,1108 @@ export type ReadAdSpaceResponses = {
 };
 
 export type ReadAdSpaceResponse = ReadAdSpaceResponses[keyof ReadAdSpaceResponses];
+
+export type ApprovalStatusData = {
+    body?: never;
+    path: {
+        /**
+         * Booking Id
+         */
+        booking_id: number;
+    };
+    query?: never;
+    url: '/ad-bookings/{booking_id}/approval';
+};
+
+export type ApprovalStatusErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ApprovalStatusError = ApprovalStatusErrors[keyof ApprovalStatusErrors];
+
+export type ApprovalStatusResponses = {
+    /**
+     * Response Approval Status
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ApprovalStatusResponse = ApprovalStatusResponses[keyof ApprovalStatusResponses];
+
+export type RequestApprovalData = {
+    body: ApprovalRequest;
+    path: {
+        /**
+         * Booking Id
+         */
+        booking_id: number;
+    };
+    query?: never;
+    url: '/ad-bookings/{booking_id}/approval';
+};
+
+export type RequestApprovalErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type RequestApprovalError = RequestApprovalErrors[keyof RequestApprovalErrors];
+
+export type RequestApprovalResponses = {
+    /**
+     * Response Request Approval
+     *
+     * Successful Response
+     */
+    201: {
+        [key: string]: unknown;
+    };
+};
+
+export type RequestApprovalResponse = RequestApprovalResponses[keyof RequestApprovalResponses];
+
+export type VerifyData = {
+    body: CodeVerify;
+    path: {
+        /**
+         * Uid
+         */
+        uid: string;
+    };
+    query?: never;
+    url: '/public/ad-approvals/{uid}/verify';
+};
+
+export type VerifyErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type VerifyError = VerifyErrors[keyof VerifyErrors];
+
+export type VerifyResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReadData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path: {
+        /**
+         * Uid
+         */
+        uid: string;
+    };
+    query?: never;
+    url: '/public/ad-approvals/{uid}';
+};
+
+export type ReadErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadError = ReadErrors[keyof ReadErrors];
+
+export type ReadResponses = {
+    /**
+     * Response Read
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ReadResponse = ReadResponses[keyof ReadResponses];
+
+export type ContentData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path: {
+        /**
+         * Uid
+         */
+        uid: string;
+    };
+    query?: never;
+    url: '/public/ad-approvals/{uid}/content';
+};
+
+export type ContentErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ContentError = ContentErrors[keyof ContentErrors];
+
+export type ContentResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DecideData = {
+    body: Decision;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path: {
+        /**
+         * Uid
+         */
+        uid: string;
+    };
+    query?: never;
+    url: '/public/ad-approvals/{uid}/decision';
+};
+
+export type DecideErrors = {
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DecideError = DecideErrors[keyof DecideErrors];
+
+export type DecideResponses = {
+    /**
+     * Response Decide
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type DecideResponse = DecideResponses[keyof DecideResponses];
+
+export type ListAnnotationsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Asset Id
+         */
+        asset_id?: number | null;
+        /**
+         * Issue Page Id
+         */
+        issue_page_id?: number | null;
+        /**
+         * Ad Booking Id
+         */
+        ad_booking_id?: number | null;
+        /**
+         * Is Resolved
+         */
+        is_resolved?: boolean | null;
+        /**
+         * Annotation Type
+         */
+        annotation_type?: 'sticky_note' | 'user_message' | 'ai_preflight_flag' | 'ad_approval_note' | null;
+        /**
+         * Recipient
+         */
+        recipient?: 'me' | null;
+        /**
+         * Author
+         */
+        author?: 'me' | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/annotations';
+};
+
+export type ListAnnotationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListAnnotationsError = ListAnnotationsErrors[keyof ListAnnotationsErrors];
+
+export type ListAnnotationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageAnnotationRead;
+};
+
+export type ListAnnotationsResponse = ListAnnotationsResponses[keyof ListAnnotationsResponses];
+
+export type CreateAnnotationData = {
+    body: AnnotationCreate;
+    path?: never;
+    query?: never;
+    url: '/annotations';
+};
+
+export type CreateAnnotationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreateAnnotationError = CreateAnnotationErrors[keyof CreateAnnotationErrors];
+
+export type CreateAnnotationResponses = {
+    /**
+     * Successful Response
+     */
+    201: AnnotationRead;
+};
+
+export type CreateAnnotationResponse = CreateAnnotationResponses[keyof CreateAnnotationResponses];
+
+export type DeleteAnnotationData = {
+    body?: never;
+    path: {
+        /**
+         * Annotation Id
+         */
+        annotation_id: number;
+    };
+    query?: never;
+    url: '/annotations/{annotation_id}';
+};
+
+export type DeleteAnnotationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteAnnotationError = DeleteAnnotationErrors[keyof DeleteAnnotationErrors];
+
+export type DeleteAnnotationResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAnnotationResponse = DeleteAnnotationResponses[keyof DeleteAnnotationResponses];
+
+export type ReadAnnotationData = {
+    body?: never;
+    path: {
+        /**
+         * Annotation Id
+         */
+        annotation_id: number;
+    };
+    query?: never;
+    url: '/annotations/{annotation_id}';
+};
+
+export type ReadAnnotationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadAnnotationError = ReadAnnotationErrors[keyof ReadAnnotationErrors];
+
+export type ReadAnnotationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnnotationRead;
+};
+
+export type ReadAnnotationResponse = ReadAnnotationResponses[keyof ReadAnnotationResponses];
+
+export type UpdateAnnotationData = {
+    body: AnnotationUpdate;
+    path: {
+        /**
+         * Annotation Id
+         */
+        annotation_id: number;
+    };
+    query?: never;
+    url: '/annotations/{annotation_id}';
+};
+
+export type UpdateAnnotationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UpdateAnnotationError = UpdateAnnotationErrors[keyof UpdateAnnotationErrors];
+
+export type UpdateAnnotationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnnotationRead;
+};
+
+export type UpdateAnnotationResponse = UpdateAnnotationResponses[keyof UpdateAnnotationResponses];
+
+export type ResolveAnnotationData = {
+    body?: never;
+    path: {
+        /**
+         * Annotation Id
+         */
+        annotation_id: number;
+    };
+    query?: never;
+    url: '/annotations/{annotation_id}/resolve';
+};
+
+export type ResolveAnnotationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ResolveAnnotationError = ResolveAnnotationErrors[keyof ResolveAnnotationErrors];
+
+export type ResolveAnnotationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnnotationRead;
+};
+
+export type ResolveAnnotationResponse = ResolveAnnotationResponses[keyof ResolveAnnotationResponses];
+
+export type ReopenAnnotationData = {
+    body?: never;
+    path: {
+        /**
+         * Annotation Id
+         */
+        annotation_id: number;
+    };
+    query?: never;
+    url: '/annotations/{annotation_id}/reopen';
+};
+
+export type ReopenAnnotationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReopenAnnotationError = ReopenAnnotationErrors[keyof ReopenAnnotationErrors];
+
+export type ReopenAnnotationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnnotationRead;
+};
+
+export type ReopenAnnotationResponse = ReopenAnnotationResponses[keyof ReopenAnnotationResponses];
+
+export type ListTrashData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Brand Id
+         */
+        brand_id?: number | null;
+        /**
+         * Issue Id
+         */
+        issue_id?: number | null;
+        /**
+         * Asset Type
+         */
+        asset_type?: 'dossier' | 'article' | 'image' | 'layout' | 'ad' | 'task' | 'template' | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/trash';
+};
+
+export type ListTrashErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListTrashError = ListTrashErrors[keyof ListTrashErrors];
+
+export type ListTrashResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageTrashItem;
+};
+
+export type ListTrashResponse = ListTrashResponses[keyof ListTrashResponses];
+
+export type RestoreAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/trash/{asset_id}/restore';
+};
+
+export type RestoreAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type RestoreAssetError = RestoreAssetErrors[keyof RestoreAssetErrors];
+
+export type RestoreAssetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssetRead;
+};
+
+export type RestoreAssetResponse = RestoreAssetResponses[keyof RestoreAssetResponses];
+
+export type PurgeAssetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/trash/{asset_id}';
+};
+
+export type PurgeAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type PurgeAssetError = PurgeAssetErrors[keyof PurgeAssetErrors];
+
+export type PurgeAssetResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type PurgeAssetResponse = PurgeAssetResponses[keyof PurgeAssetResponses];
+
+export type SearchAssetsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Brand Id
+         */
+        brand_id?: number | null;
+        /**
+         * Issue Id
+         */
+        issue_id?: number | null;
+        /**
+         * Section Id
+         */
+        section_id?: number | null;
+        /**
+         * State Id
+         */
+        state_id?: number | null;
+        /**
+         * Asset Type
+         */
+        asset_type?: 'dossier' | 'article' | 'image' | 'layout' | 'ad' | 'task' | 'template' | null;
+        /**
+         * Routed To User Id
+         */
+        routed_to_user_id?: number | null;
+        /**
+         * Advertiser Name
+         */
+        advertiser_name?: string | null;
+        /**
+         * Publication Date From
+         */
+        publication_date_from?: string | null;
+        /**
+         * Publication Date To
+         */
+        publication_date_to?: string | null;
+        /**
+         * Q
+         */
+        q?: string | null;
+        /**
+         * Inbox
+         */
+        inbox?: 'mine' | 'my_group' | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/search/assets';
+};
+
+export type SearchAssetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type SearchAssetsError = SearchAssetsErrors[keyof SearchAssetsErrors];
+
+export type SearchAssetsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageAssetSummary;
+};
+
+export type SearchAssetsResponse = SearchAssetsResponses[keyof SearchAssetsResponses];
+
+export type ListSavedQueriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/saved-queries';
+};
+
+export type ListSavedQueriesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListSavedQueriesError = ListSavedQueriesErrors[keyof ListSavedQueriesErrors];
+
+export type ListSavedQueriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageSavedQueryRead;
+};
+
+export type ListSavedQueriesResponse = ListSavedQueriesResponses[keyof ListSavedQueriesResponses];
+
+export type CreateSavedQueryData = {
+    body: SavedQueryCreate;
+    path?: never;
+    query?: never;
+    url: '/saved-queries';
+};
+
+export type CreateSavedQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreateSavedQueryError = CreateSavedQueryErrors[keyof CreateSavedQueryErrors];
+
+export type CreateSavedQueryResponses = {
+    /**
+     * Successful Response
+     */
+    201: SavedQueryRead;
+};
+
+export type CreateSavedQueryResponse = CreateSavedQueryResponses[keyof CreateSavedQueryResponses];
+
+export type DeleteSavedQueryData = {
+    body?: never;
+    path: {
+        /**
+         * Query Id
+         */
+        query_id: number;
+    };
+    query?: never;
+    url: '/saved-queries/{query_id}';
+};
+
+export type DeleteSavedQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteSavedQueryError = DeleteSavedQueryErrors[keyof DeleteSavedQueryErrors];
+
+export type DeleteSavedQueryResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteSavedQueryResponse = DeleteSavedQueryResponses[keyof DeleteSavedQueryResponses];
+
+export type ReadSavedQueryData = {
+    body?: never;
+    path: {
+        /**
+         * Query Id
+         */
+        query_id: number;
+    };
+    query?: never;
+    url: '/saved-queries/{query_id}';
+};
+
+export type ReadSavedQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadSavedQueryError = ReadSavedQueryErrors[keyof ReadSavedQueryErrors];
+
+export type ReadSavedQueryResponses = {
+    /**
+     * Successful Response
+     */
+    200: SavedQueryRead;
+};
+
+export type ReadSavedQueryResponse = ReadSavedQueryResponses[keyof ReadSavedQueryResponses];
+
+export type UpdateSavedQueryData = {
+    body: SavedQueryUpdate;
+    path: {
+        /**
+         * Query Id
+         */
+        query_id: number;
+    };
+    query?: never;
+    url: '/saved-queries/{query_id}';
+};
+
+export type UpdateSavedQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UpdateSavedQueryError = UpdateSavedQueryErrors[keyof UpdateSavedQueryErrors];
+
+export type UpdateSavedQueryResponses = {
+    /**
+     * Successful Response
+     */
+    200: SavedQueryRead;
+};
+
+export type UpdateSavedQueryResponse = UpdateSavedQueryResponses[keyof UpdateSavedQueryResponses];
+
+export type ExecuteSavedQueryData = {
+    body?: never;
+    path: {
+        /**
+         * Query Id
+         */
+        query_id: number;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/saved-queries/{query_id}/results';
+};
+
+export type ExecuteSavedQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ExecuteSavedQueryError = ExecuteSavedQueryErrors[keyof ExecuteSavedQueryErrors];
+
+export type ExecuteSavedQueryResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageAssetSummary;
+};
+
+export type ExecuteSavedQueryResponse = ExecuteSavedQueryResponses[keyof ExecuteSavedQueryResponses];
+
+export type EventsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Brand Id
+         */
+        brand_id?: number | null;
+        /**
+         * Issue Id
+         */
+        issue_id?: number | null;
+    };
+    url: '/events';
+};
+
+export type EventsErrors = {
+    /**
+     * Invalid identity or expired bearer token.
+     */
+    401: Problem;
+    /**
+     * Unknown brand or issue.
+     */
+    404: Problem;
+    /**
+     * Invalid filters or issue/brand mismatch.
+     */
+    422: Problem;
+    /**
+     * Live updates unavailable; retry and refetch views.
+     */
+    503: unknown;
+};
+
+export type EventsError = EventsErrors[keyof EventsErrors];
+
+export type EventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type EventsResponse = EventsResponses[keyof EventsResponses];

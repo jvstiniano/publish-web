@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addAssignment, addBrandAdmin, addMember, addUserToGroup, assignRange, cancelBooking, changeStatus, cloneBrand, cloneIssue, createAsset, createAuthorization, createBooking, createBrand, createBrandSection, createBrandState, createChannel, createCustomProperty, createDeadline, createGroup, createIssue, createIssueSection, createIssueState, createProfile, createRule, createTask, createTemplate, createTransition, createUser, deleteAsset, deleteAuthorization, deleteBrand, deleteChannel, deleteCustomProperty, deleteDeadline, deleteGroup, deleteIssue, deleteProfile, deleteRule, deleteSection, deleteSpreads, deleteState, deleteTemplate, deleteTransition, deleteUser, diffVersions, generateFlatplan, health, insertSpreads, listAssets, listAssignments, listAuditLogs, listAuthorizations, listBookings, listBrandAdmins, listBrands, listBrandSections, listBrandStates, listChannels, listCustomProperties, listDeadlines, listGroups, listGroupUsers, listIssues, listIssueSections, listIssueStates, listMembers, listProfiles, listRules, listTemplates, listTransitions, listUserGroups, listUsers, listVersions, login, logout, markCurrentIssue, type Options, placeBooking, readAdSpace, readAsset, readAuthorization, readBooking, readBrand, readChannel, readCurrentIssue, readCustomProperty, readDeadline, readEffectivePermissions, readFlatplan, readGroup, readIssue, readMe, readPage, readProfile, readRule, readSection, readState, readTemplate, readTransition, readUser, readVersion, refresh, removeAssignment, removeBrandAdmin, removeMember, removeUserFromGroup, reorderFlatplan, restoreVersion, unplaceBooking, updateAsset, updateAuthorization, updateBooking, updateBrand, updateChannel, updateCustomProperty, updateDeadline, updateGroup, updateIssue, updateMe, updatePage, updateProfile, updateRule, updateSection, updateState, updateTemplate, updateTransition, updateUser } from '../sdk.gen';
-import type { AddAssignmentData, AddAssignmentError, AddAssignmentResponse, AddBrandAdminData, AddBrandAdminError, AddBrandAdminResponse, AddMemberData, AddMemberError, AddMemberResponse, AddUserToGroupData, AddUserToGroupError, AddUserToGroupResponse, AssignRangeData, AssignRangeError, AssignRangeResponse, CancelBookingData, CancelBookingError, CancelBookingResponse, ChangeStatusData, ChangeStatusError, ChangeStatusResponse, CloneBrandData, CloneBrandError, CloneBrandResponse, CloneIssueData, CloneIssueError, CloneIssueResponse, CreateAssetData, CreateAssetError, CreateAssetResponse, CreateAuthorizationData, CreateAuthorizationError, CreateAuthorizationResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateBrandData, CreateBrandError, CreateBrandResponse, CreateBrandSectionData, CreateBrandSectionError, CreateBrandSectionResponse, CreateBrandStateData, CreateBrandStateError, CreateBrandStateResponse, CreateChannelData, CreateChannelError, CreateChannelResponse, CreateCustomPropertyData, CreateCustomPropertyError, CreateCustomPropertyResponse, CreateDeadlineData, CreateDeadlineError, CreateDeadlineResponse, CreateGroupData, CreateGroupError, CreateGroupResponse, CreateIssueData, CreateIssueError, CreateIssueResponse, CreateIssueSectionData, CreateIssueSectionError, CreateIssueSectionResponse, CreateIssueStateData, CreateIssueStateError, CreateIssueStateResponse, CreateProfileData, CreateProfileError, CreateProfileResponse, CreateRuleData, CreateRuleError, CreateRuleResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTemplateData, CreateTemplateError, CreateTemplateResponse, CreateTransitionData, CreateTransitionError, CreateTransitionResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteAssetData, DeleteAssetError, DeleteAssetResponse, DeleteAuthorizationData, DeleteAuthorizationError, DeleteAuthorizationResponse, DeleteBrandData, DeleteBrandError, DeleteBrandResponse, DeleteChannelData, DeleteChannelError, DeleteChannelResponse, DeleteCustomPropertyData, DeleteCustomPropertyError, DeleteCustomPropertyResponse, DeleteDeadlineData, DeleteDeadlineError, DeleteDeadlineResponse, DeleteGroupData, DeleteGroupError, DeleteGroupResponse, DeleteIssueData, DeleteIssueError, DeleteIssueResponse, DeleteProfileData, DeleteProfileError, DeleteProfileResponse, DeleteRuleData, DeleteRuleError, DeleteRuleResponse, DeleteSectionData, DeleteSectionError, DeleteSectionResponse, DeleteSpreadsData, DeleteSpreadsError, DeleteSpreadsResponse, DeleteStateData, DeleteStateError, DeleteStateResponse, DeleteTemplateData, DeleteTemplateError, DeleteTemplateResponse, DeleteTransitionData, DeleteTransitionError, DeleteTransitionResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DiffVersionsData, DiffVersionsError, DiffVersionsResponse, GenerateFlatplanData, GenerateFlatplanError, GenerateFlatplanResponse, HealthData, HealthResponse, InsertSpreadsData, InsertSpreadsError, InsertSpreadsResponse, ListAssetsData, ListAssetsError, ListAssetsResponse, ListAssignmentsData, ListAssignmentsError, ListAssignmentsResponse, ListAuditLogsData, ListAuditLogsError, ListAuditLogsResponse, ListAuthorizationsData, ListAuthorizationsError, ListAuthorizationsResponse, ListBookingsData, ListBookingsError, ListBookingsResponse, ListBrandAdminsData, ListBrandAdminsError, ListBrandAdminsResponse, ListBrandsData, ListBrandSectionsData, ListBrandSectionsError, ListBrandSectionsResponse, ListBrandsError, ListBrandsResponse, ListBrandStatesData, ListBrandStatesError, ListBrandStatesResponse, ListChannelsData, ListChannelsError, ListChannelsResponse, ListCustomPropertiesData, ListCustomPropertiesError, ListCustomPropertiesResponse, ListDeadlinesData, ListDeadlinesError, ListDeadlinesResponse, ListGroupsData, ListGroupsError, ListGroupsResponse, ListGroupUsersData, ListGroupUsersError, ListGroupUsersResponse, ListIssuesData, ListIssueSectionsData, ListIssueSectionsError, ListIssueSectionsResponse, ListIssuesError, ListIssuesResponse, ListIssueStatesData, ListIssueStatesError, ListIssueStatesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListProfilesData, ListProfilesError, ListProfilesResponse, ListRulesData, ListRulesError, ListRulesResponse, ListTemplatesData, ListTemplatesError, ListTemplatesResponse, ListTransitionsData, ListTransitionsError, ListTransitionsResponse, ListUserGroupsData, ListUserGroupsError, ListUserGroupsResponse, ListUsersData, ListUsersError, ListUsersResponse, ListVersionsData, ListVersionsError, ListVersionsResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MarkCurrentIssueData, MarkCurrentIssueError, MarkCurrentIssueResponse, PlaceBookingData, PlaceBookingError, PlaceBookingResponse, ReadAdSpaceData, ReadAdSpaceError, ReadAdSpaceResponse, ReadAssetData, ReadAssetError, ReadAssetResponse, ReadAuthorizationData, ReadAuthorizationError, ReadAuthorizationResponse, ReadBookingData, ReadBookingError, ReadBookingResponse, ReadBrandData, ReadBrandError, ReadBrandResponse, ReadChannelData, ReadChannelError, ReadChannelResponse, ReadCurrentIssueData, ReadCurrentIssueError, ReadCurrentIssueResponse, ReadCustomPropertyData, ReadCustomPropertyError, ReadCustomPropertyResponse, ReadDeadlineData, ReadDeadlineError, ReadDeadlineResponse, ReadEffectivePermissionsData, ReadEffectivePermissionsError, ReadEffectivePermissionsResponse, ReadFlatplanData, ReadFlatplanError, ReadFlatplanResponse, ReadGroupData, ReadGroupError, ReadGroupResponse, ReadIssueData, ReadIssueError, ReadIssueResponse, ReadMeData, ReadMeError, ReadMeResponse, ReadPageData, ReadPageError, ReadPageResponse, ReadProfileData, ReadProfileError, ReadProfileResponse, ReadRuleData, ReadRuleError, ReadRuleResponse, ReadSectionData, ReadSectionError, ReadSectionResponse, ReadStateData, ReadStateError, ReadStateResponse, ReadTemplateData, ReadTemplateError, ReadTemplateResponse, ReadTransitionData, ReadTransitionError, ReadTransitionResponse, ReadUserData, ReadUserError, ReadUserResponse, ReadVersionData, ReadVersionError, ReadVersionResponse, RefreshData, RefreshError, RefreshResponse, RemoveAssignmentData, RemoveAssignmentError, RemoveAssignmentResponse, RemoveBrandAdminData, RemoveBrandAdminError, RemoveBrandAdminResponse, RemoveMemberData, RemoveMemberError, RemoveMemberResponse, RemoveUserFromGroupData, RemoveUserFromGroupError, RemoveUserFromGroupResponse, ReorderFlatplanData, ReorderFlatplanError, ReorderFlatplanResponse, RestoreVersionData, RestoreVersionError, RestoreVersionResponse, UnplaceBookingData, UnplaceBookingError, UnplaceBookingResponse, UpdateAssetData, UpdateAssetError, UpdateAssetResponse, UpdateAuthorizationData, UpdateAuthorizationError, UpdateAuthorizationResponse, UpdateBookingData, UpdateBookingError, UpdateBookingResponse, UpdateBrandData, UpdateBrandError, UpdateBrandResponse, UpdateChannelData, UpdateChannelError, UpdateChannelResponse, UpdateCustomPropertyData, UpdateCustomPropertyError, UpdateCustomPropertyResponse, UpdateDeadlineData, UpdateDeadlineError, UpdateDeadlineResponse, UpdateGroupData, UpdateGroupError, UpdateGroupResponse, UpdateIssueData, UpdateIssueError, UpdateIssueResponse, UpdateMeData, UpdateMeError, UpdateMeResponse, UpdatePageData, UpdatePageError, UpdatePageResponse, UpdateProfileData, UpdateProfileError, UpdateProfileResponse, UpdateRuleData, UpdateRuleError, UpdateRuleResponse, UpdateSectionData, UpdateSectionError, UpdateSectionResponse, UpdateStateData, UpdateStateError, UpdateStateResponse, UpdateTemplateData, UpdateTemplateError, UpdateTemplateResponse, UpdateTransitionData, UpdateTransitionError, UpdateTransitionResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { abortCheckout, addAssignment, addBrandAdmin, addMember, addUserToGroup, approvalStatus, assignRange, attachArtwork, cancelBooking, changeAssetState, changeStatus, checkinAsset, checkoutAsset, cloneBrand, cloneIssue, content, createAnnotation, createAsset, createAuthorization, createBooking, createBrand, createBrandSection, createBrandState, createChannel, createCustomProperty, createDeadline, createGroup, createIssue, createIssueSection, createIssueState, createPlacement, createProfile, createRule, createSavedQuery, createTask, createTemplate, createTransition, createUser, decide, deleteAnnotation, deleteAsset, deleteAuthorization, deleteBrand, deleteChannel, deleteCustomProperty, deleteDeadline, deleteGroup, deleteIssue, deletePlacement, deleteProfile, deleteRule, deleteSavedQuery, deleteSection, deleteSpreads, deleteState, deleteTemplate, deleteTransition, deleteUser, diffVersions, executeSavedQuery, generateFlatplan, health, heartbeatAsset, insertSpreads, listAnnotations, listAssets, listAssignments, listAuditLogs, listAuthorizations, listBookings, listBrandAdmins, listBrands, listBrandSections, listBrandStates, listChannels, listCustomProperties, listDeadlines, listGroups, listGroupUsers, listIssues, listIssueSections, listIssueStates, listMembers, listPlacements, listProfiles, listRenditions, listRules, listSavedQueries, listTemplates, listTransitions, listTrash, listUserGroups, listUsers, listVersions, login, logout, markCurrentIssue, type Options, placeBooking, purgeAsset, read, readAdSpace, readAnnotation, readArtwork, readAsset, readAssetFit, readAuthorization, readBooking, readBrand, readChannel, readCurrentIssue, readCustomProperty, readDeadline, readEffectivePermissions, readFlatplan, readGroup, readIssue, readLock, readMe, readPage, readPlacement, readProfile, readRenditionContent, readRule, readSavedQuery, readSection, readState, readTemplate, readTransition, readUser, readVersion, refresh, removeAssignment, removeBrandAdmin, removeMember, removeUserFromGroup, reopenAnnotation, reorderFlatplan, requestApproval, resolveAnnotation, restoreAsset, restoreVersion, searchAssets, unplaceBooking, updateAnnotation, updateAsset, updateAuthorization, updateBooking, updateBrand, updateChannel, updateCustomProperty, updateDeadline, updateGroup, updateIssue, updateMe, updatePage, updatePlacement, updateProfile, updateRule, updateSavedQuery, updateSection, updateState, updateTemplate, updateTransition, updateUser, uploadAssetFile, verify } from '../sdk.gen';
+import type { AbortCheckoutData, AbortCheckoutError, AbortCheckoutResponse, AddAssignmentData, AddAssignmentError, AddAssignmentResponse, AddBrandAdminData, AddBrandAdminError, AddBrandAdminResponse, AddMemberData, AddMemberError, AddMemberResponse, AddUserToGroupData, AddUserToGroupError, AddUserToGroupResponse, ApprovalStatusData, ApprovalStatusError, ApprovalStatusResponse, AssignRangeData, AssignRangeError, AssignRangeResponse, AttachArtworkData, AttachArtworkError, AttachArtworkResponse, CancelBookingData, CancelBookingError, CancelBookingResponse, ChangeAssetStateData, ChangeAssetStateError, ChangeAssetStateResponse, ChangeStatusData, ChangeStatusError, ChangeStatusResponse, CheckinAssetData, CheckinAssetError, CheckinAssetResponse, CheckoutAssetData, CheckoutAssetError, CheckoutAssetResponse, CloneBrandData, CloneBrandError, CloneBrandResponse, CloneIssueData, CloneIssueError, CloneIssueResponse, ContentData, ContentError, CreateAnnotationData, CreateAnnotationError, CreateAnnotationResponse, CreateAssetData, CreateAssetError, CreateAssetResponse, CreateAuthorizationData, CreateAuthorizationError, CreateAuthorizationResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateBrandData, CreateBrandError, CreateBrandResponse, CreateBrandSectionData, CreateBrandSectionError, CreateBrandSectionResponse, CreateBrandStateData, CreateBrandStateError, CreateBrandStateResponse, CreateChannelData, CreateChannelError, CreateChannelResponse, CreateCustomPropertyData, CreateCustomPropertyError, CreateCustomPropertyResponse, CreateDeadlineData, CreateDeadlineError, CreateDeadlineResponse, CreateGroupData, CreateGroupError, CreateGroupResponse, CreateIssueData, CreateIssueError, CreateIssueResponse, CreateIssueSectionData, CreateIssueSectionError, CreateIssueSectionResponse, CreateIssueStateData, CreateIssueStateError, CreateIssueStateResponse, CreatePlacementData, CreatePlacementError, CreatePlacementResponse, CreateProfileData, CreateProfileError, CreateProfileResponse, CreateRuleData, CreateRuleError, CreateRuleResponse, CreateSavedQueryData, CreateSavedQueryError, CreateSavedQueryResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTemplateData, CreateTemplateError, CreateTemplateResponse, CreateTransitionData, CreateTransitionError, CreateTransitionResponse, CreateUserData, CreateUserError, CreateUserResponse, DecideData, DecideError, DecideResponse, DeleteAnnotationData, DeleteAnnotationError, DeleteAnnotationResponse, DeleteAssetData, DeleteAssetError, DeleteAssetResponse, DeleteAuthorizationData, DeleteAuthorizationError, DeleteAuthorizationResponse, DeleteBrandData, DeleteBrandError, DeleteBrandResponse, DeleteChannelData, DeleteChannelError, DeleteChannelResponse, DeleteCustomPropertyData, DeleteCustomPropertyError, DeleteCustomPropertyResponse, DeleteDeadlineData, DeleteDeadlineError, DeleteDeadlineResponse, DeleteGroupData, DeleteGroupError, DeleteGroupResponse, DeleteIssueData, DeleteIssueError, DeleteIssueResponse, DeletePlacementData, DeletePlacementError, DeletePlacementResponse, DeleteProfileData, DeleteProfileError, DeleteProfileResponse, DeleteRuleData, DeleteRuleError, DeleteRuleResponse, DeleteSavedQueryData, DeleteSavedQueryError, DeleteSavedQueryResponse, DeleteSectionData, DeleteSectionError, DeleteSectionResponse, DeleteSpreadsData, DeleteSpreadsError, DeleteSpreadsResponse, DeleteStateData, DeleteStateError, DeleteStateResponse, DeleteTemplateData, DeleteTemplateError, DeleteTemplateResponse, DeleteTransitionData, DeleteTransitionError, DeleteTransitionResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DiffVersionsData, DiffVersionsError, DiffVersionsResponse, ExecuteSavedQueryData, ExecuteSavedQueryError, ExecuteSavedQueryResponse, GenerateFlatplanData, GenerateFlatplanError, GenerateFlatplanResponse, HealthData, HealthResponse, HeartbeatAssetData, HeartbeatAssetError, HeartbeatAssetResponse, InsertSpreadsData, InsertSpreadsError, InsertSpreadsResponse, ListAnnotationsData, ListAnnotationsError, ListAnnotationsResponse, ListAssetsData, ListAssetsError, ListAssetsResponse, ListAssignmentsData, ListAssignmentsError, ListAssignmentsResponse, ListAuditLogsData, ListAuditLogsError, ListAuditLogsResponse, ListAuthorizationsData, ListAuthorizationsError, ListAuthorizationsResponse, ListBookingsData, ListBookingsError, ListBookingsResponse, ListBrandAdminsData, ListBrandAdminsError, ListBrandAdminsResponse, ListBrandsData, ListBrandSectionsData, ListBrandSectionsError, ListBrandSectionsResponse, ListBrandsError, ListBrandsResponse, ListBrandStatesData, ListBrandStatesError, ListBrandStatesResponse, ListChannelsData, ListChannelsError, ListChannelsResponse, ListCustomPropertiesData, ListCustomPropertiesError, ListCustomPropertiesResponse, ListDeadlinesData, ListDeadlinesError, ListDeadlinesResponse, ListGroupsData, ListGroupsError, ListGroupsResponse, ListGroupUsersData, ListGroupUsersError, ListGroupUsersResponse, ListIssuesData, ListIssueSectionsData, ListIssueSectionsError, ListIssueSectionsResponse, ListIssuesError, ListIssuesResponse, ListIssueStatesData, ListIssueStatesError, ListIssueStatesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListPlacementsData, ListPlacementsError, ListPlacementsResponse, ListProfilesData, ListProfilesError, ListProfilesResponse, ListRenditionsData, ListRenditionsError, ListRenditionsResponse, ListRulesData, ListRulesError, ListRulesResponse, ListSavedQueriesData, ListSavedQueriesError, ListSavedQueriesResponse, ListTemplatesData, ListTemplatesError, ListTemplatesResponse, ListTransitionsData, ListTransitionsError, ListTransitionsResponse, ListTrashData, ListTrashError, ListTrashResponse, ListUserGroupsData, ListUserGroupsError, ListUserGroupsResponse, ListUsersData, ListUsersError, ListUsersResponse, ListVersionsData, ListVersionsError, ListVersionsResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MarkCurrentIssueData, MarkCurrentIssueError, MarkCurrentIssueResponse, PlaceBookingData, PlaceBookingError, PlaceBookingResponse, PurgeAssetData, PurgeAssetError, PurgeAssetResponse, ReadAdSpaceData, ReadAdSpaceError, ReadAdSpaceResponse, ReadAnnotationData, ReadAnnotationError, ReadAnnotationResponse, ReadArtworkData, ReadArtworkError, ReadArtworkResponse, ReadAssetData, ReadAssetError, ReadAssetFitData, ReadAssetFitError, ReadAssetFitResponse, ReadAssetResponse, ReadAuthorizationData, ReadAuthorizationError, ReadAuthorizationResponse, ReadBookingData, ReadBookingError, ReadBookingResponse, ReadBrandData, ReadBrandError, ReadBrandResponse, ReadChannelData, ReadChannelError, ReadChannelResponse, ReadCurrentIssueData, ReadCurrentIssueError, ReadCurrentIssueResponse, ReadCustomPropertyData, ReadCustomPropertyError, ReadCustomPropertyResponse, ReadData, ReadDeadlineData, ReadDeadlineError, ReadDeadlineResponse, ReadEffectivePermissionsData, ReadEffectivePermissionsError, ReadEffectivePermissionsResponse, ReadError, ReadFlatplanData, ReadFlatplanError, ReadFlatplanResponse, ReadGroupData, ReadGroupError, ReadGroupResponse, ReadIssueData, ReadIssueError, ReadIssueResponse, ReadLockData, ReadLockError, ReadLockResponse, ReadMeData, ReadMeError, ReadMeResponse, ReadPageData, ReadPageError, ReadPageResponse, ReadPlacementData, ReadPlacementError, ReadPlacementResponse, ReadProfileData, ReadProfileError, ReadProfileResponse, ReadRenditionContentData, ReadRenditionContentError, ReadRenditionContentResponse, ReadResponse, ReadRuleData, ReadRuleError, ReadRuleResponse, ReadSavedQueryData, ReadSavedQueryError, ReadSavedQueryResponse, ReadSectionData, ReadSectionError, ReadSectionResponse, ReadStateData, ReadStateError, ReadStateResponse, ReadTemplateData, ReadTemplateError, ReadTemplateResponse, ReadTransitionData, ReadTransitionError, ReadTransitionResponse, ReadUserData, ReadUserError, ReadUserResponse, ReadVersionData, ReadVersionError, ReadVersionResponse, RefreshData, RefreshError, RefreshResponse, RemoveAssignmentData, RemoveAssignmentError, RemoveAssignmentResponse, RemoveBrandAdminData, RemoveBrandAdminError, RemoveBrandAdminResponse, RemoveMemberData, RemoveMemberError, RemoveMemberResponse, RemoveUserFromGroupData, RemoveUserFromGroupError, RemoveUserFromGroupResponse, ReopenAnnotationData, ReopenAnnotationError, ReopenAnnotationResponse, ReorderFlatplanData, ReorderFlatplanError, ReorderFlatplanResponse, RequestApprovalData, RequestApprovalError, RequestApprovalResponse, ResolveAnnotationData, ResolveAnnotationError, ResolveAnnotationResponse, RestoreAssetData, RestoreAssetError, RestoreAssetResponse, RestoreVersionData, RestoreVersionError, RestoreVersionResponse, SearchAssetsData, SearchAssetsError, SearchAssetsResponse, UnplaceBookingData, UnplaceBookingError, UnplaceBookingResponse, UpdateAnnotationData, UpdateAnnotationError, UpdateAnnotationResponse, UpdateAssetData, UpdateAssetError, UpdateAssetResponse, UpdateAuthorizationData, UpdateAuthorizationError, UpdateAuthorizationResponse, UpdateBookingData, UpdateBookingError, UpdateBookingResponse, UpdateBrandData, UpdateBrandError, UpdateBrandResponse, UpdateChannelData, UpdateChannelError, UpdateChannelResponse, UpdateCustomPropertyData, UpdateCustomPropertyError, UpdateCustomPropertyResponse, UpdateDeadlineData, UpdateDeadlineError, UpdateDeadlineResponse, UpdateGroupData, UpdateGroupError, UpdateGroupResponse, UpdateIssueData, UpdateIssueError, UpdateIssueResponse, UpdateMeData, UpdateMeError, UpdateMeResponse, UpdatePageData, UpdatePageError, UpdatePageResponse, UpdatePlacementData, UpdatePlacementError, UpdatePlacementResponse, UpdateProfileData, UpdateProfileError, UpdateProfileResponse, UpdateRuleData, UpdateRuleError, UpdateRuleResponse, UpdateSavedQueryData, UpdateSavedQueryError, UpdateSavedQueryResponse, UpdateSectionData, UpdateSectionError, UpdateSectionResponse, UpdateStateData, UpdateStateError, UpdateStateResponse, UpdateTemplateData, UpdateTemplateError, UpdateTemplateResponse, UpdateTransitionData, UpdateTransitionError, UpdateTransitionResponse, UpdateUserData, UpdateUserError, UpdateUserResponse, UploadAssetFileData, UploadAssetFileError, UploadAssetFileResponse, VerifyData, VerifyError } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1699,6 +1699,142 @@ export const updatePageMutation = (options?: Partial<Options<UpdatePageData>>): 
     return mutationOptions;
 };
 
+export const listPlacementsQueryKey = (options: Options<ListPlacementsData>) => createQueryKey('listPlacements', options);
+
+/**
+ * List Placements
+ *
+ * The boxes of the page, by `frame_order` and then id. Any signed-in user can read.
+ */
+export const listPlacementsOptions = (options: Options<ListPlacementsData>) => queryOptions<ListPlacementsResponse, ListPlacementsError, ListPlacementsResponse, ReturnType<typeof listPlacementsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listPlacements({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listPlacementsQueryKey(options)
+});
+
+/**
+ * Create Placement
+ *
+ * Add a box to the page. Needs `edit_geometry` at the page's scope.
+ *
+ * `placement_type` is `article_frame` (needs `placed_asset_id` of an article), `image_frame`
+ * (an image), `ad_slot` (needs `ad_booking_id` of a booking of the same issue) or `graphic_rule`
+ * (neither). Assets must be of the page's brand and not in the trash. The geometry is in mm,
+ * like the page: `width` and `height` above 0, `pos_left` and `pos_top` from 0, and the box
+ * inside the page (422 otherwise); boxes may overlap. A `char_capacity` the layout tool sends is
+ * stored as it is; an article frame without one gets `floor(width * height * density)` with
+ * `FIT_CHARS_PER_MM2`. The overset of the asset's frames and its `placed_page_range` are updated
+ * and `PlacementChanged` is published after the commit.
+ */
+export const createPlacementMutation = (options?: Partial<Options<CreatePlacementData>>): UseMutationOptions<CreatePlacementResponse, CreatePlacementError, Options<CreatePlacementData>> => {
+    const mutationOptions: UseMutationOptions<CreatePlacementResponse, CreatePlacementError, Options<CreatePlacementData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createPlacement({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Placement
+ *
+ * Remove a box. Needs `edit_geometry` at its page's scope; the overset and the
+ * `placed_page_range` of its asset are recomputed and `PlacementChanged` is published.
+ */
+export const deletePlacementMutation = (options?: Partial<Options<DeletePlacementData>>): UseMutationOptions<DeletePlacementResponse, DeletePlacementError, Options<DeletePlacementData>> => {
+    const mutationOptions: UseMutationOptions<DeletePlacementResponse, DeletePlacementError, Options<DeletePlacementData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deletePlacement({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readPlacementQueryKey = (options: Options<ReadPlacementData>) => createQueryKey('readPlacement', options);
+
+/**
+ * Read Placement
+ *
+ * One box. Any signed-in user can read.
+ */
+export const readPlacementOptions = (options: Options<ReadPlacementData>) => queryOptions<ReadPlacementResponse, ReadPlacementError, ReadPlacementResponse, ReturnType<typeof readPlacementQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readPlacement({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readPlacementQueryKey(options)
+});
+
+/**
+ * Update Placement
+ *
+ * Change a box, or move it to another page of its issue with `issue_page_id` (that needs
+ * `edit_geometry` at the destination page too). The type, the asset and the booking cannot
+ * change. The same geometry rules as on creation apply to what the page would hold. Changing
+ * `width` or `height` of an article frame without sending `char_capacity` estimates it again.
+ * A body that changes nothing writes nothing. A change of geometry, capacity or page publishes
+ * `PlacementChanged`; the overset and the `placed_page_range` of the asset are recomputed.
+ */
+export const updatePlacementMutation = (options?: Partial<Options<UpdatePlacementData>>): UseMutationOptions<UpdatePlacementResponse, UpdatePlacementError, Options<UpdatePlacementData>> => {
+    const mutationOptions: UseMutationOptions<UpdatePlacementResponse, UpdatePlacementError, Options<UpdatePlacementData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updatePlacement({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readAssetFitQueryKey = (options: Options<ReadAssetFitData>) => createQueryKey('readAssetFit', options);
+
+/**
+ * Read Asset Fit
+ *
+ * The word, character and line counts of the asset against the capacity of its article
+ * frames: `char_capacity` is the sum of their capacities and `difference` is `char_count` minus
+ * it. `status` is `overset` when the text is longer than the capacity, `short` when it is under
+ * `capacity * (1 - FIT_SHORT_RATIO)` and `fits` otherwise. An asset without an article frame
+ * answers `null` for `char_capacity`, `difference` and `status`. Needs `read` on the asset.
+ */
+export const readAssetFitOptions = (options: Options<ReadAssetFitData>) => queryOptions<ReadAssetFitResponse, ReadAssetFitError, ReadAssetFitResponse, ReturnType<typeof readAssetFitQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readAssetFit({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readAssetFitQueryKey(options)
+});
+
 export const listAuditLogsQueryKey = (options?: Options<ListAuditLogsData>) => createQueryKey('listAuditLogs', options);
 
 /**
@@ -2295,6 +2431,8 @@ export const readAssetQueryKey = (options: Options<ReadAssetData>) => createQuer
 
 /**
  * Read Asset
+ *
+ * The asset with its active check-out in `lock` (null when nobody holds it).
  */
 export const readAssetOptions = (options: Options<ReadAssetData>) => queryOptions<ReadAssetResponse, ReadAssetError, ReadAssetResponse, ReturnType<typeof readAssetQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2314,7 +2452,9 @@ export const readAssetOptions = (options: Options<ReadAssetData>) => queryOption
  *
  * A save: a body that changes something adds a minor version; one that changes nothing does
  * not. `content_blocks` and `metadata` replace the stored object. Moving the asset to another
- * `section_id` needs `edit` at the new section too.
+ * `section_id` needs `edit` at the new section too. The caller must hold the asset's check-out
+ * (`POST /assets/{id}/checkout`), else 409: `asset_not_checked_out`, or `asset_locked` when
+ * someone else holds it.
  */
 export const updateAssetMutation = (options?: Partial<Options<UpdateAssetData>>): UseMutationOptions<UpdateAssetResponse, UpdateAssetError, Options<UpdateAssetData>> => {
     const mutationOptions: UseMutationOptions<UpdateAssetResponse, UpdateAssetError, Options<UpdateAssetData>> = {
@@ -2423,7 +2563,8 @@ export const readVersionOptions = (options: Options<ReadVersionData>) => queryOp
 /**
  * Restore Version
  *
- * Save that version's content as a new minor version; the history is not rewritten.
+ * Save that version's content as a new minor version; the history is not rewritten. Like any
+ * save, it needs the caller's check-out of the asset (409 otherwise).
  */
 export const restoreVersionMutation = (options?: Partial<Options<RestoreVersionData>>): UseMutationOptions<RestoreVersionResponse, RestoreVersionError, Options<RestoreVersionData>> => {
     const mutationOptions: UseMutationOptions<RestoreVersionResponse, RestoreVersionError, Options<RestoreVersionData>> = {
@@ -2563,6 +2704,249 @@ export const removeAssignmentMutation = (options?: Partial<Options<RemoveAssignm
     const mutationOptions: UseMutationOptions<RemoveAssignmentResponse, RemoveAssignmentError, Options<RemoveAssignmentData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await removeAssignment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Checkout Asset
+ *
+ * Lock the asset for editing: others can only read it until the lock is released or expires
+ * after `ASSET_LOCK_TTL_MINUTES` without a heartbeat. A free asset or an expired lock is taken;
+ * calling it again as the holder just refreshes the lock; another user's active lock is a 409
+ * that names the holder and since when (`asset_locked`).
+ */
+export const checkoutAssetMutation = (options?: Partial<Options<CheckoutAssetData>>): UseMutationOptions<CheckoutAssetResponse, CheckoutAssetError, Options<CheckoutAssetData>> => {
+    const mutationOptions: UseMutationOptions<CheckoutAssetResponse, CheckoutAssetError, Options<CheckoutAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await checkoutAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Heartbeat Asset
+ *
+ * Keep the lock alive: its expiry moves a full TTL from now. Only the holder of an active
+ * lock; otherwise 409 (`asset_not_checked_out`, or `asset_locked` when someone else holds it).
+ */
+export const heartbeatAssetMutation = (options?: Partial<Options<HeartbeatAssetData>>): UseMutationOptions<HeartbeatAssetResponse, HeartbeatAssetError, Options<HeartbeatAssetData>> => {
+    const mutationOptions: UseMutationOptions<HeartbeatAssetResponse, HeartbeatAssetError, Options<HeartbeatAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await heartbeatAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Checkin Asset
+ *
+ * Release the lock. Only the holder of an active lock; otherwise 409 like the heartbeat.
+ */
+export const checkinAssetMutation = (options?: Partial<Options<CheckinAssetData>>): UseMutationOptions<CheckinAssetResponse, CheckinAssetError, Options<CheckinAssetData>> => {
+    const mutationOptions: UseMutationOptions<CheckinAssetResponse, CheckinAssetError, Options<CheckinAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await checkinAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Abort Checkout
+ *
+ * Administrative release of any lock, active or expired, whoever holds it. 409 when the
+ * asset has no lock.
+ */
+export const abortCheckoutMutation = (options?: Partial<Options<AbortCheckoutData>>): UseMutationOptions<AbortCheckoutResponse, AbortCheckoutError, Options<AbortCheckoutData>> => {
+    const mutationOptions: UseMutationOptions<AbortCheckoutResponse, AbortCheckoutError, Options<AbortCheckoutData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await abortCheckout({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readLockQueryKey = (options: Options<ReadLockData>) => createQueryKey('readLock', options);
+
+/**
+ * Read Lock
+ *
+ * Who holds the asset and since when (`locked_at`, `expires_at`); 404 when nobody does.
+ */
+export const readLockOptions = (options: Options<ReadLockData>) => queryOptions<ReadLockResponse, ReadLockError, ReadLockResponse, ReturnType<typeof readLockQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readLock({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readLockQueryKey(options)
+});
+
+/**
+ * Change Asset State
+ *
+ * Move the asset to `state_id`, or to the `next_state_id` of its current state when it is
+ * omitted or null. The target must be a transition of the current state (its next state counts
+ * as a forward one) and the caller needs the permission of its direction: otherwise 409
+ * `invalid_transition` (or 403 `Missing permission: ...`) and nothing changes. An active
+ * check-out of another user is a 409 `asset_locked`; the caller needs no check-out of their own.
+ * Entering a state routes the asset (*Route To*), may consolidate a permanent version `N.0`
+ * (removing the intermediate ones), may queue the output job and close the asset, and follows
+ * `auto_send_to_next` to the next states as system steps. Answers the asset detail.
+ */
+export const changeAssetStateMutation = (options?: Partial<Options<ChangeAssetStateData>>): UseMutationOptions<ChangeAssetStateResponse, ChangeAssetStateError, Options<ChangeAssetStateData>> => {
+    const mutationOptions: UseMutationOptions<ChangeAssetStateResponse, ChangeAssetStateError, Options<ChangeAssetStateData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await changeAssetState({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Upload Asset File
+ *
+ * Upload the file of an `image` or `ad` asset as `multipart/form-data` (field `file`). It is a
+ * save: the caller must hold the asset's check-out (`POST /assets/{id}/checkout`), else 409
+ * `asset_not_checked_out` (or `asset_locked`). It stores the file, adds a minor version with its
+ * `storage_key`, `file_format` and `file_size_bytes`, records the `native` rendition of that
+ * version, queues the `image_rendition` job and answers 202 with the version and the job id: the
+ * `thumb` and `preview` renditions and the technical info in `metadata.image` appear when the job
+ * has run. Uploading again replaces the file in a new version. The format comes from the bytes
+ * (JPEG, PNG, TIFF or WebP), never from the file name or the content type: anything else is 422
+ * `unsupported_file_format`. Another asset type, or an empty file, is 422; a file over
+ * `UPLOAD_MAX_BYTES` (100 MiB by default) is 413. Ad assets additionally accept PDF files;
+ * encrypted, multipage or unmeasurable artwork requires review when delivered to a booking.
+ * The job completes native-only without generating image previews. PDF bytes
+ * are never cropped or rasterized. Image assets still reject PDF. A request that fails stores
+ * nothing.
+ */
+export const uploadAssetFileMutation = (options?: Partial<Options<UploadAssetFileData>>): UseMutationOptions<UploadAssetFileResponse, UploadAssetFileError, Options<UploadAssetFileData>> => {
+    const mutationOptions: UseMutationOptions<UploadAssetFileResponse, UploadAssetFileError, Options<UploadAssetFileData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadAssetFile({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listRenditionsQueryKey = (options: Options<ListRenditionsData>) => createQueryKey('listRenditions', options);
+
+/**
+ * List Renditions
+ *
+ * The renditions of the asset's current version (`native`, then `thumb` and `preview` once the
+ * `image_rendition` job has run) with their id, type, format, size, width, height and dpi.
+ * `major` and `minor` pick an older version instead (an omitted one is the current number); a
+ * version the asset does not have is 404, one without a file lists nothing.
+ */
+export const listRenditionsOptions = (options: Options<ListRenditionsData>) => queryOptions<ListRenditionsResponse, ListRenditionsError, ListRenditionsResponse, ReturnType<typeof listRenditionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listRenditions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listRenditionsQueryKey(options)
+});
+
+export const readRenditionContentQueryKey = (options: Options<ReadRenditionContentData>) => createQueryKey('readRenditionContent', options);
+
+/**
+ * Read Rendition Content
+ *
+ * The bytes of one rendition with its content type (`image/jpeg` for `thumb` and `preview`,
+ * the uploaded format for `native`). 404 for an unknown rendition, one of another asset or a
+ * stored file that is gone.
+ */
+export const readRenditionContentOptions = (options: Options<ReadRenditionContentData>) => queryOptions<ReadRenditionContentResponse, ReadRenditionContentError, ReadRenditionContentResponse, ReturnType<typeof readRenditionContentQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readRenditionContent({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readRenditionContentQueryKey(options)
+});
+
+export const readArtworkQueryKey = (options: Options<ReadArtworkData>) => createQueryKey('readArtwork', options);
+
+/**
+ * Read Artwork
+ *
+ * Read the delivery version and current proportional-fit validation.
+ */
+export const readArtworkOptions = (options: Options<ReadArtworkData>) => queryOptions<ReadArtworkResponse, ReadArtworkError, ReadArtworkResponse, ReturnType<typeof readArtworkQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readArtwork({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readArtworkQueryKey(options)
+});
+
+/**
+ * Attach Artwork
+ *
+ * Deliver PDF/TIFF art; validate proportional grid fit without cropping or distortion.
+ */
+export const attachArtworkMutation = (options?: Partial<Options<AttachArtworkData>>): UseMutationOptions<AttachArtworkResponse, AttachArtworkError, Options<AttachArtworkData>> => {
+    const mutationOptions: UseMutationOptions<AttachArtworkResponse, AttachArtworkError, Options<AttachArtworkData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await attachArtwork({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -2780,3 +3164,696 @@ export const readAdSpaceOptions = (options: Options<ReadAdSpaceData>) => queryOp
     },
     queryKey: readAdSpaceQueryKey(options)
 });
+
+export const approvalStatusQueryKey = (options: Options<ApprovalStatusData>) => createQueryKey('approvalStatus', options);
+
+/**
+ * Approval Status
+ *
+ * Read optional approval evidence without any code hash or bearer token.
+ */
+export const approvalStatusOptions = (options: Options<ApprovalStatusData>) => queryOptions<ApprovalStatusResponse, ApprovalStatusError, ApprovalStatusResponse, ReturnType<typeof approvalStatusQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await approvalStatus({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: approvalStatusQueryKey(options)
+});
+
+/**
+ * Request Approval
+ *
+ * Optionally request customer approval by sending a one-use code to the supplied contact.
+ *
+ * Admin-only; requires a current technically valid delivery. 409 during the resend cooldown,
+ * 503 if mail or the public review URL is unavailable. This does not expose codes or tokens.
+ */
+export const requestApprovalMutation = (options?: Partial<Options<RequestApprovalData>>): UseMutationOptions<RequestApprovalResponse, RequestApprovalError, Options<RequestApprovalData>> => {
+    const mutationOptions: UseMutationOptions<RequestApprovalResponse, RequestApprovalError, Options<RequestApprovalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await requestApproval({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Verify
+ *
+ * Exchange a one-use emailed code for a short-lived artwork-only bearer token.
+ *
+ * Wrong attempts persist despite the 401 response; UUID alone grants no content access.
+ */
+export const verifyMutation = (options?: Partial<Options<VerifyData>>): UseMutationOptions<unknown, VerifyError, Options<VerifyData>> => {
+    const mutationOptions: UseMutationOptions<unknown, VerifyError, Options<VerifyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await verify({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readQueryKey = (options: Options<ReadData>) => createQueryKey('read', options);
+
+/**
+ * Read
+ *
+ * Read only this delivery's validation after mailbox verification.
+ */
+export const readOptions = (options: Options<ReadData>) => queryOptions<ReadResponse, ReadError, ReadResponse, ReturnType<typeof readQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await read({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readQueryKey(options)
+});
+
+export const contentQueryKey = (options: Options<ContentData>) => createQueryKey('content', options);
+
+/**
+ * Content
+ *
+ * Download the exact delivered native file, never an unbound newer upload.
+ */
+export const contentOptions = (options: Options<ContentData>) => queryOptions<unknown, ContentError, unknown, ReturnType<typeof contentQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await content({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: contentQueryKey(options)
+});
+
+/**
+ * Decide
+ *
+ * Approve/reject once; record verified contact, time, comment and exact delivery version.
+ */
+export const decideMutation = (options?: Partial<Options<DecideData>>): UseMutationOptions<DecideResponse, DecideError, Options<DecideData>> => {
+    const mutationOptions: UseMutationOptions<DecideResponse, DecideError, Options<DecideData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await decide({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listAnnotationsQueryKey = (options?: Options<ListAnnotationsData>) => createQueryKey('listAnnotations', options);
+
+/**
+ * List Annotations
+ *
+ * Newest first. Exact filters; `recipient=me` is the caller's inbox and `author=me` the notes
+ * the caller wrote. Only the notes the caller may see (see the module description), so `total`
+ * counts just those.
+ */
+export const listAnnotationsOptions = (options?: Options<ListAnnotationsData>) => queryOptions<ListAnnotationsResponse, ListAnnotationsError, ListAnnotationsResponse, ReturnType<typeof listAnnotationsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAnnotations({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAnnotationsQueryKey(options)
+});
+
+export const listAnnotationsInfiniteQueryKey = (options?: Options<ListAnnotationsData>): QueryKey<Options<ListAnnotationsData>> => createQueryKey('listAnnotations', options, true);
+
+/**
+ * List Annotations
+ *
+ * Newest first. Exact filters; `recipient=me` is the caller's inbox and `author=me` the notes
+ * the caller wrote. Only the notes the caller may see (see the module description), so `total`
+ * counts just those.
+ */
+export const listAnnotationsInfiniteOptions = (options?: Options<ListAnnotationsData>) => {
+    const opts = infiniteQueryOptions<ListAnnotationsResponse, ListAnnotationsError, InfiniteData<ListAnnotationsResponse>, QueryKey<Options<ListAnnotationsData>>, number | Pick<QueryKey<Options<ListAnnotationsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListAnnotationsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listAnnotations({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listAnnotationsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Create Annotation
+ *
+ * A note on an asset, a page of the flatplan or an ad booking (at least one: `asset_id`,
+ * `issue_page_id`, `ad_booking_id`; 422 otherwise). Targets must exist and, given together,
+ * belong to the same brand and issue (an asset also to its additional issues).
+ *
+ * `annotation_type` is `sticky_note` or `user_message` (needs `recipient_user_id`, an active
+ * user); `ai_preflight_flag` and `ad_approval_note` are reserved for the system and answer 422.
+ * `severity` is `info`, `warning` or `error`; `color` is `#RRGGBB`.
+ *
+ * Anchors: on an asset note `anchor_y` is the 0-based paragraph index of the asset's text (it
+ * must be below `paragraph_count`) and `anchor_x` the character offset in it, both whole numbers;
+ * they are checked only when sent. On a page note `anchor_x`, `anchor_y` and the `box_*` fields
+ * are mm on the page, inside its width and height; `page_number` is filled from the page when
+ * its number is numeric. A note with a page uses the page rules even when it has an asset too.
+ * Needs `read` on the asset when there is one (403).
+ */
+export const createAnnotationMutation = (options?: Partial<Options<CreateAnnotationData>>): UseMutationOptions<CreateAnnotationResponse, CreateAnnotationError, Options<CreateAnnotationData>> => {
+    const mutationOptions: UseMutationOptions<CreateAnnotationResponse, CreateAnnotationError, Options<CreateAnnotationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createAnnotation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Annotation
+ *
+ * Delete the note. Only the author or an administrator (403 otherwise).
+ */
+export const deleteAnnotationMutation = (options?: Partial<Options<DeleteAnnotationData>>): UseMutationOptions<DeleteAnnotationResponse, DeleteAnnotationError, Options<DeleteAnnotationData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAnnotationResponse, DeleteAnnotationError, Options<DeleteAnnotationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAnnotation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readAnnotationQueryKey = (options: Options<ReadAnnotationData>) => createQueryKey('readAnnotation', options);
+
+/**
+ * Read Annotation
+ *
+ * One note; 404 when it does not exist or the caller may not see it.
+ */
+export const readAnnotationOptions = (options: Options<ReadAnnotationData>) => queryOptions<ReadAnnotationResponse, ReadAnnotationError, ReadAnnotationResponse, ReturnType<typeof readAnnotationQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readAnnotation({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readAnnotationQueryKey(options)
+});
+
+/**
+ * Update Annotation
+ *
+ * Change `message`, `severity`, `color`, the anchors (`anchor_*`, `box_*`, same rules as on
+ * creation) or `expires_at`; the targets, type and recipient are fixed. Only the author or an
+ * administrator (403 otherwise). A body that changes nothing writes nothing; any change moves
+ * `updated_at`.
+ */
+export const updateAnnotationMutation = (options?: Partial<Options<UpdateAnnotationData>>): UseMutationOptions<UpdateAnnotationResponse, UpdateAnnotationError, Options<UpdateAnnotationData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAnnotationResponse, UpdateAnnotationError, Options<UpdateAnnotationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateAnnotation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Resolve Annotation
+ *
+ * Mark the note resolved by the caller (`resolved_by_user_id`, `resolved_at`). Anyone who sees
+ * the note may; 409 `annotation_already_resolved` when it already is.
+ */
+export const resolveAnnotationMutation = (options?: Partial<Options<ResolveAnnotationData>>): UseMutationOptions<ResolveAnnotationResponse, ResolveAnnotationError, Options<ResolveAnnotationData>> => {
+    const mutationOptions: UseMutationOptions<ResolveAnnotationResponse, ResolveAnnotationError, Options<ResolveAnnotationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await resolveAnnotation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Reopen Annotation
+ *
+ * Mark the note open again and clear who resolved it and when. Anyone who sees the note may;
+ * 409 `annotation_not_resolved` when it is open.
+ */
+export const reopenAnnotationMutation = (options?: Partial<Options<ReopenAnnotationData>>): UseMutationOptions<ReopenAnnotationResponse, ReopenAnnotationError, Options<ReopenAnnotationData>> => {
+    const mutationOptions: UseMutationOptions<ReopenAnnotationResponse, ReopenAnnotationError, Options<ReopenAnnotationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await reopenAnnotation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listTrashQueryKey = (options?: Options<ListTrashData>) => createQueryKey('listTrash', options);
+
+/**
+ * List Trash
+ *
+ * The assets in the trash, the most recently deleted first, without their content. Exact
+ * filters `brand_id`, `issue_id` and `asset_type`. Only the assets the caller holds `read` on, so
+ * `total` counts just those. `purge_after` is when the `trash_purge` job will purge the asset
+ * (`deleted_at` plus the `auto_purge_trash_days` of its brand); it is null when the brand does not
+ * purge automatically (`0` days) or the asset has a permanent version, which only an administrator
+ * purges by hand (`has_permanent_version`).
+ */
+export const listTrashOptions = (options?: Options<ListTrashData>) => queryOptions<ListTrashResponse, ListTrashError, ListTrashResponse, ReturnType<typeof listTrashQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTrash({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTrashQueryKey(options)
+});
+
+export const listTrashInfiniteQueryKey = (options?: Options<ListTrashData>): QueryKey<Options<ListTrashData>> => createQueryKey('listTrash', options, true);
+
+/**
+ * List Trash
+ *
+ * The assets in the trash, the most recently deleted first, without their content. Exact
+ * filters `brand_id`, `issue_id` and `asset_type`. Only the assets the caller holds `read` on, so
+ * `total` counts just those. `purge_after` is when the `trash_purge` job will purge the asset
+ * (`deleted_at` plus the `auto_purge_trash_days` of its brand); it is null when the brand does not
+ * purge automatically (`0` days) or the asset has a permanent version, which only an administrator
+ * purges by hand (`has_permanent_version`).
+ */
+export const listTrashInfiniteOptions = (options?: Options<ListTrashData>) => {
+    const opts = infiniteQueryOptions<ListTrashResponse, ListTrashError, InfiniteData<ListTrashResponse>, QueryKey<Options<ListTrashData>>, number | Pick<QueryKey<Options<ListTrashData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListTrashData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listTrash({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listTrashInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Restore Asset
+ *
+ * Take the asset out of the trash. It reappears in every listing exactly as it was (versions,
+ * relations, placements and notes were never touched) and no version is written; `updated_by` is
+ * the caller. Needs the `delete` permission, the one that sends an asset to the trash. 404 when
+ * the asset is not in the trash.
+ */
+export const restoreAssetMutation = (options?: Partial<Options<RestoreAssetData>>): UseMutationOptions<RestoreAssetResponse, RestoreAssetError, Options<RestoreAssetData>> => {
+    const mutationOptions: UseMutationOptions<RestoreAssetResponse, RestoreAssetError, Options<RestoreAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await restoreAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Purge Asset
+ *
+ * Delete a trashed asset for good; irreversible. Only system administrators and administrators
+ * of the asset's brand (403 otherwise); 404 when the asset is not in the trash. It works whether
+ * or not the asset has permanent versions. Its versions, check-out, relations, additional issues,
+ * notes and page frames go with it; the layout page or ad booking that pointed at it keeps
+ * existing without it. An asset that a `RESTRICT` key still references answers 409 and nothing
+ * changes. The stored files of the asset and its versions are deleted only after the transaction
+ * commits, best effort: a failure to delete one is logged and never undoes the purge.
+ */
+export const purgeAssetMutation = (options?: Partial<Options<PurgeAssetData>>): UseMutationOptions<PurgeAssetResponse, PurgeAssetError, Options<PurgeAssetData>> => {
+    const mutationOptions: UseMutationOptions<PurgeAssetResponse, PurgeAssetError, Options<PurgeAssetData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await purgeAsset({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const searchAssetsQueryKey = (options?: Options<SearchAssetsData>) => createQueryKey('searchAssets', options);
+
+/**
+ * Search Assets
+ *
+ * Combine all filters with AND; stable asset-id order. Only non-trashed assets on which
+ * the caller has `listed` contribute to items or total. `q` is a literal, case-insensitive
+ * substring of `plain_content` (pg_trgm index), not wildcard syntax or thematic search.
+ *
+ * `publication_date_from`/`publication_date_to` are inclusive dates of the primary issue's
+ * publication, not asset creation/update dates; unassigned assets do not match a date range.
+ * `advertiser_name` is a literal substring of an associated booking's advertiser name.
+ * `routed_to_user_id` is the assigned user; `inbox=mine` means directly routed to the caller,
+ * `inbox=my_group` means routed to any of the caller's current groups. Administrative
+ * authority is refreshed from current membership, even for an older token. Unknown or
+ * repeated scalar query parameters return 422. No permission bypass.
+ */
+export const searchAssetsOptions = (options?: Options<SearchAssetsData>) => queryOptions<SearchAssetsResponse, SearchAssetsError, SearchAssetsResponse, ReturnType<typeof searchAssetsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await searchAssets({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: searchAssetsQueryKey(options)
+});
+
+export const searchAssetsInfiniteQueryKey = (options?: Options<SearchAssetsData>): QueryKey<Options<SearchAssetsData>> => createQueryKey('searchAssets', options, true);
+
+/**
+ * Search Assets
+ *
+ * Combine all filters with AND; stable asset-id order. Only non-trashed assets on which
+ * the caller has `listed` contribute to items or total. `q` is a literal, case-insensitive
+ * substring of `plain_content` (pg_trgm index), not wildcard syntax or thematic search.
+ *
+ * `publication_date_from`/`publication_date_to` are inclusive dates of the primary issue's
+ * publication, not asset creation/update dates; unassigned assets do not match a date range.
+ * `advertiser_name` is a literal substring of an associated booking's advertiser name.
+ * `routed_to_user_id` is the assigned user; `inbox=mine` means directly routed to the caller,
+ * `inbox=my_group` means routed to any of the caller's current groups. Administrative
+ * authority is refreshed from current membership, even for an older token. Unknown or
+ * repeated scalar query parameters return 422. No permission bypass.
+ */
+export const searchAssetsInfiniteOptions = (options?: Options<SearchAssetsData>) => {
+    const opts = infiniteQueryOptions<SearchAssetsResponse, SearchAssetsError, InfiniteData<SearchAssetsResponse>, QueryKey<Options<SearchAssetsData>>, number | Pick<QueryKey<Options<SearchAssetsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<SearchAssetsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await searchAssets({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: searchAssetsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+export const listSavedQueriesQueryKey = (options?: Options<ListSavedQueriesData>) => createQueryKey('listSavedQueries', options);
+
+/**
+ * List Saved Queries
+ *
+ * Own queries, global queries and queries shared with a current group, in id order.
+ * Total and pagination include only visible definitions. Even administrators do not see
+ * another user's unshared personal definitions. Only `limit`/`offset` are accepted;
+ * unknown or repeated scalar parameters return 422.
+ */
+export const listSavedQueriesOptions = (options?: Options<ListSavedQueriesData>) => queryOptions<ListSavedQueriesResponse, ListSavedQueriesError, ListSavedQueriesResponse, ReturnType<typeof listSavedQueriesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSavedQueries({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSavedQueriesQueryKey(options)
+});
+
+export const listSavedQueriesInfiniteQueryKey = (options?: Options<ListSavedQueriesData>): QueryKey<Options<ListSavedQueriesData>> => createQueryKey('listSavedQueries', options, true);
+
+/**
+ * List Saved Queries
+ *
+ * Own queries, global queries and queries shared with a current group, in id order.
+ * Total and pagination include only visible definitions. Even administrators do not see
+ * another user's unshared personal definitions. Only `limit`/`offset` are accepted;
+ * unknown or repeated scalar parameters return 422.
+ */
+export const listSavedQueriesInfiniteOptions = (options?: Options<ListSavedQueriesData>) => {
+    const opts = infiniteQueryOptions<ListSavedQueriesResponse, ListSavedQueriesError, InfiniteData<ListSavedQueriesResponse>, QueryKey<Options<ListSavedQueriesData>>, number | Pick<QueryKey<Options<ListSavedQueriesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListSavedQueriesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listSavedQueries({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listSavedQueriesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Create Saved Query
+ *
+ * Save a validated declarative `filter_definition` (the `/search/assets` filters without
+ * pagination). Personal by default; only system administrators may set `is_global=true`
+ * (owner is null). To share, list `shared_with_group_ids`; non-admins must belong to every
+ * selected group. Ownership/scope are fixed. Access checking cannot be disabled.
+ */
+export const createSavedQueryMutation = (options?: Partial<Options<CreateSavedQueryData>>): UseMutationOptions<CreateSavedQueryResponse, CreateSavedQueryError, Options<CreateSavedQueryData>> => {
+    const mutationOptions: UseMutationOptions<CreateSavedQueryResponse, CreateSavedQueryError, Options<CreateSavedQueryData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createSavedQuery({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Saved Query
+ *
+ * Delete an owned query or, as system administrator, a global one; shared readers get 403.
+ * Unknown/inaccessible definitions answer 404. Audit and deletion share one transaction.
+ */
+export const deleteSavedQueryMutation = (options?: Partial<Options<DeleteSavedQueryData>>): UseMutationOptions<DeleteSavedQueryResponse, DeleteSavedQueryError, Options<DeleteSavedQueryData>> => {
+    const mutationOptions: UseMutationOptions<DeleteSavedQueryResponse, DeleteSavedQueryError, Options<DeleteSavedQueryData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteSavedQuery({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readSavedQueryQueryKey = (options: Options<ReadSavedQueryData>) => createQueryKey('readSavedQuery', options);
+
+/**
+ * Read Saved Query
+ *
+ * A visible definition; unknown or inaccessible queries answer 404.
+ */
+export const readSavedQueryOptions = (options: Options<ReadSavedQueryData>) => queryOptions<ReadSavedQueryResponse, ReadSavedQueryError, ReadSavedQueryResponse, ReturnType<typeof readSavedQueryQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readSavedQuery({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readSavedQueryQueryKey(options)
+});
+
+/**
+ * Update Saved Query
+ *
+ * Only the personal owner or, for global queries, a system administrator may edit (403).
+ * Filters replace the whole definition; groups replace the sharing list (empty unshares).
+ * Only description may be null. Unchanged fields write no audit event.
+ */
+export const updateSavedQueryMutation = (options?: Partial<Options<UpdateSavedQueryData>>): UseMutationOptions<UpdateSavedQueryResponse, UpdateSavedQueryError, Options<UpdateSavedQueryData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSavedQueryResponse, UpdateSavedQueryError, Options<UpdateSavedQueryData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateSavedQuery({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const executeSavedQueryQueryKey = (options: Options<ExecuteSavedQueryData>) => createQueryKey('executeSavedQuery', options);
+
+/**
+ * Execute Saved Query
+ *
+ * Execute a visible definition with the caller's current F09 `listed` permissions and
+ * current group memberships, never the owner's. Exclude trash before totals/pagination.
+ * Relative inboxes resolve as the caller. `check_access_rights` is always enforced.
+ * Only `limit`/`offset` may be supplied; other or repeated scalar parameters return 422.
+ * Administrative authority is refreshed from the current database memberships.
+ */
+export const executeSavedQueryOptions = (options: Options<ExecuteSavedQueryData>) => queryOptions<ExecuteSavedQueryResponse, ExecuteSavedQueryError, ExecuteSavedQueryResponse, ReturnType<typeof executeSavedQueryQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await executeSavedQuery({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: executeSavedQueryQueryKey(options)
+});
+
+export const executeSavedQueryInfiniteQueryKey = (options: Options<ExecuteSavedQueryData>): QueryKey<Options<ExecuteSavedQueryData>> => createQueryKey('executeSavedQuery', options, true);
+
+/**
+ * Execute Saved Query
+ *
+ * Execute a visible definition with the caller's current F09 `listed` permissions and
+ * current group memberships, never the owner's. Exclude trash before totals/pagination.
+ * Relative inboxes resolve as the caller. `check_access_rights` is always enforced.
+ * Only `limit`/`offset` may be supplied; other or repeated scalar parameters return 422.
+ * Administrative authority is refreshed from the current database memberships.
+ */
+export const executeSavedQueryInfiniteOptions = (options: Options<ExecuteSavedQueryData>) => {
+    const opts = infiniteQueryOptions<ExecuteSavedQueryResponse, ExecuteSavedQueryError, InfiniteData<ExecuteSavedQueryResponse>, QueryKey<Options<ExecuteSavedQueryData>>, number | Pick<QueryKey<Options<ExecuteSavedQueryData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ExecuteSavedQueryData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    offset: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await executeSavedQuery({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: executeSavedQueryInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};

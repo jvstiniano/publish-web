@@ -18,8 +18,9 @@ import { useTranslation } from 'react-i18next';
 import {
   diffVersionsOptions,
   listVersionsOptions,
-  restoreVersionMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
+import { restoreVersion } from '@/shared/api/generated/sdk.gen';
+import { executeWithCheckoutRetry } from '@/features/assets/hooks/useAssetLock';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
@@ -29,10 +30,11 @@ const PAGE_LIMIT = 50;
 interface AssetVersionsPanelProps {
   assetId: number;
   canEdit: boolean;
+  ensureCheckout?: () => Promise<unknown>;
 }
 
 /** Version timeline along "el hilo", unified plain-content diff, and version restore (F08). */
-export function AssetVersionsPanel({ assetId, canEdit }: AssetVersionsPanelProps) {
+export function AssetVersionsPanel({ assetId, canEdit, ensureCheckout }: AssetVersionsPanelProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
@@ -66,7 +68,11 @@ export function AssetVersionsPanel({ assetId, canEdit }: AssetVersionsPanelProps
   });
 
   const restoreMut = useMutation({
-    ...restoreVersionMutation(),
+    mutationFn: (vars: { path: { asset_id: number; version_id: number } }) =>
+      executeWithCheckoutRetry(ensureCheckout, async () => {
+        const { data } = await restoreVersion({ ...vars, throwOnError: true });
+        return data;
+      }),
     onSuccess: async () => {
       setActionError(null);
       await Promise.all([
