@@ -97,14 +97,15 @@ const apiFetch: typeof fetch = async (input, init) => {
     await refreshSession();
   }
 
-  const attemptRequest = request.clone();
+  const isMultipart = (request.headers.get('content-type') ?? '').includes('multipart/form-data');
+  const attemptRequest = isMultipart ? request : request.clone();
   const activeAccessToken = sessionStore.getSnapshot().accessToken;
   if (activeAccessToken) {
     attemptRequest.headers.set('Authorization', `Bearer ${activeAccessToken}`);
   }
 
   const response = await globalThis.fetch(attemptRequest);
-  if (response.status !== 401) {
+  if (response.status !== 401 || isMultipart) {
     return response;
   }
 

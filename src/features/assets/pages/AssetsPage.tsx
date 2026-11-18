@@ -35,6 +35,10 @@ import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsP
 import { AssetFitBar } from '@/features/assets/components/AssetFitBar';
 import { AssetLockBar } from '@/features/assets/components/AssetLockBar';
 import { AssetMetadataForm } from '@/features/assets/components/AssetMetadataForm';
+import {
+  AssetRenditionsPanel,
+  downloadOriginalNativeRendition,
+} from '@/features/assets/components/AssetRenditionsPanel';
 import { AssetStateTransitionBar } from '@/features/assets/components/AssetStateTransitionBar';
 import { AssetTypeIcon } from '@/features/assets/components/AssetTypeIcon';
 import { AssetVersionsPanel } from '@/features/assets/components/AssetVersionsPanel';
@@ -324,6 +328,16 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
       setActionError(null);
       await invalidateQueryById(queryClient, 'listAssignments');
       notifications.show({ color: 'globo', message: t('assets.dossier.issueRemoved') });
+    },
+    onError: (err) => setActionError(err),
+  });
+
+  const downloadOriginalMut = useMutation({
+    mutationFn: (asset: NonNullable<typeof detail>) => downloadOriginalNativeRendition(asset),
+    onSuccess: (found) => {
+      if (!found) {
+        notifications.show({ color: 'sol', message: t('assets.renditions.downloadOriginalMissing') });
+      }
     },
     onError: (err) => setActionError(err),
   });
@@ -621,6 +635,8 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                             variant="default"
                             leftSection={<IconDownload size={14} />}
                             disabled={!canDownload}
+                            loading={downloadOriginalMut.isPending}
+                            onClick={() => downloadOriginalMut.mutate(detail)}
                           >
                             {t('assets.downloadOriginal')}
                           </Button>
@@ -737,6 +753,9 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                   <Tabs defaultValue="content" keepMounted={false}>
                     <Tabs.List mb="sm">
                       <Tabs.Tab value="content">{t('assets.tabs.content')}</Tabs.Tab>
+                      {detail.asset_type === 'image' || detail.asset_type === 'ad' ? (
+                        <Tabs.Tab value="renditions">{t('assets.tabs.renditions')}</Tabs.Tab>
+                      ) : null}
                       <Tabs.Tab value="metadata">{t('assets.tabs.metadata')}</Tabs.Tab>
                       <Tabs.Tab value="versions">{t('assets.tabs.versions')}</Tabs.Tab>
                       {detail.asset_type === 'dossier' ? (
@@ -756,6 +775,18 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         readOnly={!effectiveCanEdit}
                       />
                     </Tabs.Panel>
+
+                    {detail.asset_type === 'image' || detail.asset_type === 'ad' ? (
+                      <Tabs.Panel value="renditions">
+                        <AssetRenditionsPanel
+                          key={`renditions-${detail.id}`}
+                          asset={detail}
+                          canEdit={effectiveCanEdit}
+                          canDownload={canDownload}
+                          ensureCheckout={assetLock.checkoutNow}
+                        />
+                      </Tabs.Panel>
+                    ) : null}
 
                     <Tabs.Panel value="metadata">
                       <AssetMetadataForm

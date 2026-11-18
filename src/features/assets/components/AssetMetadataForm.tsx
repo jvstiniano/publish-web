@@ -47,11 +47,13 @@ export function AssetMetadataForm({
 
   const groupedTabs = useMemo(() => {
     const generalName = t('properties.generalTab');
+    const isMediaAsset = assetType === 'image' || assetType === 'ad';
     const applicable = (propsQuery.data?.items ?? [])
       .filter(
         (prop) =>
           (prop.brand_id === null || prop.brand_id === brandId) &&
-          (prop.asset_type === 'All' || prop.asset_type === assetType),
+          (prop.asset_type === 'All' || prop.asset_type === assetType) &&
+          !(isMediaAsset && prop.name === 'image'),
       )
       .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
 
