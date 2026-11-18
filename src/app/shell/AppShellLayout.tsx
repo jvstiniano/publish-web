@@ -26,9 +26,11 @@ import {
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconLogout,
+  IconMessage2,
   IconNotebook,
   IconSettings,
   IconShieldLock,
+  IconTrash,
   IconUser,
   IconUsers,
   IconUsersGroup,
@@ -186,6 +188,8 @@ export function AppShellLayout() {
     { to: '/assets', label: t('nav.assets'), icon: IconArticle },
     { to: '/dossiers', label: t('nav.dossiers'), icon: IconFolders },
     { to: '/advertising', label: t('nav.advertising'), icon: IconAd2 },
+    { to: '/annotations', label: t('nav.annotations'), icon: IconMessage2 },
+    { to: '/trash', label: t('nav.trash'), icon: IconTrash },
   ];
 
   const adminNav: NavItem[] = [

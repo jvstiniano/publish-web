@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router';
 import { AppShellLayout } from '@/app/shell/AppShellLayout';
 import { AdvertisingPage } from '@/features/advertising/pages/AdvertisingPage';
+import { AnnotationsInboxPage } from '@/features/annotations/pages/AnnotationsInboxPage';
 import { AssetsPage } from '@/features/assets/pages/AssetsPage';
 import { DossiersPage } from '@/features/assets/pages/DossiersPage';
 import { AuditLogsPage } from '@/features/audit/pages/AuditLogsPage';
@@ -17,6 +18,7 @@ import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
 import { UsersAdminPage } from '@/features/identity/pages/UsersAdminPage';
 import { PropertiesAdminPage } from '@/features/properties/pages/PropertiesAdminPage';
+import { TrashPage } from '@/features/trash/pages/TrashPage';
 import { WorkflowAdminPage } from '@/features/workflow/pages/WorkflowAdminPage';
 import { AdminGuard } from '@/shared/auth/AdminGuard';
 import { requireAuth } from '@/shared/auth/requireAuth';
@@ -79,6 +81,18 @@ const advertisingRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/advertising',
   component: () => <AdvertisingPage />,
+});
+
+const annotationsRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/annotations',
+  component: () => <AnnotationsInboxPage />,
+});
+
+const trashRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/trash',
+  component: () => <TrashPage />,
 });
 
 const profileRoute = createRoute({
@@ -165,6 +179,8 @@ const routeTree = rootRoute.addChildren([
     assetsRoute,
     dossiersRoute,
     advertisingRoute,
+    annotationsRoute,
+    trashRoute,
     profileRoute,
     adminUsersRoute,
     adminGroupsRoute,
