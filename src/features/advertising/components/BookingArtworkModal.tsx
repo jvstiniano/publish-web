@@ -119,6 +119,7 @@ export function BookingArtworkModal({
         invalidateQueryById(queryClient, 'listBookings'),
         invalidateQueryById(queryClient, 'readBooking'),
         invalidateQueryById(queryClient, 'readAdSpace'),
+        invalidateQueryById(queryClient, 'readFlatplanAlerts'),
       ]);
       notifications.show({ color: 'globo', message: t('advertising.artwork.attachedToast') });
     },
@@ -132,6 +133,7 @@ export function BookingArtworkModal({
       await Promise.all([
         invalidateQueryById(queryClient, 'approvalStatus'),
         invalidateQueryById(queryClient, 'listBookings'),
+        invalidateQueryById(queryClient, 'readFlatplanAlerts'),
       ]);
       notifications.show({
         color: 'globo',

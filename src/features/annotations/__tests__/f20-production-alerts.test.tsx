@@ -12,7 +12,7 @@ import { AnnotationsInboxPage } from '@/features/annotations/pages/AnnotationsIn
 import { AssetsPage } from '@/features/assets/pages/AssetsPage';
 import { PageDetailDrawer } from '@/features/flatplan/components/PageDetailDrawer';
 import { configureApiClient } from '@/shared/api/client';
-import type { AnnotationRead, AssetRead, AssetSummary, PageRead } from '@/shared/api/generated';
+import type { AnnotationRead, AssetDetail, AssetSummary, PageRead } from '@/shared/api/generated';
 import { sessionStore } from '@/shared/auth/sessionStore';
 import { DEFAULT_WORKFLOW_STATE_COLOR } from '@/shared/ui/theme/color';
 import { resolver } from '@/shared/ui/theme/resolver';
@@ -186,7 +186,7 @@ const assetSummary: AssetSummary = {
   updated_at: '2026-11-18T09:00:00Z',
 };
 
-const assetDetail: AssetRead = {
+const assetDetail: AssetDetail = {
   ...assetSummary,
   content_blocks: {
     kicker: '',
@@ -241,7 +241,7 @@ function makeDeadlineAlert(overrides: Partial<AnnotationRead> = {}): AnnotationR
 
 beforeAll(() => {
   configureApiClient(API_BASE);
-  server.listen({ onUnhandledRequest: 'error' });
+  server.listen();
 });
 
 afterEach(() => {

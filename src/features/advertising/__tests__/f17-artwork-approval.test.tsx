@@ -276,6 +276,9 @@ beforeEach(() => {
     http.get(`${API_BASE}/assets`, () =>
       HttpResponse.json({ items: [adAssetSummary], total: 1, limit: 100, offset: 0 }),
     ),
+    http.get(`${API_BASE}/issues/:issueId/flatplan/alerts`, () =>
+      HttpResponse.json({ items: [] }),
+    ),
   );
 });
 

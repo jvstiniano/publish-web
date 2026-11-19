@@ -212,6 +212,9 @@ beforeEach(() => {
     http.get(`${API_BASE}/annotations`, () =>
       HttpResponse.json({ items: [], total: 0, limit: 50, offset: 0 }),
     ),
+    http.get(`${API_BASE}/issues/:issueId/flatplan/alerts`, () =>
+      HttpResponse.json({ items: [] }),
+    ),
   );
 });
 

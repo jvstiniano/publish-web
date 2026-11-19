@@ -4,10 +4,12 @@ import {
   Drawer,
   Group,
   NumberInput,
+  Paper,
   Select,
   Stack,
   Switch,
   Tabs,
+  Text,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +22,7 @@ import { ProductionDeadlineAlerts } from '@/features/annotations/components/Prod
 import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacementsPanel';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
+  FlatplanAlertRead,
   FlatplanRead,
   LayoutTemplateRead,
   PageRead,
@@ -30,6 +33,8 @@ import {
   updatePageMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
+import { CommercialAlertBadge } from '@/shared/ui/CommercialAlertBadge';
+import { getCommercialAlertKey } from '@/shared/ui/commercialAlertUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 
 const pageDetailSchema = z.object({
@@ -243,6 +248,7 @@ interface PageDetailDrawerProps {
   page: PageRead | null;
   allPages?: Array<PageRead>;
   templates: Array<LayoutTemplateRead>;
+  commercialAlerts?: ReadonlyArray<FlatplanAlertRead>;
 }
 
 /** Side drawer for updating individual flatplan page properties and F13 placements. */
@@ -254,6 +260,7 @@ export function PageDetailDrawer({
   page,
   allPages = [],
   templates,
+  commercialAlerts = [],
 }: PageDetailDrawerProps) {
   const { t } = useTranslation();
 
@@ -268,6 +275,33 @@ export function PageDetailDrawer({
       {opened && page ? (
         <Stack gap="sm">
           <ProductionDeadlineAlerts issuePageId={page.id} />
+
+          {commercialAlerts.length > 0 ? (
+            <Paper
+              p="xs"
+              withBorder
+              data-testid="page-commercial-alerts"
+              style={{
+                borderColor: 'var(--mp-warning)',
+                backgroundColor: 'var(--mp-surface-sunken)',
+              }}
+            >
+              <Stack gap={6}>
+                <Text size="xs" fw={600} c="dimmed">
+                  {t('deadlines.commercialTitle')}
+                </Text>
+                <Group gap={6} wrap="wrap">
+                  {commercialAlerts.map((alert) => (
+                    <CommercialAlertBadge
+                      key={getCommercialAlertKey(alert)}
+                      alert={alert}
+                      showBookingId
+                    />
+                  ))}
+                </Group>
+              </Stack>
+            </Paper>
+          ) : null}
 
           <Tabs key={`${page.id}-${page.updated_at}`} defaultValue="properties" keepMounted={false}>
           <Tabs.List mb="md">

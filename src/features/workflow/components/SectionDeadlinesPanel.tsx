@@ -28,7 +28,7 @@ import type {
   DeadlineRead,
   IssueRead,
   SectionRead,
-  WorkflowStateRead,
+  StateRead,
 } from '@/shared/api/generated';
 import {
   createDeadlineMutation,
@@ -159,7 +159,7 @@ export function SectionDeadlinesPanel({ brandId, issueId, issues }: SectionDeadl
   });
 
   const states = useMemo(() => {
-    const map = new Map<number, WorkflowStateRead>();
+    const map = new Map<number, StateRead>();
     for (const st of brandStatesQuery.data ?? []) {
       map.set(st.id, st);
     }

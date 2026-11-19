@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  Alert,
   Badge,
   Box,
   Button,
@@ -21,6 +22,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import {
+  IconAlertTriangle,
   IconArrowRight,
   IconBan,
   IconEdit,
@@ -47,7 +49,7 @@ import {
   isPlacementWithinBounds,
 } from '@/features/advertising/utils/adGrid';
 import { applyProblemToForm } from '@/shared/api/formErrors';
-import type { BookingRead, SectionRead } from '@/shared/api/generated';
+import type { BookingRead, FlatplanAlertRead, SectionRead } from '@/shared/api/generated';
 import {
   cancelBookingMutation,
   changeStatusMutation,
@@ -57,12 +59,18 @@ import {
   listIssueSectionsOptions,
   placeBookingMutation,
   readAdSpaceOptions,
+  readFlatplanAlertsOptions,
   readFlatplanOptions,
   unplaceBookingMutation,
   updateBookingMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { normalizeProblem } from '@/shared/api/problem';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
+import { CommercialAlertBadge } from '@/shared/ui/CommercialAlertBadge';
+import {
+  FLATPLAN_ALERTS_POLL_INTERVAL_MS,
+  getCommercialAlertKey,
+} from '@/shared/ui/commercialAlertUtils';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 
@@ -93,8 +101,13 @@ const bookingFormSchema = z.object({
 
 type BookingFormValues = z.infer<typeof bookingFormSchema>;
 
+interface AdvertisingPageProps {
+  alertsPollIntervalMs?: number;
+}
+
 /** Ad bookings manager and interactive modular page-grid workspace (F10). */
-export function AdvertisingPage() {
+export function AdvertisingPage(props?: AdvertisingPageProps) {
+  const alertsPollIntervalMs = props?.alertsPollIntervalMs ?? FLATPLAN_ALERTS_POLL_INTERVAL_MS;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const {
@@ -145,6 +158,12 @@ export function AdvertisingPage() {
     enabled: Boolean(effectiveIssueId),
   });
 
+  const flatplanAlertsQuery = useQuery({
+    ...readFlatplanAlertsOptions({ path: { issue_id: effectiveIssueId ?? 0 } }),
+    enabled: Boolean(effectiveIssueId),
+    refetchInterval: alertsPollIntervalMs,
+  });
+
   const brandSectionsQuery = useQuery({
     ...listBrandSectionsOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
     enabled: Boolean(effectiveBrandId),
@@ -184,6 +203,27 @@ export function AdvertisingPage() {
   const bookings = useMemo(() => bookingsQuery.data?.items ?? [], [bookingsQuery.data?.items]);
   const totalBookings = bookingsQuery.data?.total ?? 0;
 
+  const commercialAlerts = useMemo(
+    () => flatplanAlertsQuery.data?.items ?? [],
+    [flatplanAlertsQuery.data?.items],
+  );
+  const unplacedCommercialAlerts = useMemo(
+    () => commercialAlerts.filter((alert) => alert.page_id === null),
+    [commercialAlerts],
+  );
+  const commercialAlertsByBookingId = useMemo(() => {
+    const map = new Map<number, Array<FlatplanAlertRead>>();
+    for (const alert of commercialAlerts) {
+      const existing = map.get(alert.booking_id);
+      if (existing) {
+        existing.push(alert);
+      } else {
+        map.set(alert.booking_id, [alert]);
+      }
+    }
+    return map;
+  }, [commercialAlerts]);
+
   const placingBooking = useMemo(
     () => bookings.find((b) => b.id === placingBookingId) ?? null,
     [bookings, placingBookingId],
@@ -210,6 +250,7 @@ export function AdvertisingPage() {
     Promise.all([
       invalidateQueryById(queryClient, 'listBookings'),
       invalidateQueryById(queryClient, 'readAdSpace'),
+      invalidateQueryById(queryClient, 'readFlatplanAlerts'),
     ]);
 
   const createMut = useMutation({
@@ -546,6 +587,35 @@ export function AdvertisingPage() {
 
           {actionError ? <ProblemAlert error={actionError} /> : null}
 
+          {unplacedCommercialAlerts.length > 0 ? (
+            <Alert
+              color="sol"
+              variant="light"
+              data-testid="advertising-unplaced-alerts"
+              icon={<IconAlertTriangle size={16} />}
+              title={
+                <Group gap="xs" wrap="wrap">
+                  <Text size="xs" fw={600}>
+                    {t('deadlines.unplacedAlertsTitle')}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {t('deadlines.commercialScopeNote')}
+                  </Text>
+                </Group>
+              }
+            >
+              <Group gap={6} wrap="wrap">
+                {unplacedCommercialAlerts.map((alert) => (
+                  <CommercialAlertBadge
+                    key={getCommercialAlertKey(alert)}
+                    alert={alert}
+                    showBookingId
+                  />
+                ))}
+              </Group>
+            </Alert>
+          ) : null}
+
           <Grid gap="md" align="flex-start">
             <Grid.Col span={{ base: 12, lg: 6 }}>
               <Paper p="sm" withBorder style={{ borderColor: 'var(--mp-border)' }}>
@@ -571,6 +641,7 @@ export function AdvertisingPage() {
                       const assignedPage = booking.assigned_page_id
                         ? pageById.get(booking.assigned_page_id)
                         : undefined;
+                      const bookingAlerts = commercialAlertsByBookingId.get(booking.id) ?? [];
                       const isSelected =
                         booking.id === selectedBookingId || booking.id === placingBookingId;
                       const isCancelled = booking.status === 'cancelled';
@@ -620,6 +691,17 @@ export function AdvertisingPage() {
                                 {t(`advertising.statuses.${booking.status}`)}
                               </Badge>
                             </Group>
+
+                            {bookingAlerts.length > 0 ? (
+                              <Group gap={6} wrap="wrap">
+                                {bookingAlerts.map((alert) => (
+                                  <CommercialAlertBadge
+                                    key={getCommercialAlertKey(alert)}
+                                    alert={alert}
+                                  />
+                                ))}
+                              </Group>
+                            ) : null}
 
                             <Group justify="space-between" align="center" wrap="wrap" gap="xs">
                               <Text size="xs" c="dimmed" className="mp-tabular">

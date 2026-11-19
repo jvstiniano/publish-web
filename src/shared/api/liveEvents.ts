@@ -21,8 +21,17 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'readAdSpace',
     'readArtwork',
     'approvalStatus',
+    'readFlatplanAlerts',
   ],
-  'page.changed': ['readFlatplan', 'readPage', 'readAdSpace', 'listPlacements'],
+  'page.changed': [
+    'readFlatplan',
+    'readPage',
+    'readAdSpace',
+    'listPlacements',
+    'readFlatplanAlerts',
+    'listAnnotations',
+  ],
+  'deadline.alert_changed': ['listAnnotations'],
 };
 
 const ALL_LIVE_RESYNC_OPERATIONS: ReadonlyArray<string> = Array.from(

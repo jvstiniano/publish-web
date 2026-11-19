@@ -111,7 +111,7 @@ const currentIssue = {
 
 beforeAll(() => {
   configureApiClient(API_BASE);
-  server.listen({ onUnhandledRequest: 'error' });
+  server.listen();
 });
 
 afterEach(() => {

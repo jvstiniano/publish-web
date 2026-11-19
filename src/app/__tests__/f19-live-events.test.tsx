@@ -11,6 +11,7 @@ import {
 import {
   approvalStatusOptions,
   executeSavedQueryOptions,
+  listAnnotationsOptions,
   listAssetsOptions,
   listBookingsOptions,
   listPlacementsOptions,
@@ -20,6 +21,7 @@ import {
   readAssetFitOptions,
   readAssetOptions,
   readBookingOptions,
+  readFlatplanAlertsOptions,
   readFlatplanOptions,
   readLockOptions,
   readPageOptions,
@@ -92,6 +94,11 @@ function LiveTestHarness({
   useQuery({ ...readArtworkOptions({ path: { booking_id: 5 } }), queryFn: () => ({}) as never });
   useQuery({ ...approvalStatusOptions({ path: { booking_id: 5 } }), queryFn: () => ({}) as never });
   useQuery({ ...readFlatplanOptions({ path: { issue_id: 101 } }), queryFn: () => ({}) as never });
+  useQuery({ ...readFlatplanAlertsOptions({ path: { issue_id: 101 } }), queryFn: () => ({}) as never });
+  useQuery({
+    ...listAnnotationsOptions({ query: { annotation_type: 'deadline_alert', asset_id: 1 } }),
+    queryFn: () => ({}) as never,
+  });
   useQuery({
     ...readPageOptions({ path: { issue_id: 101, page_id: 10 } }),
     queryFn: () => ({}) as never,
@@ -150,12 +157,18 @@ describe('F19 Live Events SSE (/events)', () => {
       'readAdSpace',
       'readArtwork',
       'approvalStatus',
+      'readFlatplanAlerts',
     ]);
     expect(getInvalidatedOperationsForEvent('page.changed')).toEqual([
       'readFlatplan',
       'readPage',
       'readAdSpace',
       'listPlacements',
+      'readFlatplanAlerts',
+      'listAnnotations',
+    ]);
+    expect(getInvalidatedOperationsForEvent('deadline.alert_changed')).toEqual([
+      'listAnnotations',
     ]);
   });
 
@@ -216,6 +229,8 @@ describe('F19 Live Events SSE (/events)', () => {
     await waitFor(() => {
       expect(invalidatedOps).toContain('readAsset');
       expect(invalidatedOps).toContain('readFlatplan');
+      expect(invalidatedOps).toContain('readFlatplanAlerts');
+      expect(invalidatedOps).toContain('listAnnotations');
     });
 
     invalidatedOps.length = 0;
@@ -226,10 +241,27 @@ describe('F19 Live Events SSE (/events)', () => {
     });
     await waitFor(() => {
       expect(invalidatedOps).toEqual(
-        expect.arrayContaining(['listBookings', 'readBooking', 'readAdSpace', 'readArtwork', 'approvalStatus']),
+        expect.arrayContaining([
+          'listBookings',
+          'readBooking',
+          'readAdSpace',
+          'readArtwork',
+          'approvalStatus',
+          'readFlatplanAlerts',
+        ]),
       );
     });
     expect(invalidatedOps).not.toContain('readFlatplan');
+
+    invalidatedOps.length = 0;
+
+    // Emit deadline.alert_changed
+    act(() => {
+      pushChunk('event: deadline.alert_changed\ndata: {"brand_id":1,"issue_id":101}\n\n');
+    });
+    await waitFor(() => {
+      expect(invalidatedOps).toContain('listAnnotations');
+    });
 
     closeStream();
     unmount();

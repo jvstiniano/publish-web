@@ -289,6 +289,9 @@ beforeEach(() => {
         pages: samplePages,
       }),
     ),
+    http.get(`${API_BASE}/issues/:issueId/flatplan/alerts`, () =>
+      HttpResponse.json({ items: [] }),
+    ),
   );
 });
 

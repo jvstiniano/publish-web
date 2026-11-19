@@ -19,6 +19,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import {
+  IconAlertTriangle,
   IconArrowsLeftRight,
   IconEdit,
   IconLayoutGrid,
@@ -35,6 +36,7 @@ import { z } from 'zod';
 import { PageDetailDrawer } from '@/features/flatplan/components/PageDetailDrawer';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
+  FlatplanAlertRead,
   FlatplanRead,
   IssueRead,
   PageRead,
@@ -48,12 +50,18 @@ import {
   listBrandSectionsOptions,
   listIssueSectionsOptions,
   listTemplatesOptions,
+  readFlatplanAlertsOptions,
   readFlatplanOptions,
   readFlatplanQueryKey,
   reorderFlatplanMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { normalizeProblem } from '@/shared/api/problem';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
+import { CommercialAlertBadge } from '@/shared/ui/CommercialAlertBadge';
+import {
+  FLATPLAN_ALERTS_POLL_INTERVAL_MS,
+  getCommercialAlertKey,
+} from '@/shared/ui/commercialAlertUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { DEFAULT_SECTION_COLOR, ensureVisible } from '@/shared/ui/theme/color';
 
@@ -83,10 +91,15 @@ type AssignRangeValues = z.infer<typeof assignRangeSchema>;
 interface FlatplanCanvasProps {
   brandId: number | null;
   issue: IssueRead | null;
+  alertsPollIntervalMs?: number;
 }
 
 /** Interactive flagship flatplan canvas with paper spreads, zoom levels, DnD/keyboard reorder, and range tools. */
-export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
+export function FlatplanCanvas({
+  brandId,
+  issue,
+  alertsPollIntervalMs = FLATPLAN_ALERTS_POLL_INTERVAL_MS,
+}: FlatplanCanvasProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const colorScheme = useComputedColorScheme('light');
@@ -109,6 +122,12 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
     ...readFlatplanOptions({ path: { issue_id: issueId ?? 0 } }),
     enabled: Boolean(issueId),
     retry: false,
+  });
+
+  const flatplanAlertsQuery = useQuery({
+    ...readFlatplanAlertsOptions({ path: { issue_id: issueId ?? 0 } }),
+    enabled: Boolean(issueId),
+    refetchInterval: alertsPollIntervalMs,
   });
 
   const brandSectionsQuery = useQuery({
@@ -143,6 +162,28 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
   const templates = useMemo(() => templatesQuery.data?.items ?? [], [templatesQuery.data?.items]);
   const sectionById = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
   const templateById = useMemo(() => new Map(templates.map((tpl) => [tpl.id, tpl])), [templates]);
+
+  const commercialAlerts = useMemo(
+    () => flatplanAlertsQuery.data?.items ?? [],
+    [flatplanAlertsQuery.data?.items],
+  );
+  const unplacedCommercialAlerts = useMemo(
+    () => commercialAlerts.filter((alert) => alert.page_id === null),
+    [commercialAlerts],
+  );
+  const commercialAlertsByPageId = useMemo(() => {
+    const map = new Map<number, Array<FlatplanAlertRead>>();
+    for (const alert of commercialAlerts) {
+      if (alert.page_id === null) continue;
+      const existing = map.get(alert.page_id);
+      if (existing) {
+        existing.push(alert);
+      } else {
+        map.set(alert.page_id, [alert]);
+      }
+    }
+    return map;
+  }, [commercialAlerts]);
 
   const isNotFound = flatplanQuery.isError && normalizeProblem(flatplanQuery.error).status === 404;
 
@@ -179,6 +220,8 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
       invalidateQueryById(queryClient, 'listAssets'),
       invalidateQueryById(queryClient, 'readAssetFit'),
       invalidateQueryById(queryClient, 'listPlacements'),
+      invalidateQueryById(queryClient, 'readFlatplanAlerts'),
+      invalidateQueryById(queryClient, 'listAnnotations'),
     ]);
   };
 
@@ -492,6 +535,49 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
 
       {actionError ? <ProblemAlert error={actionError} /> : null}
 
+      {commercialAlerts.length > 0 ? (
+        <Paper
+          p="xs"
+          withBorder
+          data-testid="flatplan-commercial-alerts"
+          style={{
+            borderColor: 'var(--mp-warning)',
+            backgroundColor: 'var(--mp-surface-sunken)',
+          }}
+        >
+          <Stack gap={6}>
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="xs" wrap="wrap">
+                <IconAlertTriangle size={16} />
+                <Text size="xs" fw={600}>
+                  {t('deadlines.commercialTitle')}
+                </Text>
+                <Badge size="xs" color="sol" variant="light" className="mp-tabular">
+                  {commercialAlerts.length}
+                </Badge>
+              </Group>
+              <Text size="xs" c="dimmed">
+                {t('deadlines.commercialScopeNote')}
+              </Text>
+            </Group>
+            {unplacedCommercialAlerts.length > 0 ? (
+              <Group gap={6} wrap="wrap">
+                <Text size="xs" c="dimmed" fw={500}>
+                  {t('deadlines.unplacedAlertsTitle')}:
+                </Text>
+                {unplacedCommercialAlerts.map((alert) => (
+                  <CommercialAlertBadge
+                    key={getCommercialAlertKey(alert)}
+                    alert={alert}
+                    showBookingId
+                  />
+                ))}
+              </Group>
+            ) : null}
+          </Stack>
+        </Paper>
+      ) : null}
+
       {flatplanQuery.isPending ? (
         <Skeleton height={280} />
       ) : flatplanQuery.isError && !isNotFound ? (
@@ -549,6 +635,7 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
                 const section = page.section_id ? sectionById.get(page.section_id) : null;
                 const template = page.template_id ? templateById.get(page.template_id) : null;
                 const sectionColor = section?.color || DEFAULT_SECTION_COLOR;
+                const pageAlerts = commercialAlertsByPageId.get(page.id) ?? [];
                 const isGrabbed = grabbedPageId === page.id;
 
                 const isCover = index === 0;
@@ -699,6 +786,18 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
                           )}
                         </Stack>
                       )}
+
+                      {pageAlerts.length > 0 ? (
+                        <Group gap={4} wrap="wrap">
+                          {pageAlerts.map((alert) => (
+                            <CommercialAlertBadge
+                              key={getCommercialAlertKey(alert)}
+                              alert={alert}
+                              showBookingId
+                            />
+                          ))}
+                        </Group>
+                      ) : null}
 
                       <Group justify="space-between" align="center" wrap="nowrap" gap={4}>
                         {zoom === 'detail' ? (
@@ -930,6 +1029,7 @@ export function FlatplanCanvas({ brandId, issue }: FlatplanCanvasProps) {
         page={selectedPage}
         allPages={serverPages}
         templates={templates}
+        commercialAlerts={selectedPage ? (commercialAlertsByPageId.get(selectedPage.id) ?? []) : []}
       />
     </Stack>
   );
