@@ -16,6 +16,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
+import { ProductionDeadlineAlerts } from '@/features/annotations/components/ProductionDeadlineAlerts';
 import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacementsPanel';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
@@ -28,6 +29,7 @@ import {
   readFlatplanQueryKey,
   updatePageMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
+import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 
 const pageDetailSchema = z.object({
@@ -94,6 +96,8 @@ function PageDetailForm({ issueId, page, templates, onClose }: PageDetailFormPro
         },
       );
       notifications.show({ color: 'globo', message: t('flatplan.pageSaved') });
+      void invalidateQueryById(queryClient, 'listAnnotations');
+      void invalidateQueryById(queryClient, 'readFlatplanAlerts');
       onClose();
     },
     onError: (err) => {
@@ -262,7 +266,10 @@ export function PageDetailDrawer({
       title={page ? t('flatplan.pageDetailTitle', { folio: page.page_number }) : ''}
     >
       {opened && page ? (
-        <Tabs key={`${page.id}-${page.updated_at}`} defaultValue="properties" keepMounted={false}>
+        <Stack gap="sm">
+          <ProductionDeadlineAlerts issuePageId={page.id} />
+
+          <Tabs key={`${page.id}-${page.updated_at}`} defaultValue="properties" keepMounted={false}>
           <Tabs.List mb="md">
             <Tabs.Tab value="properties">{t('properties.generalTab')}</Tabs.Tab>
             <Tabs.Tab value="placements">{t('placements.tabTitle')}</Tabs.Tab>
@@ -295,7 +302,8 @@ export function PageDetailDrawer({
               brandId={brandId}
             />
           </Tabs.Panel>
-        </Tabs>
+          </Tabs>
+        </Stack>
       ) : null}
     </Drawer>
   );

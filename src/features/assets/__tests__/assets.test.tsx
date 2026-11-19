@@ -333,6 +333,9 @@ beforeEach(() => {
         expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
       }),
     ),
+    http.get(`${API_BASE}/annotations`, () =>
+      HttpResponse.json({ items: [], total: 0, limit: 50, offset: 0 }),
+    ),
   );
 });
 

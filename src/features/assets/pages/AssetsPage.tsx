@@ -20,6 +20,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import {
+  IconClock,
   IconDeviceFloppy,
   IconDownload,
   IconPlus,
@@ -32,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
 import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
+import { ProductionDeadlineAlerts } from '@/features/annotations/components/ProductionDeadlineAlerts';
 import { AssetFitBar } from '@/features/assets/components/AssetFitBar';
 import { AssetLockBar } from '@/features/assets/components/AssetLockBar';
 import { AssetMetadataForm } from '@/features/assets/components/AssetMetadataForm';
@@ -64,6 +66,7 @@ import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { usePermissions } from '@/shared/permissions/usePermissions';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
+import { formatDisplayDateTime } from '@/shared/utils/dateTime';
 
 const PAGE_LIMIT = 50;
 
@@ -90,7 +93,7 @@ interface AssetsPageProps {
 
 /** Editorial assets and dossiers workspace with structured blocks, metadata, versions, and effective permissions (F08). */
 export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const {
     brands,
@@ -575,6 +578,29 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                           ) : null}
                         </Group>
                       </Group>
+                      {item.deadline || item.deadline_soft || item.deadline_manually_changed ? (
+                        <Group gap={6} mt={4} wrap="wrap">
+                          {item.deadline ? (
+                            <Group gap={4} wrap="nowrap">
+                              <IconClock size={12} />
+                              <Text size="xs" c="dimmed" className="mp-tabular">
+                                {formatDisplayDateTime(item.deadline, i18n.language)}
+                              </Text>
+                            </Group>
+                          ) : null}
+                          {item.deadline_manually_changed ? (
+                            <Badge size="xs" variant="light" color="sol">
+                              {t('deadlines.manualBadge')}
+                            </Badge>
+                          ) : null}
+                          {item.deadline_soft ? (
+                            <Text size="xs" c="dimmed" className="mp-tabular">
+                              {t('deadlines.softDeadline')}:{' '}
+                              {formatDisplayDateTime(item.deadline_soft, i18n.language)}
+                            </Text>
+                          ) : null}
+                        </Group>
+                      ) : null}
                     </Box>
                   );
                 })}
@@ -747,6 +773,60 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                   </Text>
 
                   <AssetFitBar asset={detail} />
+
+                  <Paper
+                    p="xs"
+                    withBorder
+                    data-testid="asset-deadlines-strip"
+                    style={{
+                      borderColor: 'var(--mp-border)',
+                      backgroundColor: 'var(--mp-surface-sunken)',
+                    }}
+                  >
+                    <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                      <Group gap="xs" wrap="wrap">
+                        <IconClock size={14} />
+                        <Text size="xs" fw={600} c="dimmed">
+                          {t('deadlines.assetSectionTitle')}
+                        </Text>
+                        {detail.deadline ? (
+                          <Group gap={6} wrap="nowrap">
+                            <Text size="xs" c="dimmed">
+                              {t('deadlines.finalDeadline')}:
+                            </Text>
+                            <Text size="xs" fw={600} className="mp-tabular">
+                              {formatDisplayDateTime(detail.deadline, i18n.language)}
+                            </Text>
+                            <Badge
+                              size="xs"
+                              variant="light"
+                              color={detail.deadline_manually_changed ? 'sol' : 'gray'}
+                            >
+                              {detail.deadline_manually_changed
+                                ? t('deadlines.manualBadge')
+                                : t('deadlines.automaticBadge')}
+                            </Badge>
+                          </Group>
+                        ) : (
+                          <Text size="xs" c="dimmed">
+                            {t('deadlines.noDeadline')}
+                          </Text>
+                        )}
+                      </Group>
+                      {detail.deadline_soft ? (
+                        <Group gap={6} wrap="nowrap">
+                          <Text size="xs" c="dimmed">
+                            {t('deadlines.softDeadline')}:
+                          </Text>
+                          <Text size="xs" className="mp-tabular">
+                            {formatDisplayDateTime(detail.deadline_soft, i18n.language)}
+                          </Text>
+                        </Group>
+                      ) : null}
+                    </Group>
+                  </Paper>
+
+                  <ProductionDeadlineAlerts assetId={detail.id} />
 
                   <Tabs defaultValue="content" keepMounted={false}>
                     <Tabs.List mb="sm">

@@ -108,6 +108,7 @@ export function AssetStateTransitionBar({
         invalidateQueryById(queryClient, 'listVersions'),
         invalidateQueryById(queryClient, 'listAssets'),
         invalidateQueryById(queryClient, 'listTransitions'),
+        invalidateQueryById(queryClient, 'listAnnotations'),
       ]);
       const finalStateName =
         stateById.get(updatedAsset.state_id)?.name ?? `#${updatedAsset.state_id}`;

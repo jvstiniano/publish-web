@@ -76,6 +76,10 @@ function getSeverityColor(severity: string): 'cielo' | 'sol' | 'alerta' {
   return 'cielo';
 }
 
+function isSystemDeadlineAlert(note: AnnotationRead): boolean {
+  return note.annotation_type === 'deadline_alert';
+}
+
 /** Displays, creates, edits, resolves, and filters F14 sticky notes and user messages. */
 export function AnnotationsPanel({
   assetId,
@@ -237,15 +241,17 @@ export function AnnotationsPanel({
   const total = annotationsQuery.data?.total ?? 0;
 
   const visibleItems = useMemo(() => {
+    const scoped =
+      mode === 'inbox' ? rawItems.filter((item) => !isSystemDeadlineAlert(item)) : rawItems;
     if (!hideExpired) {
-      return rawItems;
+      return scoped;
     }
-    return rawItems.filter((item) => {
+    return scoped.filter((item) => {
       if (!item.expires_at) return true;
       const exp = new Date(item.expires_at).getTime();
       return Number.isNaN(exp) || exp >= referenceTimeMs;
     });
-  }, [hideExpired, rawItems, referenceTimeMs]);
+  }, [hideExpired, mode, rawItems, referenceTimeMs]);
 
   const startEditing = (note: AnnotationRead) => {
     setEditingNoteId(note.id);
@@ -503,9 +509,15 @@ export function AnnotationsPanel({
         ) : (
           <Stack gap="xs">
             {visibleItems.map((note) => {
+              const isSystemAlert = isSystemDeadlineAlert(note);
               const canMutate =
-                (currentUserId !== null && note.author_user_id === currentUserId) ||
-                isBrandAdmin;
+                !isSystemAlert &&
+                ((currentUserId !== null && note.author_user_id === currentUserId) ||
+                  isBrandAdmin);
+              const authorLabel =
+                note.author_user_id === null
+                  ? t('annotations.systemAuthor')
+                  : `#${note.author_user_id}`;
               const isExpired = Boolean(
                 note.expires_at && new Date(note.expires_at).getTime() < referenceTimeMs,
               );
@@ -543,15 +555,17 @@ export function AnnotationsPanel({
                             defaultValue: note.annotation_type,
                           })}
                         </Badge>
-                        <Badge
-                          size="xs"
-                          variant="light"
-                          color={note.is_resolved ? 'globo' : 'conecta'}
-                        >
-                          {note.is_resolved
-                            ? t('annotations.resolvedBadge')
-                            : t('annotations.openBadge')}
-                        </Badge>
+                        {!isSystemAlert ? (
+                          <Badge
+                            size="xs"
+                            variant="light"
+                            color={note.is_resolved ? 'globo' : 'conecta'}
+                          >
+                            {note.is_resolved
+                              ? t('annotations.resolvedBadge')
+                              : t('annotations.openBadge')}
+                          </Badge>
+                        ) : null}
                         {isExpired ? (
                           <Badge size="xs" variant="light" color="gray">
                             {t('annotations.expiredBadge')}
@@ -565,32 +579,34 @@ export function AnnotationsPanel({
                       </Group>
 
                       <Group gap={4} wrap="nowrap">
-                        {note.is_resolved ? (
-                          <Button
-                            size="xs"
-                            variant="subtle"
-                            leftSection={<IconRotate size={13} />}
-                            loading={reopenMut.isPending}
-                            onClick={() =>
-                              reopenMut.mutate({ path: { annotation_id: note.id } })
-                            }
-                          >
-                            {t('annotations.reopen')}
-                          </Button>
-                        ) : (
-                          <Button
-                            size="xs"
-                            variant="subtle"
-                            color="globo"
-                            leftSection={<IconCheck size={13} />}
-                            loading={resolveMut.isPending}
-                            onClick={() =>
-                              resolveMut.mutate({ path: { annotation_id: note.id } })
-                            }
-                          >
-                            {t('annotations.resolve')}
-                          </Button>
-                        )}
+                        {!isSystemAlert ? (
+                          note.is_resolved ? (
+                            <Button
+                              size="xs"
+                              variant="subtle"
+                              leftSection={<IconRotate size={13} />}
+                              loading={reopenMut.isPending}
+                              onClick={() =>
+                                reopenMut.mutate({ path: { annotation_id: note.id } })
+                              }
+                            >
+                              {t('annotations.reopen')}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="xs"
+                              variant="subtle"
+                              color="globo"
+                              leftSection={<IconCheck size={13} />}
+                              loading={resolveMut.isPending}
+                              onClick={() =>
+                                resolveMut.mutate({ path: { annotation_id: note.id } })
+                              }
+                            >
+                              {t('annotations.resolve')}
+                            </Button>
+                          )
+                        ) : null}
 
                         {canMutate ? (
                           <>
@@ -678,7 +694,7 @@ export function AnnotationsPanel({
                     )}
 
                     <Text size="xs" c="dimmed" className="mp-tabular">
-                      #{note.author_user_id} · ({note.anchor_x}, {note.anchor_y}) ·{' '}
+                      {authorLabel} · ({note.anchor_x}, {note.anchor_y}) ·{' '}
                       {new Date(note.created_at).toLocaleString()}
                     </Text>
                   </Stack>
