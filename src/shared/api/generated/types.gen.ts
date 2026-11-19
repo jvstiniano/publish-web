@@ -232,7 +232,7 @@ export type AnnotationRead = {
     /**
      * Author User Id
      */
-    author_user_id: number;
+    author_user_id: number | null;
     /**
      * Recipient User Id
      */
@@ -1437,6 +1437,18 @@ export type BrandCreate = {
      */
     email_notifications?: boolean;
     /**
+     * Deadline Soft Enabled
+     */
+    deadline_soft_enabled?: boolean;
+    /**
+     * Deadline Soft Lead Minutes
+     */
+    deadline_soft_lead_minutes?: number;
+    /**
+     * Artwork Alert Lead Minutes
+     */
+    artwork_alert_lead_minutes?: number;
+    /**
      * Reading Order Reversed
      */
     reading_order_reversed?: boolean;
@@ -1481,6 +1493,18 @@ export type BrandRead = {
      * Email Notifications
      */
     email_notifications: boolean;
+    /**
+     * Deadline Soft Enabled
+     */
+    deadline_soft_enabled: boolean;
+    /**
+     * Deadline Soft Lead Minutes
+     */
+    deadline_soft_lead_minutes: number;
+    /**
+     * Artwork Alert Lead Minutes
+     */
+    artwork_alert_lead_minutes: number;
     /**
      * Reading Order Reversed
      */
@@ -1531,6 +1555,18 @@ export type BrandUpdate = {
      * Email Notifications
      */
     email_notifications?: boolean | null;
+    /**
+     * Deadline Soft Enabled
+     */
+    deadline_soft_enabled?: boolean | null;
+    /**
+     * Deadline Soft Lead Minutes
+     */
+    deadline_soft_lead_minutes?: number | null;
+    /**
+     * Artwork Alert Lead Minutes
+     */
+    artwork_alert_lead_minutes?: number | null;
     /**
      * Reading Order Reversed
      */
@@ -2090,6 +2126,34 @@ export type FitRead = {
      * Frames
      */
     frames: Array<FitFrame>;
+};
+
+/**
+ * FlatplanAlertRead
+ */
+export type FlatplanAlertRead = {
+    /**
+     * Kind
+     */
+    kind: 'pending_placement' | 'missing_artwork';
+    /**
+     * Booking Id
+     */
+    booking_id: number;
+    /**
+     * Page Id
+     */
+    page_id: number | null;
+};
+
+/**
+ * FlatplanAlertsRead
+ */
+export type FlatplanAlertsRead = {
+    /**
+     * Items
+     */
+    items: Array<FlatplanAlertRead>;
 };
 
 /**
@@ -7911,6 +7975,44 @@ export type ReadFlatplanResponses = {
 
 export type ReadFlatplanResponse = ReadFlatplanResponses[keyof ReadFlatplanResponses];
 
+export type ReadFlatplanAlertsData = {
+    body?: never;
+    path: {
+        /**
+         * Issue Id
+         */
+        issue_id: number;
+    };
+    query?: never;
+    url: '/issues/{issue_id}/flatplan/alerts';
+};
+
+export type ReadFlatplanAlertsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadFlatplanAlertsError = ReadFlatplanAlertsErrors[keyof ReadFlatplanAlertsErrors];
+
+export type ReadFlatplanAlertsResponses = {
+    /**
+     * Successful Response
+     */
+    200: FlatplanAlertsRead;
+};
+
+export type ReadFlatplanAlertsResponse = ReadFlatplanAlertsResponses[keyof ReadFlatplanAlertsResponses];
+
 export type GenerateFlatplanData = {
     body?: never;
     path: {
@@ -11395,7 +11497,7 @@ export type ListAnnotationsData = {
         /**
          * Annotation Type
          */
-        annotation_type?: 'sticky_note' | 'user_message' | 'ai_preflight_flag' | 'ad_approval_note' | null;
+        annotation_type?: 'sticky_note' | 'user_message' | 'ai_preflight_flag' | 'ad_approval_note' | 'deadline_alert' | null;
         /**
          * Recipient
          */

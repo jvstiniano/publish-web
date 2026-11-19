@@ -1,7 +1,7 @@
-# Contrato del Cliente Web - MyPublish (Olas 0 a 4)
+# Contrato del Cliente Web - MyPublish (Olas 0 a 5 hasta F20)
 
 **Fuentes:** `docs/plan_implementacion_api.md`, `docs/prd_mypublish.md`, el catálogo del `README.md` y el OpenAPI generado por el API (`GET /openapi.json`).
-**Alcance:** F00 a F19. La Ola 4 cubre bloqueo de edición, estados, placements, notas, papelera, imágenes, artes publicitarias, búsqueda y actualización en vivo. El contrato describe capacidades del API, no pantallas React ya implementadas.
+**Alcance:** F00 a F20. De la Ola 5 solo se incluye F20: plazos de producción y alertas. El contrato describe capacidades del API, no pantallas React ya implementadas.
 **Stack decidido (2026-11-13):** React + TypeScript.
 
 Este documento es el acuerdo entre el API y el cliente web. **El OpenAPI es la fuente de verdad de rutas y DTOs**; este documento cubre lo que el OpenAPI no dice: autenticación, errores, permisos, reglas de dominio que la UI debe respetar, brechas del API y el plan de pantallas por ola. El lenguaje visual, los temas claro y oscuro y los patrones de pantalla están en `docs/diseno_cliente_web.md`.
@@ -518,7 +518,7 @@ Reglas para la UI:
 | `POST /annotations/{annotation_id}/resolve` | U que ve la nota | | Marcar como resuelta |
 | `POST /annotations/{annotation_id}/reopen` | U que ve la nota | | Reabrir |
 
-`AnnotationCreate`: al menos uno de `asset_id`, `issue_page_id` o `ad_booking_id`; `message` (obligatorio, sin espacios sobrantes); `annotation_type` (`sticky_note` por defecto, o `user_message`); `severity` (`info` por defecto, `warning` o `error`); `color` (`#RRGGBB`); `recipient_user_id`; `anchor_x`, `anchor_y`, `box_left`, `box_top`, `box_width`, `box_height` (≥ 0, por defecto 0); `expires_at` (con zona horaria). `AnnotationRead` devuelve todas las columnas: además de lo anterior, `id`, `author_user_id`, `page_number`, `is_resolved`, `resolved_by_user_id`, `resolved_at`, `created_at` y `updated_at`. `AnnotationUpdate` admite `message`, `severity`, `color`, los seis anclajes y `expires_at`; los destinos, el tipo y el destinatario no cambian. `null` limpia `color` y `expires_at`; en los demás campos es `422`.
+`AnnotationCreate`: al menos uno de `asset_id`, `issue_page_id` o `ad_booking_id`; `message` (obligatorio, sin espacios sobrantes); `annotation_type` (`sticky_note` por defecto, o `user_message`); `severity` (`info` por defecto, `warning` o `error`); `color` (`#RRGGBB`); `recipient_user_id`; `anchor_x`, `anchor_y`, `box_left`, `box_top`, `box_width`, `box_height` (≥ 0, por defecto 0); `expires_at` (con zona horaria). `AnnotationRead` expone, además, `id`, `author_user_id` (puede ser `null` para alertas de sistema), `page_number`, `is_resolved`, `resolved_by_user_id`, `resolved_at`, `created_at` y `updated_at`. `AnnotationUpdate` admite `message`, `severity`, `color`, los seis anclajes y `expires_at`; los destinos, el tipo y el destinatario no cambian. `null` limpia `color` y `expires_at`; en los demás campos es `422`. Las alertas `deadline_alert` de F20 son de solo lectura.
 
 **Anclajes.** Las mismas seis columnas significan dos cosas según el destino:
 
@@ -705,10 +705,52 @@ Abrir `GET /events` con `Authorization: Bearer <access_token>` mediante `fetch` 
 | `asset.lock_changed` | Bloqueo y detalle del activo abierto (F11). |
 | `asset.state_changed` | Detalle, bandejas, búsqueda y vistas de workflow (F12/F18). |
 | `placement.changed` | Cajas de las páginas afectadas y ajuste del texto (F13). |
-| `booking.changed` | Reservas y estado del arte o de su aprobación (F17). |
-| `page.changed` | Planillo, páginas y espacio publicitario afectado. |
+| `booking.changed` | Reservas, estado del arte o de su aprobación (F17) y alertas comerciales del ejemplar (F20). |
+| `page.changed` | Planillo, páginas, espacio publicitario afectado y sus alertas comerciales (F20). |
+| `deadline.alert_changed` | Alertas de producción visibles del activo o de la página en el ámbito de marca y ejemplar (F20). |
 
 La notificación se intenta después del commit; un rollback no genera evento. El stream no confirma mutaciones ni anuncia que una miniatura esté lista. Para notas, papelera y renditions, mantener los refrescos de F14–F16.
+
+### Ola 5 — F20 Plazos de producción y alertas
+
+**Flujo en React:** editar el cierre del ejemplar y la política de marca en sus formularios existentes; mostrar los plazos que devuelve el API en activos; consultar por separado las alertas de producción y las comerciales del planillo. No calcular alertas ni decidir su visibilidad en el navegador.
+
+#### Cierre y configuración
+
+| Operación | Auth | Uso en la UI |
+|---|---|---|
+| `GET /issues/{issue_id}` · `PATCH /issues/{issue_id}` | U / A | Mostrar o cambiar `deadline`: fecha y hora ISO 8601 con zona o desfase; `null` elimina el cierre. |
+| `PATCH /sections/{section_id}` · `PATCH /workflow-states/{state_id}` | A | Editar `relative_deadline_mins`: en sección, desfase respecto al cierre del ejemplar; en estado, margen respecto al cierre efectivo de la sección. |
+| `POST /sections/{section_id}/state-deadlines` · `PATCH /section-state-deadlines/{deadline_id}` | A | Configurar la excepción sección–estado con `relative_deadline_mins`; al crear, `issue_id` acota al ejemplar y `null` deja la regla compartida. `calculated_deadline` es de solo lectura y queda en `null` en las reglas compartidas o sin cierre. |
+| `GET /brands/{brand_id}` · `PATCH /brands/{brand_id}` | U / A | Leer y guardar la política usando los campos de marca de la tabla siguiente. |
+
+El API suma al cierre del ejemplar el desfase de sección y **un solo** margen: excepción del ejemplar → excepción compartida → margen del estado. Los valores negativos adelantan el plazo. Ejemplo: cierre a las 23:00, sección `-60`, estado `-240` → plazo a las 18:00; una excepción `-120` reemplaza `-240` y da las 20:00.
+
+| Campo de marca | Valor inicial | Efecto |
+|---|---:|---|
+| `deadline_soft_enabled` | `false` | Activa el aviso preventivo de producción. Desactivarlo no quita el plazo final ni la alerta crítica. |
+| `deadline_soft_lead_minutes` | `120` | Minutos antes del plazo final para el aviso preventivo. |
+| `artwork_alert_lead_minutes` | `60` | Minutos antes del cierre para mostrar arte faltante; no afecta la ubicación pendiente. |
+
+Los dos valores en minutos son enteros de `1` a `2147483647`. En los formularios, mostrar fechas en la zona de visualización del usuario sin quitar el desfase al guardar. En listados y detalle de activos, usar `deadline`, `deadline_soft` (ambos pueden ser `null`) y `deadline_manually_changed` tal como los devuelve el API; no enviarlos en el formulario de activo. Cambiar o quitar el cierre recalcula los plazos automáticos sin crear versiones y conserva los valores manuales. Cambiar la política preventiva solo recalcula el plazo preventivo automático. Después de guardar el cierre o la política, invalidar las consultas afectadas en lugar de modificar los plazos en caché.
+
+#### Alertas de producción
+
+- En el activo: `GET /annotations?annotation_type=deadline_alert&asset_id={asset_id}`. En una página: `GET /annotations?annotation_type=deadline_alert&issue_page_id={page_id}`. La respuesta es paginada. En la página solo se proyectan alertas del layout vinculado si el usuario tiene `read` tanto en la página como en el layout.
+- Mostrar `message` y `severity`: `warning` es preventiva y `error` es crítica. El mismo aviso escala sin duplicarse si se vence el plazo; el activo debe seguir abierto y tener un paso efectivo hacia adelante. Una página sin layout no genera un atraso editorial propio.
+- Son avisos del sistema: `author_user_id` y `recipient_user_id` son `null`. No mostrar acciones de edición, resolución o borrado, ni enviarlos a la bandeja de mensajes privados. F20 no envía correos.
+- Ante `deadline.alert_changed` o el `ready` posterior a una reconexión de F19, volver a consultar las alertas visibles. El evento solo trae el ámbito, no la anotación. La aparición depende del proceso de escaneo del servidor (cada cinco minutos por defecto, configurable por instalación), no de un temporizador de React.
+
+#### Alertas comerciales del planillo
+
+`GET /issues/{issue_id}/flatplan/alerts` devuelve `{ items: [{ kind, booking_id, page_id }] }`, sin paginación. `page_id` es `null` si la reserva no está ubicada. La lectura autenticada filtra cada aviso por el permiso `read` en su contexto; una lista vacía no implica que no existan reservas fuera del alcance del usuario.
+
+| `kind` | Cuándo se muestra |
+|---|---|
+| `pending_placement` | Desde que existe una reserva no cancelada sin página. No depende del cierre ni del estado del arte. |
+| `missing_artwork` | En una reserva no cancelada que aún no tiene un archivo gráfico válido y aprobado, desde el cierre menos `artwork_alert_lead_minutes` y también tras el cierre mientras siga pendiente. Usa el cierre de la sección de la página asignada, o el del ejemplar si falta el desfase o la reserva sigue sin página. Sin cierre, no aparece este aviso. |
+
+Una reserva propia o externa puede tener ambos avisos. Usar `booking_id` y `kind` como clave de la fila; mostrar los no ubicados en la lista de reservas y los ubicados en su página. Subir un archivo no basta para retirar `missing_artwork`: debe quedar aprobado y seguir siendo válido. Volver a consultar después de ubicar una reserva, cambiar o aprobar su arte, cambiar el cierre o la política, ante `booking.changed` o `page.changed` en el ámbito, y periódicamente mientras el planillo esté abierto. El API evalúa estas alertas al leerlas, por lo que el paso del tiempo puede cambiar la respuesta sin emitir un evento SSE.
 
 ## 6. Brechas del API para el cliente
 
@@ -726,7 +768,7 @@ Se detectaron al preparar este contrato. Ninguna impide empezar C0, y todas tien
 
 ## 7. Plan de implementación del cliente
 
-Cada etapa del cliente se apoya en una ola cerrada del API. Las etapas se implementan con ODD, con tests y docs en el mismo commit que el comportamiento.
+Cada etapa del cliente se apoya en capacidades ya cerradas del API; no hace falta esperar al resto de la Ola 5 para implementar F20. Las etapas se implementan con ODD, con tests y docs en el mismo commit que el comportamiento.
 
 | Etapa | Ola del API | Entregable | Terminado cuando |
 |-------|-------------|------------|------------------|
@@ -735,6 +777,7 @@ Cada etapa del cliente se apoya en una ola cerrada del API. Las etapas se implem
 | **C2 Workflow y planillo** | Ola 2 | Estados y transiciones por tipo de activo, reglas de ruteo, deadlines por sección; plantillas; **planillo visual** con generar, reordenar por drag & drop, insertar y quitar pliegos, asignar sección y folios, dobles páginas; definiciones de propiedades personalizadas | Reordenar envía todos los ids y la vista usa la respuesta; `409`/`422` del planillo se muestran sin perder el estado |
 | **C3 Activos, permisos y avisos** | Ola 3 | Listado y detalle de activos; editor estructurado de artículo por bloques; formulario de `metadata` desde las propiedades; historial, diff y restaurar; dossiers con miembros y tareas; perfiles, autorizaciones y admins de marca; permisos efectivos en la UI; reservas con ubicación en la grilla de la página y área útil | Las acciones de un activo respetan los permisos efectivos; un solapamiento de reserva muestra el `409`; restaurar crea una versión nueva visible en el historial |
 | **C4 Operación editorial** | Ola 4 (F11–F19) | Edición con bloqueo, estados, cajas y ajuste, notas, papelera, renditions, arte publicitario, búsqueda guardada y vistas en vivo | Dos sesiones ven el cambio de estado sin recargar; una reconexión recupera la vista actual. Las búsquedas compartidas nunca muestran activos no visibles para quien las ejecuta. |
+| **C5 Plazos y alertas** | Ola 5 (solo F20) | Primero cierre y política de marca; luego plazos y alertas de producción en activos y páginas; por último avisos comerciales en el planillo | Al cambiar el cierre se muestran los plazos actualizados del API y se conservan los manuales. El aviso preventivo escala sin duplicarse; una reserva sin página se muestra de inmediato. Subir arte sin aprobar no retira el aviso correspondiente; aprobar el arte vigente y válido sí. |
 
 **Estrategia de tests:**
 

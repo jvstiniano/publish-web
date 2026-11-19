@@ -39,6 +39,11 @@ import {
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
+import {
+  formatDisplayDateTime,
+  isoToLocalDateTimeInput,
+  localDateTimeInputToIsoWithOffset,
+} from '@/shared/utils/dateTime';
 
 const PAGE_LIMIT = 20;
 
@@ -82,7 +87,7 @@ interface IssuesPanelProps {
 }
 
 export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: IssuesPanelProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -135,6 +140,12 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
   const invalidateIssues = async () => {
     await invalidateQueryById(queryClient, 'listIssues');
     await invalidateQueryById(queryClient, 'readCurrentIssue');
+    await invalidateQueryById(queryClient, 'readIssue');
+    await invalidateQueryById(queryClient, 'listAssets');
+    await invalidateQueryById(queryClient, 'readAsset');
+    await invalidateQueryById(queryClient, 'listDeadlines');
+    await invalidateQueryById(queryClient, 'listAnnotations');
+    await invalidateQueryById(queryClient, 'readFlatplanAlerts');
   };
 
   const createMut = useMutation({
@@ -232,7 +243,7 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
       name: issue.name,
       code: issue.code ?? '',
       publication_date: issue.publication_date,
-      deadline: issue.deadline ? issue.deadline.slice(0, 16) : '',
+      deadline: isoToLocalDateTimeInput(issue.deadline),
       expected_pages: issue.expected_pages,
       is_active: issue.is_active,
       overrule_brand_config: issue.overrule_brand_config,
@@ -262,7 +273,7 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
       name: values.name,
       code: values.code || null,
       publication_date: values.publication_date,
-      deadline: values.deadline ? new Date(values.deadline).toISOString() : null,
+      deadline: localDateTimeInputToIsoWithOffset(values.deadline),
       expected_pages: values.expected_pages,
       is_active: values.is_active,
       overrule_brand_config: values.overrule_brand_config,
@@ -287,7 +298,7 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
         name: values.name,
         publication_date: values.publication_date,
         code: values.code || null,
-        deadline: values.deadline ? new Date(values.deadline).toISOString() : null,
+        deadline: localDateTimeInputToIsoWithOffset(values.deadline),
       },
     });
   });
@@ -372,6 +383,7 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
                 <Table.Tr>
                   <Table.Th>{t('editorial.name')}</Table.Th>
                   <Table.Th>{t('editorial.publicationDate')}</Table.Th>
+                  <Table.Th>{t('editorial.deadline')}</Table.Th>
                   <Table.Th>{t('editorial.expectedPages')}</Table.Th>
                   <Table.Th>Estado</Table.Th>
                   <Table.Th ta="right">{t('common.actions')}</Table.Th>
@@ -404,6 +416,9 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
                         </Group>
                       </Table.Td>
                       <Table.Td className="mp-mono">{issue.publication_date}</Table.Td>
+                      <Table.Td className="mp-tabular">
+                        {formatDisplayDateTime(issue.deadline, i18n.language)}
+                      </Table.Td>
                       <Table.Td className="mp-tabular">{issue.expected_pages}</Table.Td>
                       <Table.Td>
                         <Badge color={issue.is_active ? 'cielo' : 'gray'} variant="light" size="sm">
@@ -521,12 +536,28 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
               name="deadline"
               control={control}
               render={({ field }) => (
-                <TextInput
-                  {...field}
-                  type="datetime-local"
-                  label={t('editorial.deadline')}
-                  error={errors.deadline?.message}
-                />
+                <Stack gap={4}>
+                  <TextInput
+                    {...field}
+                    value={field.value ?? ''}
+                    type="datetime-local"
+                    label={t('editorial.deadline')}
+                    error={errors.deadline?.message}
+                  />
+                  {field.value ? (
+                    <Group justify="flex-end">
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        color="gray"
+                        type="button"
+                        onClick={() => field.onChange('')}
+                      >
+                        {t('editorial.clearDeadline')}
+                      </Button>
+                    </Group>
+                  ) : null}
+                </Stack>
               )}
             />
             <Controller
@@ -629,6 +660,19 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
                   {...field}
                   label={t('editorial.code')}
                   error={cloneForm.formState.errors.code?.message}
+                />
+              )}
+            />
+            <Controller
+              name="deadline"
+              control={cloneForm.control}
+              render={({ field }) => (
+                <TextInput
+                  {...field}
+                  value={field.value ?? ''}
+                  type="datetime-local"
+                  label={t('editorial.deadline')}
+                  error={cloneForm.formState.errors.deadline?.message}
                 />
               )}
             />

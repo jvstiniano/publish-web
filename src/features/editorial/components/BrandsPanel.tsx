@@ -3,6 +3,7 @@ import {
   ActionIcon,
   Badge,
   Button,
+  Divider,
   Drawer,
   Group,
   NumberInput,
@@ -38,11 +39,16 @@ import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 
 const PAGE_LIMIT = 20;
 
+const MAX_POLICY_MINUTES = 2_147_483_647;
+
 const brandSchema = z.object({
   name: z.string().trim().min(1, 'Campo obligatorio').max(120),
   code: z.string().trim().min(1, 'Campo obligatorio').max(32),
   description: z.string().max(255).optional().or(z.literal('')),
   email_notifications: z.boolean(),
+  deadline_soft_enabled: z.boolean(),
+  deadline_soft_lead_minutes: z.number().int().min(1).max(MAX_POLICY_MINUTES),
+  artwork_alert_lead_minutes: z.number().int().min(1).max(MAX_POLICY_MINUTES),
   reading_order_reversed: z.boolean(),
   auto_purge_trash_days: z.number().int().min(1),
   sort_order: z.number().int(),
@@ -101,6 +107,9 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       code: '',
       description: '',
       email_notifications: true,
+      deadline_soft_enabled: false,
+      deadline_soft_lead_minutes: 120,
+      artwork_alert_lead_minutes: 60,
       reading_order_reversed: false,
       auto_purge_trash_days: 30,
       sort_order: 0,
@@ -118,6 +127,15 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
     defaultValues: { name: '', code: '' },
   });
 
+  const invalidateBrandPolicyDependents = async () => {
+    await invalidateQueryById(queryClient, 'listBrands');
+    await invalidateQueryById(queryClient, 'readBrand');
+    await invalidateQueryById(queryClient, 'listAssets');
+    await invalidateQueryById(queryClient, 'readAsset');
+    await invalidateQueryById(queryClient, 'listAnnotations');
+    await invalidateQueryById(queryClient, 'readFlatplanAlerts');
+  };
+
   const handleError = <T extends FieldValues>(
     err: unknown,
     targetSetError: UseFormSetError<T>,
@@ -132,7 +150,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
     ...createBrandMutation(),
     onSuccess: async (created) => {
       setActionError(null);
-      await invalidateQueryById(queryClient, 'listBrands');
+      await invalidateBrandPolicyDependents();
       onSelectBrand(created.id);
       closeDrawer();
       notifications.show({ color: 'globo', message: t('editorial.brandSaved') });
@@ -144,7 +162,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
     ...updateBrandMutation(),
     onSuccess: async () => {
       setActionError(null);
-      await invalidateQueryById(queryClient, 'listBrands');
+      await invalidateBrandPolicyDependents();
       closeDrawer();
       notifications.show({ color: 'globo', message: t('editorial.brandSaved') });
     },
@@ -155,7 +173,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
     ...deleteBrandMutation(),
     onSuccess: async () => {
       setActionError(null);
-      await invalidateQueryById(queryClient, 'listBrands');
+      await invalidateBrandPolicyDependents();
       notifications.show({ color: 'globo', message: t('editorial.brandDeleted') });
     },
     onError: (err) => setActionError(err),
@@ -165,7 +183,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
     ...cloneBrandMutation(),
     onSuccess: async (cloned) => {
       setActionError(null);
-      await invalidateQueryById(queryClient, 'listBrands');
+      await invalidateBrandPolicyDependents();
       onSelectBrand(cloned.id);
       setCloningBrand(null);
       notifications.show({ color: 'globo', message: t('editorial.brandCloned') });
@@ -181,6 +199,9 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       code: '',
       description: '',
       email_notifications: true,
+      deadline_soft_enabled: false,
+      deadline_soft_lead_minutes: 120,
+      artwork_alert_lead_minutes: 60,
       reading_order_reversed: false,
       auto_purge_trash_days: 30,
       sort_order: 0,
@@ -203,6 +224,9 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       code: brand.code,
       description: brand.description ?? '',
       email_notifications: brand.email_notifications,
+      deadline_soft_enabled: brand.deadline_soft_enabled,
+      deadline_soft_lead_minutes: brand.deadline_soft_lead_minutes,
+      artwork_alert_lead_minutes: brand.artwork_alert_lead_minutes,
       reading_order_reversed: brand.reading_order_reversed,
       auto_purge_trash_days: brand.auto_purge_trash_days,
       sort_order: brand.sort_order,
@@ -231,6 +255,9 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       code: values.code,
       description: values.description || null,
       email_notifications: values.email_notifications,
+      deadline_soft_enabled: values.deadline_soft_enabled,
+      deadline_soft_lead_minutes: values.deadline_soft_lead_minutes,
+      artwork_alert_lead_minutes: values.artwork_alert_lead_minutes,
       reading_order_reversed: values.reading_order_reversed,
       auto_purge_trash_days: values.auto_purge_trash_days,
       sort_order: values.sort_order,
@@ -282,6 +309,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
                   <Table.Th>{t('editorial.name')}</Table.Th>
                   <Table.Th>Grilla</Table.Th>
                   <Table.Th>Purga</Table.Th>
+                  <Table.Th>{t('editorial.deadlinePolicyColumn')}</Table.Th>
                   <Table.Th ta="right">{t('common.actions')}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
@@ -313,6 +341,26 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
                         {grid.page_height_mm} mm)
                       </Table.Td>
                       <Table.Td className="mp-tabular">{brand.auto_purge_trash_days} d</Table.Td>
+                      <Table.Td>
+                        <Group gap={6}>
+                          {brand.deadline_soft_enabled ? (
+                            <Badge size="xs" color="sol" variant="light" className="mp-tabular">
+                              {t('editorial.deadlineSoftBadge', {
+                                mins: brand.deadline_soft_lead_minutes,
+                              })}
+                            </Badge>
+                          ) : (
+                            <Badge size="xs" color="gray" variant="subtle">
+                              {t('editorial.deadlinePolicyOff')}
+                            </Badge>
+                          )}
+                          <Text size="xs" c="dimmed" className="mp-tabular">
+                            {t('editorial.artworkLeadSummary', {
+                              mins: brand.artwork_alert_lead_minutes,
+                            })}
+                          </Text>
+                        </Group>
+                      </Table.Td>
                       <Table.Td onClick={(event) => event.stopPropagation()}>
                         <Group gap={4} justify="flex-end">
                           <Tooltip label={t('editorial.cloneBrand')}>
@@ -503,6 +551,53 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
                   />
                 )}
               />
+              <Divider label={t('editorial.deadlinePolicyTitle')} labelPosition="left" mt="xs" />
+              <Controller
+                name="deadline_soft_enabled"
+                control={control}
+                render={({ field }) => (
+                  <Switch
+                    label={t('editorial.deadlineSoftEnabled')}
+                    description={t('editorial.deadlineSoftDisabledNote')}
+                    checked={field.value}
+                    onChange={(event) => field.onChange(event.currentTarget.checked)}
+                  />
+                )}
+              />
+              <Group grow>
+                <Controller
+                  name="deadline_soft_lead_minutes"
+                  control={control}
+                  render={({ field }) => (
+                    <NumberInput
+                      label={t('editorial.deadlineSoftLeadMinutes')}
+                      min={1}
+                      max={MAX_POLICY_MINUTES}
+                      allowDecimal={false}
+                      clampBehavior="none"
+                      value={field.value}
+                      onChange={(value) => field.onChange(value === '' ? 0 : Number(value))}
+                      error={errors.deadline_soft_lead_minutes?.message}
+                    />
+                  )}
+                />
+                <Controller
+                  name="artwork_alert_lead_minutes"
+                  control={control}
+                  render={({ field }) => (
+                    <NumberInput
+                      label={t('editorial.artworkAlertLeadMinutes')}
+                      min={1}
+                      max={MAX_POLICY_MINUTES}
+                      allowDecimal={false}
+                      clampBehavior="none"
+                      value={field.value}
+                      onChange={(value) => field.onChange(value === '' ? 0 : Number(value))}
+                      error={errors.artwork_alert_lead_minutes?.message}
+                    />
+                  )}
+                />
+              </Group>
               <Group justify="flex-end" mt="md">
                 <Button variant="default" onClick={closeDrawer}>
                   {t('common.cancel')}

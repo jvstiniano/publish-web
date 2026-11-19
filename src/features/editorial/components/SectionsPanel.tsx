@@ -38,6 +38,7 @@ import {
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { DEFAULT_SECTION_COLOR, ensureVisible } from '@/shared/ui/theme/color';
+import { formatRelativeMinutes } from '@/shared/utils/dateTime';
 
 const sectionSchema = z.object({
   name: z.string().trim().min(1, 'Campo obligatorio').max(120),
@@ -101,6 +102,11 @@ export function SectionsPanel({ brandId, issueId }: SectionsPanelProps) {
   const invalidateSections = async () => {
     await invalidateQueryById(queryClient, 'listBrandSections');
     await invalidateQueryById(queryClient, 'listIssueSections');
+    await invalidateQueryById(queryClient, 'listDeadlines');
+    await invalidateQueryById(queryClient, 'listAssets');
+    await invalidateQueryById(queryClient, 'readAsset');
+    await invalidateQueryById(queryClient, 'listAnnotations');
+    await invalidateQueryById(queryClient, 'readFlatplanAlerts');
   };
 
   const createBrandMut = useMutation({
@@ -264,6 +270,7 @@ export function SectionsPanel({ brandId, issueId }: SectionsPanelProps) {
                 <Table.Th>{t('editorial.code')}</Table.Th>
                 <Table.Th>{t('editorial.name')}</Table.Th>
                 <Table.Th>{t('editorial.expectedPages')}</Table.Th>
+                <Table.Th>{t('editorial.relativeDeadlineMins')}</Table.Th>
                 <Table.Th>{t('editorial.sortOrder')}</Table.Th>
                 <Table.Th ta="right">{t('common.actions')}</Table.Th>
               </Table.Tr>
@@ -294,6 +301,9 @@ export function SectionsPanel({ brandId, issueId }: SectionsPanelProps) {
                       </Group>
                     </Table.Td>
                     <Table.Td className="mp-tabular">{section.expected_pages}</Table.Td>
+                    <Table.Td className="mp-tabular">
+                      {formatRelativeMinutes(section.relative_deadline_mins)}
+                    </Table.Td>
                     <Table.Td className="mp-tabular">{section.sort_order}</Table.Td>
                     <Table.Td>
                       <Group gap={4} justify="flex-end">
@@ -399,6 +409,22 @@ export function SectionsPanel({ brandId, issueId }: SectionsPanelProps) {
                 )}
               />
             </Group>
+            <Controller
+              name="relative_deadline_mins"
+              control={control}
+              render={({ field }) => (
+                <NumberInput
+                  label={t('editorial.relativeDeadlineMins')}
+                  description={t('editorial.relativeOffsetHint')}
+                  allowDecimal={false}
+                  min={-2_147_483_648}
+                  max={2_147_483_647}
+                  value={field.value}
+                  onChange={(value) => field.onChange(value === '' ? 0 : Number(value))}
+                  error={errors.relative_deadline_mins?.message}
+                />
+              )}
+            />
             <Controller
               name="description"
               control={control}

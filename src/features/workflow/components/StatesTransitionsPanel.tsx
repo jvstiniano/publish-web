@@ -167,6 +167,10 @@ export function StatesTransitionsPanel({ brandId, issueId }: StatesTransitionsPa
   const invalidateStates = async () => {
     await invalidateQueryById(queryClient, 'listBrandStates');
     await invalidateQueryById(queryClient, 'listIssueStates');
+    await invalidateQueryById(queryClient, 'listDeadlines');
+    await invalidateQueryById(queryClient, 'listAssets');
+    await invalidateQueryById(queryClient, 'readAsset');
+    await invalidateQueryById(queryClient, 'listAnnotations');
   };
 
   const invalidateTransitions = async () => {

@@ -24,7 +24,12 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { applyProblemToForm } from '@/shared/api/formErrors';
-import type { DeadlineRead, IssueRead, SectionRead } from '@/shared/api/generated';
+import type {
+  DeadlineRead,
+  IssueRead,
+  SectionRead,
+  WorkflowStateRead,
+} from '@/shared/api/generated';
 import {
   createDeadlineMutation,
   deleteDeadlineMutation,
@@ -32,6 +37,7 @@ import {
   listBrandStatesOptions,
   listDeadlinesOptions,
   listIssueSectionsOptions,
+  listIssueStatesOptions,
   updateDeadlineMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
@@ -142,12 +148,26 @@ export function SectionDeadlinesPanel({ brandId, issueId, issues }: SectionDeadl
     enabled: Boolean(effectiveSectionId),
   });
 
-  const statesQuery = useQuery({
+  const brandStatesQuery = useQuery({
     ...listBrandStatesOptions({ path: { brand_id: brandId ?? 0 } }),
     enabled: Boolean(brandId),
   });
 
-  const states = useMemo(() => statesQuery.data ?? [], [statesQuery.data]);
+  const issueStatesQuery = useQuery({
+    ...listIssueStatesOptions({ path: { issue_id: issueId ?? 0 } }),
+    enabled: Boolean(issueId),
+  });
+
+  const states = useMemo(() => {
+    const map = new Map<number, WorkflowStateRead>();
+    for (const st of brandStatesQuery.data ?? []) {
+      map.set(st.id, st);
+    }
+    for (const st of issueStatesQuery.data ?? []) {
+      map.set(st.id, st);
+    }
+    return Array.from(map.values());
+  }, [brandStatesQuery.data, issueStatesQuery.data]);
   const stateById = useMemo(() => new Map(states.map((s) => [s.id, s])), [states]);
   const issueById = useMemo(() => new Map(issues.map((i) => [i.id, i])), [issues]);
 
@@ -166,7 +186,13 @@ export function SectionDeadlinesPanel({ brandId, issueId, issues }: SectionDeadl
     },
   });
 
-  const invalidateDeadlines = () => invalidateQueryById(queryClient, 'listDeadlines');
+  const invalidateDeadlines = async () => {
+    await invalidateQueryById(queryClient, 'listDeadlines');
+    await invalidateQueryById(queryClient, 'listAssets');
+    await invalidateQueryById(queryClient, 'readAsset');
+    await invalidateQueryById(queryClient, 'listAnnotations');
+    await invalidateQueryById(queryClient, 'readFlatplanAlerts');
+  };
 
   const createMut = useMutation({
     ...createDeadlineMutation(),

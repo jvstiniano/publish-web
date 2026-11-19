@@ -65,6 +65,9 @@ const sampleBrand = {
   email_notifications: true,
   reading_order_reversed: false,
   auto_purge_trash_days: 30,
+  deadline_soft_enabled: false,
+  deadline_soft_lead_minutes: 120,
+  artwork_alert_lead_minutes: 60,
   grid_config: {
     columns: 6,
     modules_per_col: 12,
