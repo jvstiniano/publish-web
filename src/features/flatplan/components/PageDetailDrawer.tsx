@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
 import { ProductionDeadlineAlerts } from '@/features/annotations/components/ProductionDeadlineAlerts';
+import { PageInDesignDocumentPanel } from '@/features/flatplan/components/PageInDesignDocumentPanel';
 import { PageLayoutConnectorPanel } from '@/features/flatplan/components/PageLayoutConnectorPanel';
 import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacementsPanel';
 import { applyProblemToForm } from '@/shared/api/formErrors';
@@ -309,6 +310,9 @@ export function PageDetailDrawer({
             <Tabs.Tab value="properties">{t('properties.generalTab')}</Tabs.Tab>
             <Tabs.Tab value="placements">{t('placements.tabTitle')}</Tabs.Tab>
             <Tabs.Tab value="layout">{t('layoutConnector.tabTitle')}</Tabs.Tab>
+            {page.layout_engine === 'indesign' ? (
+              <Tabs.Tab value="indesign-doc">{t('indesignDoc.tabTitle')}</Tabs.Tab>
+            ) : null}
             <Tabs.Tab value="annotations">{t('assets.tabs.annotations')}</Tabs.Tab>
           </Tabs.List>
 
@@ -333,6 +337,12 @@ export function PageDetailDrawer({
           <Tabs.Panel value="layout">
             <PageLayoutConnectorPanel issueId={issueId} brandId={brandId} page={page} />
           </Tabs.Panel>
+
+          {page.layout_engine === 'indesign' ? (
+            <Tabs.Panel value="indesign-doc">
+              <PageInDesignDocumentPanel issueId={issueId} brandId={brandId} page={page} />
+            </Tabs.Panel>
+          ) : null}
 
           <Tabs.Panel value="annotations">
             <AnnotationsPanel
