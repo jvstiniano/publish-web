@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
 import { ProductionDeadlineAlerts } from '@/features/annotations/components/ProductionDeadlineAlerts';
+import { PageLayoutConnectorPanel } from '@/features/flatplan/components/PageLayoutConnectorPanel';
 import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacementsPanel';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
@@ -307,6 +308,7 @@ export function PageDetailDrawer({
           <Tabs.List mb="md">
             <Tabs.Tab value="properties">{t('properties.generalTab')}</Tabs.Tab>
             <Tabs.Tab value="placements">{t('placements.tabTitle')}</Tabs.Tab>
+            <Tabs.Tab value="layout">{t('layoutConnector.tabTitle')}</Tabs.Tab>
             <Tabs.Tab value="annotations">{t('assets.tabs.annotations')}</Tabs.Tab>
           </Tabs.List>
 
@@ -326,6 +328,10 @@ export function PageDetailDrawer({
               page={page}
               allPages={allPages}
             />
+          </Tabs.Panel>
+
+          <Tabs.Panel value="layout">
+            <PageLayoutConnectorPanel issueId={issueId} brandId={brandId} page={page} />
           </Tabs.Panel>
 
           <Tabs.Panel value="annotations">
