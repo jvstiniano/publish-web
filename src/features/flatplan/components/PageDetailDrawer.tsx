@@ -13,6 +13,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { IconLayout } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +23,7 @@ import { ProductionDeadlineAlerts } from '@/features/annotations/components/Prod
 import { PageInDesignDocumentPanel } from '@/features/flatplan/components/PageInDesignDocumentPanel';
 import { PageLayoutConnectorPanel } from '@/features/flatplan/components/PageLayoutConnectorPanel';
 import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacementsPanel';
+import { buildWebCanvasPath } from '@/features/flatplan/utils/webCanvas';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
   FlatplanAlertRead,
@@ -251,6 +253,7 @@ interface PageDetailDrawerProps {
   allPages?: Array<PageRead>;
   templates: Array<LayoutTemplateRead>;
   commercialAlerts?: ReadonlyArray<FlatplanAlertRead>;
+  onOpenWebCanvas?: (page: PageRead) => void;
 }
 
 /** Side drawer for updating individual flatplan page properties and F13 placements. */
@@ -263,6 +266,7 @@ export function PageDetailDrawer({
   allPages = [],
   templates,
   commercialAlerts = [],
+  onOpenWebCanvas,
 }: PageDetailDrawerProps) {
   const { t } = useTranslation();
 
@@ -303,6 +307,27 @@ export function PageDetailDrawer({
                 </Group>
               </Stack>
             </Paper>
+          ) : null}
+
+          {page.layout_engine === 'web_canvas' ? (
+            <Group justify="flex-end">
+              <Button
+                component="a"
+                href={buildWebCanvasPath(page.id, issueId, brandId)}
+                size="xs"
+                variant="light"
+                leftSection={<IconLayout size={14} />}
+                data-testid="open-web-canvas-btn"
+                onClick={(event) => {
+                  if (onOpenWebCanvas) {
+                    event.preventDefault();
+                    onOpenWebCanvas(page);
+                  }
+                }}
+              >
+                {t('webCanvas.openEditorAction')}
+              </Button>
+            </Group>
           ) : null}
 
           <Tabs key={`${page.id}-${page.updated_at}`} defaultValue="properties" keepMounted={false}>

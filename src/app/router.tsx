@@ -14,6 +14,7 @@ import { DossiersPage } from '@/features/assets/pages/DossiersPage';
 import { AuditLogsPage } from '@/features/audit/pages/AuditLogsPage';
 import { EditorialAdminPage } from '@/features/editorial/pages/EditorialAdminPage';
 import { FlatplanPage } from '@/features/flatplan/pages/FlatplanPage';
+import { WebCanvasPage } from '@/features/flatplan/pages/WebCanvasPage';
 import { GroupsAdminPage } from '@/features/identity/pages/GroupsAdminPage';
 import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
@@ -73,7 +74,45 @@ const appLayoutRoute = createRoute({
 const flatplanRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/flatplan',
-  component: () => <FlatplanPage />,
+  component: () => (
+    <FlatplanPage
+      onOpenWebCanvas={(page, activeBrandId) =>
+        void router.navigate({
+          to: '/flatplan/pages/$pageId/canvas',
+          params: { pageId: String(page.id) },
+          search: {
+            issueId: page.issue_id,
+            brandId: activeBrandId ?? undefined,
+          },
+        })
+      }
+    />
+  ),
+});
+
+const webCanvasRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/flatplan/pages/$pageId/canvas',
+  validateSearch: (search: Record<string, unknown>) => {
+    const rawIssueId = Number(search.issueId);
+    const rawBrandId = Number(search.brandId);
+    return {
+      issueId: Number.isFinite(rawIssueId) && rawIssueId > 0 ? rawIssueId : undefined,
+      brandId: Number.isFinite(rawBrandId) && rawBrandId > 0 ? rawBrandId : undefined,
+    };
+  },
+  component: function WebCanvasRouteComponent() {
+    const { pageId } = webCanvasRoute.useParams();
+    const { issueId, brandId } = webCanvasRoute.useSearch();
+    return (
+      <WebCanvasPage
+        pageId={Number(pageId)}
+        issueId={issueId ?? null}
+        brandId={brandId ?? null}
+        onBackToFlatplan={() => void router.navigate({ to: '/flatplan' })}
+      />
+    );
+  },
 });
 
 const assetsRoute = createRoute({
@@ -194,6 +233,7 @@ const routeTree = rootRoute.addChildren([
   publicAdApprovalRoute,
   appLayoutRoute.addChildren([
     flatplanRoute,
+    webCanvasRoute,
     assetsRoute,
     dossiersRoute,
     advertisingRoute,

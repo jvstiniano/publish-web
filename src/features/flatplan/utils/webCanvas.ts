@@ -142,6 +142,23 @@ export async function fetchWebPdfBlob(
   });
 }
 
+/** Builds the SPA path for the F25 web canvas editor route. */
+export function buildWebCanvasPath(
+  pageId: number,
+  issueId?: number | null,
+  brandId?: number | null,
+): string {
+  const params = new URLSearchParams();
+  if (typeof issueId === 'number' && Number.isFinite(issueId) && issueId > 0) {
+    params.set('issueId', String(issueId));
+  }
+  if (typeof brandId === 'number' && Number.isFinite(brandId) && brandId > 0) {
+    params.set('brandId', String(brandId));
+  }
+  const qs = params.toString();
+  return qs ? `/flatplan/pages/${pageId}/canvas?${qs}` : `/flatplan/pages/${pageId}/canvas`;
+}
+
 /** Triggers a browser download named `page-{pageId}-v{major}.{minor}.pdf` and revokes the URL. */
 export function downloadWebPdfBlob(
   pageId: number,

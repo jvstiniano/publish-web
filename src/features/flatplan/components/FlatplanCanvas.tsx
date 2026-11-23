@@ -92,6 +92,7 @@ interface FlatplanCanvasProps {
   brandId: number | null;
   issue: IssueRead | null;
   alertsPollIntervalMs?: number;
+  onOpenWebCanvas?: (page: PageRead, brandId: number | null) => void;
 }
 
 /** Interactive flagship flatplan canvas with paper spreads, zoom levels, DnD/keyboard reorder, and range tools. */
@@ -99,6 +100,7 @@ export function FlatplanCanvas({
   brandId,
   issue,
   alertsPollIntervalMs = FLATPLAN_ALERTS_POLL_INTERVAL_MS,
+  onOpenWebCanvas,
 }: FlatplanCanvasProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -1030,6 +1032,9 @@ export function FlatplanCanvas({
         allPages={serverPages}
         templates={templates}
         commercialAlerts={selectedPage ? (commercialAlertsByPageId.get(selectedPage.id) ?? []) : []}
+        onOpenWebCanvas={
+          onOpenWebCanvas ? (targetPage) => onOpenWebCanvas(targetPage, brandId) : undefined
+        }
       />
     </Stack>
   );

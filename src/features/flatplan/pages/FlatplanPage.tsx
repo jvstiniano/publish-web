@@ -5,14 +5,19 @@ import { useTranslation } from 'react-i18next';
 import { EditorialContext } from '@/app/context/editorialContextStore';
 import { FlatplanCanvas } from '@/features/flatplan/components/FlatplanCanvas';
 import { LayoutTemplatesPanel } from '@/features/flatplan/components/LayoutTemplatesPanel';
+import type { PageRead } from '@/shared/api/generated';
 import {
   listBrandsOptions,
   listChannelsOptions,
   listIssuesOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 
+interface FlatplanPageProps {
+  onOpenWebCanvas?: (page: PageRead, brandId: number | null) => void;
+}
+
 /** Flagship visual flatplan and layout templates workspace synchronized with EditorialContext. */
-export function FlatplanPage() {
+export function FlatplanPage({ onOpenWebCanvas }: FlatplanPageProps = {}) {
   const { t } = useTranslation();
   const sharedCtx = useContext(EditorialContext);
   const [localBrandId, setLocalBrandId] = useState<number | null>(null);
@@ -125,7 +130,11 @@ export function FlatplanPage() {
         </Tabs.List>
 
         <Tabs.Panel value="flatplan">
-          <FlatplanCanvas brandId={effectiveBrandId} issue={activeIssue} />
+          <FlatplanCanvas
+            brandId={effectiveBrandId}
+            issue={activeIssue}
+            onOpenWebCanvas={onOpenWebCanvas}
+          />
         </Tabs.Panel>
 
         <Tabs.Panel value="templates">
