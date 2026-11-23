@@ -145,6 +145,7 @@ const imageState: StateRead = {
   create_permanent_version: false,
   remove_intermediate_versions: false,
   auto_send_to_next: false,
+  advance_on_first_placement: false,
   relative_deadline_mins: 0,
   created_at: '2026-11-18T08:00:00Z',
 };

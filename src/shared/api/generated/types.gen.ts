@@ -371,6 +371,70 @@ export type ApprovalRequest = {
 };
 
 /**
+ * ApprovedAdRef
+ */
+export type ApprovedAdRef = {
+    /**
+     * Booking Id
+     */
+    booking_id: number;
+    /**
+     * Artwork Asset Id
+     */
+    artwork_asset_id: number;
+    /**
+     * Major Version
+     */
+    major_version: number;
+    /**
+     * Minor Version
+     */
+    minor_version: number;
+    /**
+     * File Format
+     */
+    file_format: string;
+    /**
+     * Grid Col Start
+     */
+    grid_col_start: number | null;
+    /**
+     * Grid Row Start
+     */
+    grid_row_start: number | null;
+    /**
+     * Columns Width
+     */
+    columns_width: number;
+    /**
+     * Modules Height
+     */
+    modules_height: number;
+};
+
+/**
+ * ArtifactRead
+ */
+export type ArtifactRead = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * Kind
+     */
+    kind: 'preview' | 'pdf';
+    /**
+     * Media Type
+     */
+    media_type: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+};
+
+/**
  * ArtworkWrite
  */
 export type ArtworkWrite = {
@@ -1141,6 +1205,94 @@ export type AuthorizationUpdate = {
 };
 
 /**
+ * Body_deliver_web_pdf
+ */
+export type BodyDeliverWebPdf = {
+    /**
+     * File
+     *
+     * The one-page RGB PDF exported for this page.
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_put_artifact
+ */
+export type BodyPutArtifact = {
+    /**
+     * File
+     *
+     * JPEG, PNG, WebP, or a one-page PDF by artifact kind.
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_register_document
+ */
+export type BodyRegisterDocument = {
+    /**
+     * Folios
+     *
+     * Ordered page numbers read by the client from InDesign.
+     */
+    folios: Array<string>;
+    /**
+     * Source
+     *
+     * The saved native InDesign document.
+     */
+    source: Blob | File;
+    /**
+     * Previews
+     *
+     * One image per folio, in document order.
+     */
+    previews: Array<Blob | File>;
+};
+
+/**
+ * Body_save_document
+ */
+export type BodySaveDocument = {
+    /**
+     * Folios
+     *
+     * Ordered page numbers read by the client from InDesign.
+     */
+    folios: Array<string>;
+    /**
+     * Source
+     *
+     * The saved native InDesign document.
+     */
+    source: Blob | File;
+    /**
+     * Previews
+     *
+     * One image per folio, in document order.
+     */
+    previews: Array<Blob | File>;
+    /**
+     * Target State Id
+     *
+     * Workflow state to enter first.
+     */
+    target_state_id?: number | null;
+    /**
+     * Comment
+     */
+    comment?: string | null;
+    /**
+     * Web Preset Available
+     *
+     * Whether InDesign has the FilHiResWeb preset loaded.
+     */
+    web_preset_available?: boolean;
+};
+
+/**
  * Body_upload_asset_file
  */
 export type BodyUploadAssetFile = {
@@ -1589,6 +1741,230 @@ export type BrandUpdate = {
 };
 
 /**
+ * CanvasAdRead
+ */
+export type CanvasAdRead = {
+    /**
+     * Booking Id
+     */
+    booking_id: number;
+    /**
+     * Artwork Asset Id
+     */
+    artwork_asset_id: number;
+    /**
+     * Major Version
+     */
+    major_version: number;
+    /**
+     * Minor Version
+     */
+    minor_version: number;
+    /**
+     * File Format
+     */
+    file_format: string;
+    /**
+     * Pos Left
+     */
+    pos_left: number;
+    /**
+     * Pos Top
+     */
+    pos_top: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+};
+
+/**
+ * CanvasFrameUpdate
+ */
+export type CanvasFrameUpdate = {
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
+     * Pos Left
+     */
+    pos_left?: number | null;
+    /**
+     * Pos Top
+     */
+    pos_top?: number | null;
+    /**
+     * Width
+     */
+    width?: number | null;
+    /**
+     * Height
+     */
+    height?: number | null;
+    /**
+     * Frame Order
+     */
+    frame_order?: number | null;
+    /**
+     * Columns Count
+     */
+    columns_count?: number | null;
+    /**
+     * Content Dx
+     */
+    content_dx?: number | null;
+    /**
+     * Content Dy
+     */
+    content_dy?: number | null;
+    /**
+     * Scale X
+     */
+    scale_x?: number | null;
+    /**
+     * Scale Y
+     */
+    scale_y?: number | null;
+    /**
+     * Char Capacity
+     */
+    char_capacity?: number | null;
+};
+
+/**
+ * CanvasPlaceAsset
+ */
+export type CanvasPlaceAsset = {
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Element Guid
+     */
+    element_guid: string;
+    /**
+     * Pos Left
+     */
+    pos_left?: number;
+    /**
+     * Pos Top
+     */
+    pos_top?: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Frame Order
+     */
+    frame_order?: number;
+    /**
+     * Columns Count
+     */
+    columns_count?: number;
+    /**
+     * Char Capacity
+     */
+    char_capacity?: number | null;
+};
+
+/**
+ * CanvasRead
+ */
+export type CanvasRead = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Template Id
+     */
+    template_id: number | null;
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Web Canvas State
+     */
+    web_canvas_state: {
+        [key: string]: JsonValue;
+    };
+};
+
+/**
+ * CanvasSave
+ */
+export type CanvasSave = {
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Web Canvas State
+     */
+    web_canvas_state: {
+        [key: string]: JsonValue;
+    };
+};
+
+/**
+ * CanvasTemplateApply
+ */
+export type CanvasTemplateApply = {
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Template Id
+     */
+    template_id: number;
+};
+
+/**
  * ChannelCreate
  */
 export type ChannelCreate = {
@@ -1732,6 +2108,108 @@ export type CodeVerify = {
      * Code
      */
     code: string;
+};
+
+/**
+ * ConnectorFrame
+ */
+export type ConnectorFrame = {
+    /**
+     * Placement Type
+     */
+    placement_type: 'article_frame' | 'image_frame' | 'ad_slot' | 'graphic_rule';
+    /**
+     * Placed Asset Id
+     */
+    placed_asset_id?: number | null;
+    /**
+     * Ad Booking Id
+     */
+    ad_booking_id?: number | null;
+    /**
+     * Layout Asset Id
+     */
+    layout_asset_id?: number | null;
+    /**
+     * Element Guid
+     */
+    element_guid: string;
+    /**
+     * Element Name
+     */
+    element_name?: string | null;
+    /**
+     * Frame Id
+     */
+    frame_id?: string | null;
+    /**
+     * Frame Order
+     */
+    frame_order?: number;
+    /**
+     * Layer Name
+     */
+    layer_name?: string | null;
+    /**
+     * Pos Left
+     */
+    pos_left?: number;
+    /**
+     * Pos Top
+     */
+    pos_top?: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Columns Count
+     */
+    columns_count?: number;
+    /**
+     * Content Dx
+     */
+    content_dx?: number;
+    /**
+     * Content Dy
+     */
+    content_dy?: number;
+    /**
+     * Scale X
+     */
+    scale_x?: number;
+    /**
+     * Scale Y
+     */
+    scale_y?: number;
+    /**
+     * Char Capacity
+     */
+    char_capacity?: number | null;
+    /**
+     * Overset Height
+     */
+    overset_height?: number;
+    /**
+     * Overset Lines
+     */
+    overset_lines?: number;
+    /**
+     * Style Overrides
+     */
+    style_overrides?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Geometry Snapshot
+     */
+    geometry_snapshot?: {
+        [key: string]: unknown;
+    };
 };
 
 /**
@@ -1999,6 +2477,56 @@ export type Decision = {
      * Comment
      */
     comment?: string | null;
+};
+
+/**
+ * DocumentRead
+ */
+export type DocumentRead = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Major Version
+     */
+    major_version: number;
+    /**
+     * Minor Version
+     */
+    minor_version: number;
+    /**
+     * State Id
+     */
+    state_id: number;
+    /**
+     * Page Ids
+     */
+    page_ids: Array<number>;
+    /**
+     * Web Pdf Required
+     *
+     * The version is in an output-trigger state: export one web PDF per page.
+     */
+    web_pdf_required: boolean;
+};
+
+/**
+ * DossierRef
+ */
+export type DossierRef = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slugline
+     */
+    slugline: string;
 };
 
 /**
@@ -2519,6 +3047,8 @@ export type IssueUpdate = {
     sort_order?: number | null;
 };
 
+export type JsonValue = unknown;
+
 /**
  * LayoutTemplateCreate
  */
@@ -2676,6 +3206,33 @@ export type LayoutTemplateUpdate = {
 };
 
 /**
+ * LinkedAssetRead
+ */
+export type LinkedAssetRead = {
+    /**
+     * Placement Id
+     */
+    placement_id: number;
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Asset Type
+     */
+    asset_type: 'article' | 'image';
+    /**
+     * Major Version
+     */
+    major_version: number;
+    /**
+     * Minor Version
+     */
+    minor_version: number;
+    fit: TextFitRead | null;
+};
+
+/**
  * LockRead
  *
  * Who holds an asset and since when; the lock is active until `expires_at`.
@@ -2748,6 +3305,65 @@ export type MemberRead = {
      */
     sort_order: number;
     asset: AssetSummary;
+};
+
+/**
+ * OutputFailure
+ */
+export type OutputFailure = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * OutputRead
+ */
+export type OutputRead = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * Page Number
+     */
+    page_number: string;
+    /**
+     * Status
+     */
+    status: 'ready' | 'failed' | 'pending' | 'not_required';
+    /**
+     * Failure Code
+     */
+    failure_code?: string | null;
+    /**
+     * Failure Message
+     */
+    failure_message?: string | null;
+    /**
+     * Size Bytes
+     */
+    size_bytes?: number | null;
+};
+
+/**
+ * PageContent
+ */
+export type PageContent = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    dossiers: PageDossierRef;
+    /**
+     * Approved Ads
+     */
+    approved_ads: Array<ApprovedAdRef>;
 };
 
 /**
@@ -3032,6 +3648,28 @@ export type PageCustomPropertyRead = {
      * Items
      */
     items: Array<CustomPropertyRead>;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Offset
+     */
+    offset: number;
+};
+
+/**
+ * Page[DossierRef]
+ */
+export type PageDossierRef = {
+    /**
+     * Items
+     */
+    items: Array<DossierRef>;
     /**
      * Total
      */
@@ -3488,6 +4126,16 @@ export type PlacementRead = {
 };
 
 /**
+ * PlacementSync
+ */
+export type PlacementSync = {
+    /**
+     * Frames
+     */
+    frames: Array<ConnectorFrame>;
+};
+
+/**
  * PlacementUpdate
  *
  * What a PATCH may change. The type, the asset and the booking of a placement are fixed.
@@ -3705,6 +4353,24 @@ export type ReorderPages = {
      * Page Ids
      */
     page_ids: Array<number>;
+};
+
+/**
+ * ReservationRead
+ */
+export type ReservationRead = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
 };
 
 /**
@@ -4118,6 +4784,12 @@ export type StateCreate = {
      */
     auto_send_to_next?: boolean;
     /**
+     * Advance On First Placement
+     *
+     * Advance an image to its next state on its first web placement.
+     */
+    advance_on_first_placement?: boolean;
+    /**
      * Relative Deadline Mins
      */
     relative_deadline_mins?: number;
@@ -4180,6 +4852,10 @@ export type StateRead = {
      */
     auto_send_to_next: boolean;
     /**
+     * Advance On First Placement
+     */
+    advance_on_first_placement: boolean;
+    /**
      * Relative Deadline Mins
      */
     relative_deadline_mins: number;
@@ -4232,6 +4908,10 @@ export type StateUpdate = {
      */
     auto_send_to_next?: boolean | null;
     /**
+     * Advance On First Placement
+     */
+    advance_on_first_placement?: boolean | null;
+    /**
      * Relative Deadline Mins
      */
     relative_deadline_mins?: number | null;
@@ -4269,6 +4949,20 @@ export type TaskCreate = {
      * Routed To Group Id
      */
     routed_to_group_id?: number | null;
+};
+
+/**
+ * TextFitRead
+ */
+export type TextFitRead = {
+    /**
+     * Char Capacity
+     */
+    char_capacity: number;
+    /**
+     * Overset Chars
+     */
+    overset_chars: number;
 };
 
 /**
@@ -8601,6 +9295,957 @@ export type ReadAssetFitResponses = {
 };
 
 export type ReadAssetFitResponse = ReadAssetFitResponses[keyof ReadAssetFitResponses];
+
+export type ReadCanvasData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas';
+};
+
+export type ReadCanvasErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadCanvasError = ReadCanvasErrors[keyof ReadCanvasErrors];
+
+export type ReadCanvasResponses = {
+    /**
+     * Successful Response
+     */
+    200: CanvasRead;
+};
+
+export type ReadCanvasResponse = ReadCanvasResponses[keyof ReadCanvasResponses];
+
+export type SaveCanvasData = {
+    body: CanvasSave;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas';
+};
+
+export type SaveCanvasErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type SaveCanvasError = SaveCanvasErrors[keyof SaveCanvasErrors];
+
+export type SaveCanvasResponses = {
+    /**
+     * Successful Response
+     */
+    200: CanvasRead;
+};
+
+export type SaveCanvasResponse = SaveCanvasResponses[keyof SaveCanvasResponses];
+
+export type ReadCanvasLinkedAssetsData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/linked-assets';
+};
+
+export type ReadCanvasLinkedAssetsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadCanvasLinkedAssetsError = ReadCanvasLinkedAssetsErrors[keyof ReadCanvasLinkedAssetsErrors];
+
+export type ReadCanvasLinkedAssetsResponses = {
+    /**
+     * Response Read Canvas Linked Assets
+     *
+     * Successful Response
+     */
+    200: Array<LinkedAssetRead>;
+};
+
+export type ReadCanvasLinkedAssetsResponse = ReadCanvasLinkedAssetsResponses[keyof ReadCanvasLinkedAssetsResponses];
+
+export type ReadCanvasAdsData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/ads';
+};
+
+export type ReadCanvasAdsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadCanvasAdsError = ReadCanvasAdsErrors[keyof ReadCanvasAdsErrors];
+
+export type ReadCanvasAdsResponses = {
+    /**
+     * Response Read Canvas Ads
+     *
+     * Successful Response
+     */
+    200: Array<CanvasAdRead>;
+};
+
+export type ReadCanvasAdsResponse = ReadCanvasAdsResponses[keyof ReadCanvasAdsResponses];
+
+export type PlaceCanvasAssetData = {
+    body: CanvasPlaceAsset;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/placements';
+};
+
+export type PlaceCanvasAssetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type PlaceCanvasAssetError = PlaceCanvasAssetErrors[keyof PlaceCanvasAssetErrors];
+
+export type PlaceCanvasAssetResponses = {
+    /**
+     * Successful Response
+     */
+    201: PlacementRead;
+};
+
+export type PlaceCanvasAssetResponse = PlaceCanvasAssetResponses[keyof PlaceCanvasAssetResponses];
+
+export type UpdateCanvasPlacementData = {
+    body: CanvasFrameUpdate;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/placements/{placement_id}';
+};
+
+export type UpdateCanvasPlacementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type UpdateCanvasPlacementError = UpdateCanvasPlacementErrors[keyof UpdateCanvasPlacementErrors];
+
+export type UpdateCanvasPlacementResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlacementRead;
+};
+
+export type UpdateCanvasPlacementResponse = UpdateCanvasPlacementResponses[keyof UpdateCanvasPlacementResponses];
+
+export type ReserveCanvasData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/reservation';
+};
+
+export type ReserveCanvasErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReserveCanvasError = ReserveCanvasErrors[keyof ReserveCanvasErrors];
+
+export type ReserveCanvasResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReservationRead;
+};
+
+export type ReserveCanvasResponse = ReserveCanvasResponses[keyof ReserveCanvasResponses];
+
+export type ApplyCanvasTemplateData = {
+    body: CanvasTemplateApply;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/template';
+};
+
+export type ApplyCanvasTemplateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ApplyCanvasTemplateError = ApplyCanvasTemplateErrors[keyof ApplyCanvasTemplateErrors];
+
+export type ApplyCanvasTemplateResponses = {
+    /**
+     * Successful Response
+     */
+    200: CanvasRead;
+};
+
+export type ApplyCanvasTemplateResponse = ApplyCanvasTemplateResponses[keyof ApplyCanvasTemplateResponses];
+
+export type ReleaseCanvasData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Reservation Id
+         */
+        reservation_id: string;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/reservation/{reservation_id}';
+};
+
+export type ReleaseCanvasErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReleaseCanvasError = ReleaseCanvasErrors[keyof ReleaseCanvasErrors];
+
+export type ReleaseCanvasResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ReleaseCanvasResponse = ReleaseCanvasResponses[keyof ReleaseCanvasResponses];
+
+export type ReadContentData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: {
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Offset
+         */
+        offset?: number;
+    };
+    url: '/issue-pages/{page_id}/layout/content';
+};
+
+export type ReadContentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadContentError = ReadContentErrors[keyof ReadContentErrors];
+
+export type ReadContentResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageContent;
+};
+
+export type ReadContentResponse = ReadContentResponses[keyof ReadContentResponses];
+
+export type PutGeometryData = {
+    body: PlacementSync;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/placements';
+};
+
+export type PutGeometryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type PutGeometryError = PutGeometryErrors[keyof PutGeometryErrors];
+
+export type PutGeometryResponses = {
+    /**
+     * Response Put Geometry
+     *
+     * Successful Response
+     */
+    200: Array<PlacementRead>;
+};
+
+export type PutGeometryResponse = PutGeometryResponses[keyof PutGeometryResponses];
+
+export type ReadArtifactData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Kind
+         */
+        kind: 'preview' | 'pdf';
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/artifacts/{kind}';
+};
+
+export type ReadArtifactErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadArtifactError = ReadArtifactErrors[keyof ReadArtifactErrors];
+
+export type ReadArtifactResponses = {
+    /**
+     * The stored file.
+     */
+    200: Blob | File;
+};
+
+export type ReadArtifactResponse = ReadArtifactResponses[keyof ReadArtifactResponses];
+
+export type PutArtifactData = {
+    body: BodyPutArtifact;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Kind
+         */
+        kind: 'preview' | 'pdf';
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/artifacts/{kind}';
+};
+
+export type PutArtifactErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Content Too Large
+     */
+    413: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type PutArtifactError = PutArtifactErrors[keyof PutArtifactErrors];
+
+export type PutArtifactResponses = {
+    /**
+     * Successful Response
+     */
+    200: ArtifactRead;
+};
+
+export type PutArtifactResponse = PutArtifactResponses[keyof PutArtifactResponses];
+
+export type RegisterDocumentData = {
+    body: BodyRegisterDocument;
+    path: {
+        /**
+         * Issue Id
+         */
+        issue_id: number;
+    };
+    query?: never;
+    url: '/issues/{issue_id}/layout/documents';
+};
+
+export type RegisterDocumentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Content Too Large
+     */
+    413: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type RegisterDocumentError = RegisterDocumentErrors[keyof RegisterDocumentErrors];
+
+export type RegisterDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentRead;
+};
+
+export type RegisterDocumentResponse = RegisterDocumentResponses[keyof RegisterDocumentResponses];
+
+export type SaveDocumentData = {
+    body: BodySaveDocument;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/layout-documents/{asset_id}/saves';
+};
+
+export type SaveDocumentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Content Too Large
+     */
+    413: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type SaveDocumentError = SaveDocumentErrors[keyof SaveDocumentErrors];
+
+export type SaveDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentRead;
+};
+
+export type SaveDocumentResponse = SaveDocumentResponses[keyof SaveDocumentResponses];
+
+export type ReadWebPdfData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+        /**
+         * Major
+         */
+        major: number;
+        /**
+         * Minor
+         */
+        minor: number;
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/pages/{page_id}/web-pdf';
+};
+
+export type ReadWebPdfErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadWebPdfError = ReadWebPdfErrors[keyof ReadWebPdfErrors];
+
+export type ReadWebPdfResponses = {
+    /**
+     * The stored web PDF of this page and version.
+     */
+    200: Blob | File;
+};
+
+export type ReadWebPdfResponse = ReadWebPdfResponses[keyof ReadWebPdfResponses];
+
+export type DeliverWebPdfData = {
+    body: BodyDeliverWebPdf;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+        /**
+         * Major
+         */
+        major: number;
+        /**
+         * Minor
+         */
+        minor: number;
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/pages/{page_id}/web-pdf';
+};
+
+export type DeliverWebPdfErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Content Too Large
+     */
+    413: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type DeliverWebPdfError = DeliverWebPdfErrors[keyof DeliverWebPdfErrors];
+
+export type DeliverWebPdfResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutputRead;
+};
+
+export type DeliverWebPdfResponse = DeliverWebPdfResponses[keyof DeliverWebPdfResponses];
+
+export type ReportWebPdfFailureData = {
+    body: OutputFailure;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+        /**
+         * Major
+         */
+        major: number;
+        /**
+         * Minor
+         */
+        minor: number;
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/pages/{page_id}/web-pdf/failure';
+};
+
+export type ReportWebPdfFailureErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ReportWebPdfFailureError = ReportWebPdfFailureErrors[keyof ReportWebPdfFailureErrors];
+
+export type ReportWebPdfFailureResponses = {
+    /**
+     * Successful Response
+     */
+    200: OutputRead;
+};
+
+export type ReportWebPdfFailureResponse = ReportWebPdfFailureResponses[keyof ReportWebPdfFailureResponses];
+
+export type ListWebPdfsData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+        /**
+         * Major
+         */
+        major: number;
+        /**
+         * Minor
+         */
+        minor: number;
+    };
+    query?: never;
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/web-pdfs';
+};
+
+export type ListWebPdfsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListWebPdfsError = ListWebPdfsErrors[keyof ListWebPdfsErrors];
+
+export type ListWebPdfsResponses = {
+    /**
+     * Response List Web Pdfs
+     *
+     * Successful Response
+     */
+    200: Array<OutputRead>;
+};
+
+export type ListWebPdfsResponse = ListWebPdfsResponses[keyof ListWebPdfsResponses];
 
 export type ListAuditLogsData = {
     body?: never;

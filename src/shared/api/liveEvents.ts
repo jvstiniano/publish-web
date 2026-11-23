@@ -22,6 +22,7 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'readArtwork',
     'approvalStatus',
     'readFlatplanAlerts',
+    'readContent',
   ],
   'page.changed': [
     'readFlatplan',
@@ -30,6 +31,8 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'listPlacements',
     'readFlatplanAlerts',
     'listAnnotations',
+    'readContent',
+    'readArtifact',
   ],
   'deadline.alert_changed': ['listAnnotations'],
 };

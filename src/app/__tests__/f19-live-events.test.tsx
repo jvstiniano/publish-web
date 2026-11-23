@@ -17,10 +17,12 @@ import {
   listPlacementsOptions,
   listVersionsOptions,
   readAdSpaceOptions,
+  readArtifactQueryKey,
   readArtworkOptions,
   readAssetFitOptions,
   readAssetOptions,
   readBookingOptions,
+  readContentOptions,
   readFlatplanAlertsOptions,
   readFlatplanOptions,
   readLockOptions,
@@ -103,6 +105,14 @@ function LiveTestHarness({
     ...readPageOptions({ path: { issue_id: 101, page_id: 10 } }),
     queryFn: () => ({}) as never,
   });
+  useQuery({
+    ...readContentOptions({ path: { page_id: 10 } }),
+    queryFn: () => ({}) as never,
+  });
+  useQuery({
+    queryKey: readArtifactQueryKey({ path: { page_id: 10, kind: 'preview' } }),
+    queryFn: () => ({}) as never,
+  });
 
   if (onCounts) onCounts();
   return <div data-testid="live-harness">connected</div>;
@@ -158,6 +168,7 @@ describe('F19 Live Events SSE (/events)', () => {
       'readArtwork',
       'approvalStatus',
       'readFlatplanAlerts',
+      'readContent',
     ]);
     expect(getInvalidatedOperationsForEvent('page.changed')).toEqual([
       'readFlatplan',
@@ -166,6 +177,8 @@ describe('F19 Live Events SSE (/events)', () => {
       'listPlacements',
       'readFlatplanAlerts',
       'listAnnotations',
+      'readContent',
+      'readArtifact',
     ]);
     expect(getInvalidatedOperationsForEvent('deadline.alert_changed')).toEqual([
       'listAnnotations',
@@ -248,10 +261,32 @@ describe('F19 Live Events SSE (/events)', () => {
           'readArtwork',
           'approvalStatus',
           'readFlatplanAlerts',
+          'readContent',
         ]),
       );
     });
     expect(invalidatedOps).not.toContain('readFlatplan');
+
+    invalidatedOps.length = 0;
+
+    // Emit page.changed
+    act(() => {
+      pushChunk('event: page.changed\ndata: {"brand_id":1,"issue_id":101}\n\n');
+    });
+    await waitFor(() => {
+      expect(invalidatedOps).toEqual(
+        expect.arrayContaining([
+          'readFlatplan',
+          'readPage',
+          'readAdSpace',
+          'listPlacements',
+          'readFlatplanAlerts',
+          'listAnnotations',
+          'readContent',
+          'readArtifact',
+        ]),
+      );
+    });
 
     invalidatedOps.length = 0;
 

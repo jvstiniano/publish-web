@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AbortCheckoutData, AbortCheckoutErrors, AbortCheckoutResponses, AddAssignmentData, AddAssignmentErrors, AddAssignmentResponses, AddBrandAdminData, AddBrandAdminErrors, AddBrandAdminResponses, AddMemberData, AddMemberErrors, AddMemberResponses, AddUserToGroupData, AddUserToGroupErrors, AddUserToGroupResponses, ApprovalStatusData, ApprovalStatusErrors, ApprovalStatusResponses, AssignRangeData, AssignRangeErrors, AssignRangeResponses, AttachArtworkData, AttachArtworkErrors, AttachArtworkResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, ChangeAssetStateData, ChangeAssetStateErrors, ChangeAssetStateResponses, ChangeStatusData, ChangeStatusErrors, ChangeStatusResponses, CheckinAssetData, CheckinAssetErrors, CheckinAssetResponses, CheckoutAssetData, CheckoutAssetErrors, CheckoutAssetResponses, CloneBrandData, CloneBrandErrors, CloneBrandResponses, CloneIssueData, CloneIssueErrors, CloneIssueResponses, ContentData, ContentErrors, ContentResponses, CreateAnnotationData, CreateAnnotationErrors, CreateAnnotationResponses, CreateAssetData, CreateAssetErrors, CreateAssetResponses, CreateAuthorizationData, CreateAuthorizationErrors, CreateAuthorizationResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateBrandData, CreateBrandErrors, CreateBrandResponses, CreateBrandSectionData, CreateBrandSectionErrors, CreateBrandSectionResponses, CreateBrandStateData, CreateBrandStateErrors, CreateBrandStateResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateCustomPropertyData, CreateCustomPropertyErrors, CreateCustomPropertyResponses, CreateDeadlineData, CreateDeadlineErrors, CreateDeadlineResponses, CreateGroupData, CreateGroupErrors, CreateGroupResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueSectionData, CreateIssueSectionErrors, CreateIssueSectionResponses, CreateIssueStateData, CreateIssueStateErrors, CreateIssueStateResponses, CreatePlacementData, CreatePlacementErrors, CreatePlacementResponses, CreateProfileData, CreateProfileErrors, CreateProfileResponses, CreateRuleData, CreateRuleErrors, CreateRuleResponses, CreateSavedQueryData, CreateSavedQueryErrors, CreateSavedQueryResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTemplateData, CreateTemplateErrors, CreateTemplateResponses, CreateTransitionData, CreateTransitionErrors, CreateTransitionResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DecideData, DecideErrors, DecideResponses, DeleteAnnotationData, DeleteAnnotationErrors, DeleteAnnotationResponses, DeleteAssetData, DeleteAssetErrors, DeleteAssetResponses, DeleteAuthorizationData, DeleteAuthorizationErrors, DeleteAuthorizationResponses, DeleteBrandData, DeleteBrandErrors, DeleteBrandResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteCustomPropertyData, DeleteCustomPropertyErrors, DeleteCustomPropertyResponses, DeleteDeadlineData, DeleteDeadlineErrors, DeleteDeadlineResponses, DeleteGroupData, DeleteGroupErrors, DeleteGroupResponses, DeleteIssueData, DeleteIssueErrors, DeleteIssueResponses, DeletePlacementData, DeletePlacementErrors, DeletePlacementResponses, DeleteProfileData, DeleteProfileErrors, DeleteProfileResponses, DeleteRuleData, DeleteRuleErrors, DeleteRuleResponses, DeleteSavedQueryData, DeleteSavedQueryErrors, DeleteSavedQueryResponses, DeleteSectionData, DeleteSectionErrors, DeleteSectionResponses, DeleteSpreadsData, DeleteSpreadsErrors, DeleteSpreadsResponses, DeleteStateData, DeleteStateErrors, DeleteStateResponses, DeleteTemplateData, DeleteTemplateErrors, DeleteTemplateResponses, DeleteTransitionData, DeleteTransitionErrors, DeleteTransitionResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DiffVersionsData, DiffVersionsErrors, DiffVersionsResponses, EventsData, EventsErrors, EventsResponse, EventsResponses, ExecuteSavedQueryData, ExecuteSavedQueryErrors, ExecuteSavedQueryResponses, GenerateFlatplanData, GenerateFlatplanErrors, GenerateFlatplanResponses, HealthData, HealthResponses, HeartbeatAssetData, HeartbeatAssetErrors, HeartbeatAssetResponses, InsertSpreadsData, InsertSpreadsErrors, InsertSpreadsResponses, ListAnnotationsData, ListAnnotationsErrors, ListAnnotationsResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAssignmentsData, ListAssignmentsErrors, ListAssignmentsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListAuthorizationsData, ListAuthorizationsErrors, ListAuthorizationsResponses, ListBookingsData, ListBookingsErrors, ListBookingsResponses, ListBrandAdminsData, ListBrandAdminsErrors, ListBrandAdminsResponses, ListBrandsData, ListBrandSectionsData, ListBrandSectionsErrors, ListBrandSectionsResponses, ListBrandsErrors, ListBrandsResponses, ListBrandStatesData, ListBrandStatesErrors, ListBrandStatesResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListCustomPropertiesData, ListCustomPropertiesErrors, ListCustomPropertiesResponses, ListDeadlinesData, ListDeadlinesErrors, ListDeadlinesResponses, ListGroupsData, ListGroupsErrors, ListGroupsResponses, ListGroupUsersData, ListGroupUsersErrors, ListGroupUsersResponses, ListIssuesData, ListIssueSectionsData, ListIssueSectionsErrors, ListIssueSectionsResponses, ListIssuesErrors, ListIssuesResponses, ListIssueStatesData, ListIssueStatesErrors, ListIssueStatesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListPlacementsData, ListPlacementsErrors, ListPlacementsResponses, ListProfilesData, ListProfilesErrors, ListProfilesResponses, ListRenditionsData, ListRenditionsErrors, ListRenditionsResponses, ListRulesData, ListRulesErrors, ListRulesResponses, ListSavedQueriesData, ListSavedQueriesErrors, ListSavedQueriesResponses, ListTemplatesData, ListTemplatesErrors, ListTemplatesResponses, ListTransitionsData, ListTransitionsErrors, ListTransitionsResponses, ListTrashData, ListTrashErrors, ListTrashResponses, ListUserGroupsData, ListUserGroupsErrors, ListUserGroupsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, ListVersionsData, ListVersionsErrors, ListVersionsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MarkCurrentIssueData, MarkCurrentIssueErrors, MarkCurrentIssueResponses, PlaceBookingData, PlaceBookingErrors, PlaceBookingResponses, PurgeAssetData, PurgeAssetErrors, PurgeAssetResponses, ReadAdSpaceData, ReadAdSpaceErrors, ReadAdSpaceResponses, ReadAnnotationData, ReadAnnotationErrors, ReadAnnotationResponses, ReadArtworkData, ReadArtworkErrors, ReadArtworkResponses, ReadAssetData, ReadAssetErrors, ReadAssetFitData, ReadAssetFitErrors, ReadAssetFitResponses, ReadAssetResponses, ReadAuthorizationData, ReadAuthorizationErrors, ReadAuthorizationResponses, ReadBookingData, ReadBookingErrors, ReadBookingResponses, ReadBrandData, ReadBrandErrors, ReadBrandResponses, ReadChannelData, ReadChannelErrors, ReadChannelResponses, ReadCurrentIssueData, ReadCurrentIssueErrors, ReadCurrentIssueResponses, ReadCustomPropertyData, ReadCustomPropertyErrors, ReadCustomPropertyResponses, ReadData, ReadDeadlineData, ReadDeadlineErrors, ReadDeadlineResponses, ReadEffectivePermissionsData, ReadEffectivePermissionsErrors, ReadEffectivePermissionsResponses, ReadErrors, ReadFlatplanAlertsData, ReadFlatplanAlertsErrors, ReadFlatplanAlertsResponses, ReadFlatplanData, ReadFlatplanErrors, ReadFlatplanResponses, ReadGroupData, ReadGroupErrors, ReadGroupResponses, ReadIssueData, ReadIssueErrors, ReadIssueResponses, ReadLockData, ReadLockErrors, ReadLockResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReadPageData, ReadPageErrors, ReadPageResponses, ReadPlacementData, ReadPlacementErrors, ReadPlacementResponses, ReadProfileData, ReadProfileErrors, ReadProfileResponses, ReadRenditionContentData, ReadRenditionContentErrors, ReadRenditionContentResponses, ReadResponses, ReadRuleData, ReadRuleErrors, ReadRuleResponses, ReadSavedQueryData, ReadSavedQueryErrors, ReadSavedQueryResponses, ReadSectionData, ReadSectionErrors, ReadSectionResponses, ReadStateData, ReadStateErrors, ReadStateResponses, ReadTemplateData, ReadTemplateErrors, ReadTemplateResponses, ReadTransitionData, ReadTransitionErrors, ReadTransitionResponses, ReadUserData, ReadUserErrors, ReadUserResponses, ReadVersionData, ReadVersionErrors, ReadVersionResponses, RefreshData, RefreshErrors, RefreshResponses, RemoveAssignmentData, RemoveAssignmentErrors, RemoveAssignmentResponses, RemoveBrandAdminData, RemoveBrandAdminErrors, RemoveBrandAdminResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveUserFromGroupData, RemoveUserFromGroupErrors, RemoveUserFromGroupResponses, ReopenAnnotationData, ReopenAnnotationErrors, ReopenAnnotationResponses, ReorderFlatplanData, ReorderFlatplanErrors, ReorderFlatplanResponses, RequestApprovalData, RequestApprovalErrors, RequestApprovalResponses, ResolveAnnotationData, ResolveAnnotationErrors, ResolveAnnotationResponses, RestoreAssetData, RestoreAssetErrors, RestoreAssetResponses, RestoreVersionData, RestoreVersionErrors, RestoreVersionResponses, SearchAssetsData, SearchAssetsErrors, SearchAssetsResponses, UnplaceBookingData, UnplaceBookingErrors, UnplaceBookingResponses, UpdateAnnotationData, UpdateAnnotationErrors, UpdateAnnotationResponses, UpdateAssetData, UpdateAssetErrors, UpdateAssetResponses, UpdateAuthorizationData, UpdateAuthorizationErrors, UpdateAuthorizationResponses, UpdateBookingData, UpdateBookingErrors, UpdateBookingResponses, UpdateBrandData, UpdateBrandErrors, UpdateBrandResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateCustomPropertyData, UpdateCustomPropertyErrors, UpdateCustomPropertyResponses, UpdateDeadlineData, UpdateDeadlineErrors, UpdateDeadlineResponses, UpdateGroupData, UpdateGroupErrors, UpdateGroupResponses, UpdateIssueData, UpdateIssueErrors, UpdateIssueResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePageData, UpdatePageErrors, UpdatePageResponses, UpdatePlacementData, UpdatePlacementErrors, UpdatePlacementResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateRuleData, UpdateRuleErrors, UpdateRuleResponses, UpdateSavedQueryData, UpdateSavedQueryErrors, UpdateSavedQueryResponses, UpdateSectionData, UpdateSectionErrors, UpdateSectionResponses, UpdateStateData, UpdateStateErrors, UpdateStateResponses, UpdateTemplateData, UpdateTemplateErrors, UpdateTemplateResponses, UpdateTransitionData, UpdateTransitionErrors, UpdateTransitionResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UploadAssetFileData, UploadAssetFileErrors, UploadAssetFileResponses, VerifyData, VerifyErrors, VerifyResponses } from './types.gen';
+import type { AbortCheckoutData, AbortCheckoutErrors, AbortCheckoutResponses, AddAssignmentData, AddAssignmentErrors, AddAssignmentResponses, AddBrandAdminData, AddBrandAdminErrors, AddBrandAdminResponses, AddMemberData, AddMemberErrors, AddMemberResponses, AddUserToGroupData, AddUserToGroupErrors, AddUserToGroupResponses, ApplyCanvasTemplateData, ApplyCanvasTemplateErrors, ApplyCanvasTemplateResponses, ApprovalStatusData, ApprovalStatusErrors, ApprovalStatusResponses, AssignRangeData, AssignRangeErrors, AssignRangeResponses, AttachArtworkData, AttachArtworkErrors, AttachArtworkResponses, CancelBookingData, CancelBookingErrors, CancelBookingResponses, ChangeAssetStateData, ChangeAssetStateErrors, ChangeAssetStateResponses, ChangeStatusData, ChangeStatusErrors, ChangeStatusResponses, CheckinAssetData, CheckinAssetErrors, CheckinAssetResponses, CheckoutAssetData, CheckoutAssetErrors, CheckoutAssetResponses, CloneBrandData, CloneBrandErrors, CloneBrandResponses, CloneIssueData, CloneIssueErrors, CloneIssueResponses, ContentData, ContentErrors, ContentResponses, CreateAnnotationData, CreateAnnotationErrors, CreateAnnotationResponses, CreateAssetData, CreateAssetErrors, CreateAssetResponses, CreateAuthorizationData, CreateAuthorizationErrors, CreateAuthorizationResponses, CreateBookingData, CreateBookingErrors, CreateBookingResponses, CreateBrandData, CreateBrandErrors, CreateBrandResponses, CreateBrandSectionData, CreateBrandSectionErrors, CreateBrandSectionResponses, CreateBrandStateData, CreateBrandStateErrors, CreateBrandStateResponses, CreateChannelData, CreateChannelErrors, CreateChannelResponses, CreateCustomPropertyData, CreateCustomPropertyErrors, CreateCustomPropertyResponses, CreateDeadlineData, CreateDeadlineErrors, CreateDeadlineResponses, CreateGroupData, CreateGroupErrors, CreateGroupResponses, CreateIssueData, CreateIssueErrors, CreateIssueResponses, CreateIssueSectionData, CreateIssueSectionErrors, CreateIssueSectionResponses, CreateIssueStateData, CreateIssueStateErrors, CreateIssueStateResponses, CreatePlacementData, CreatePlacementErrors, CreatePlacementResponses, CreateProfileData, CreateProfileErrors, CreateProfileResponses, CreateRuleData, CreateRuleErrors, CreateRuleResponses, CreateSavedQueryData, CreateSavedQueryErrors, CreateSavedQueryResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTemplateData, CreateTemplateErrors, CreateTemplateResponses, CreateTransitionData, CreateTransitionErrors, CreateTransitionResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DecideData, DecideErrors, DecideResponses, DeleteAnnotationData, DeleteAnnotationErrors, DeleteAnnotationResponses, DeleteAssetData, DeleteAssetErrors, DeleteAssetResponses, DeleteAuthorizationData, DeleteAuthorizationErrors, DeleteAuthorizationResponses, DeleteBrandData, DeleteBrandErrors, DeleteBrandResponses, DeleteChannelData, DeleteChannelErrors, DeleteChannelResponses, DeleteCustomPropertyData, DeleteCustomPropertyErrors, DeleteCustomPropertyResponses, DeleteDeadlineData, DeleteDeadlineErrors, DeleteDeadlineResponses, DeleteGroupData, DeleteGroupErrors, DeleteGroupResponses, DeleteIssueData, DeleteIssueErrors, DeleteIssueResponses, DeletePlacementData, DeletePlacementErrors, DeletePlacementResponses, DeleteProfileData, DeleteProfileErrors, DeleteProfileResponses, DeleteRuleData, DeleteRuleErrors, DeleteRuleResponses, DeleteSavedQueryData, DeleteSavedQueryErrors, DeleteSavedQueryResponses, DeleteSectionData, DeleteSectionErrors, DeleteSectionResponses, DeleteSpreadsData, DeleteSpreadsErrors, DeleteSpreadsResponses, DeleteStateData, DeleteStateErrors, DeleteStateResponses, DeleteTemplateData, DeleteTemplateErrors, DeleteTemplateResponses, DeleteTransitionData, DeleteTransitionErrors, DeleteTransitionResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeliverWebPdfData, DeliverWebPdfErrors, DeliverWebPdfResponses, DiffVersionsData, DiffVersionsErrors, DiffVersionsResponses, EventsData, EventsErrors, EventsResponse, EventsResponses, ExecuteSavedQueryData, ExecuteSavedQueryErrors, ExecuteSavedQueryResponses, GenerateFlatplanData, GenerateFlatplanErrors, GenerateFlatplanResponses, HealthData, HealthResponses, HeartbeatAssetData, HeartbeatAssetErrors, HeartbeatAssetResponses, InsertSpreadsData, InsertSpreadsErrors, InsertSpreadsResponses, ListAnnotationsData, ListAnnotationsErrors, ListAnnotationsResponses, ListAssetsData, ListAssetsErrors, ListAssetsResponses, ListAssignmentsData, ListAssignmentsErrors, ListAssignmentsResponses, ListAuditLogsData, ListAuditLogsErrors, ListAuditLogsResponses, ListAuthorizationsData, ListAuthorizationsErrors, ListAuthorizationsResponses, ListBookingsData, ListBookingsErrors, ListBookingsResponses, ListBrandAdminsData, ListBrandAdminsErrors, ListBrandAdminsResponses, ListBrandsData, ListBrandSectionsData, ListBrandSectionsErrors, ListBrandSectionsResponses, ListBrandsErrors, ListBrandsResponses, ListBrandStatesData, ListBrandStatesErrors, ListBrandStatesResponses, ListChannelsData, ListChannelsErrors, ListChannelsResponses, ListCustomPropertiesData, ListCustomPropertiesErrors, ListCustomPropertiesResponses, ListDeadlinesData, ListDeadlinesErrors, ListDeadlinesResponses, ListGroupsData, ListGroupsErrors, ListGroupsResponses, ListGroupUsersData, ListGroupUsersErrors, ListGroupUsersResponses, ListIssuesData, ListIssueSectionsData, ListIssueSectionsErrors, ListIssueSectionsResponses, ListIssuesErrors, ListIssuesResponses, ListIssueStatesData, ListIssueStatesErrors, ListIssueStatesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListPlacementsData, ListPlacementsErrors, ListPlacementsResponses, ListProfilesData, ListProfilesErrors, ListProfilesResponses, ListRenditionsData, ListRenditionsErrors, ListRenditionsResponses, ListRulesData, ListRulesErrors, ListRulesResponses, ListSavedQueriesData, ListSavedQueriesErrors, ListSavedQueriesResponses, ListTemplatesData, ListTemplatesErrors, ListTemplatesResponses, ListTransitionsData, ListTransitionsErrors, ListTransitionsResponses, ListTrashData, ListTrashErrors, ListTrashResponses, ListUserGroupsData, ListUserGroupsErrors, ListUserGroupsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, ListVersionsData, ListVersionsErrors, ListVersionsResponses, ListWebPdfsData, ListWebPdfsErrors, ListWebPdfsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MarkCurrentIssueData, MarkCurrentIssueErrors, MarkCurrentIssueResponses, PlaceBookingData, PlaceBookingErrors, PlaceBookingResponses, PlaceCanvasAssetData, PlaceCanvasAssetErrors, PlaceCanvasAssetResponses, PurgeAssetData, PurgeAssetErrors, PurgeAssetResponses, PutArtifactData, PutArtifactErrors, PutArtifactResponses, PutGeometryData, PutGeometryErrors, PutGeometryResponses, ReadAdSpaceData, ReadAdSpaceErrors, ReadAdSpaceResponses, ReadAnnotationData, ReadAnnotationErrors, ReadAnnotationResponses, ReadArtifactData, ReadArtifactErrors, ReadArtifactResponses, ReadArtworkData, ReadArtworkErrors, ReadArtworkResponses, ReadAssetData, ReadAssetErrors, ReadAssetFitData, ReadAssetFitErrors, ReadAssetFitResponses, ReadAssetResponses, ReadAuthorizationData, ReadAuthorizationErrors, ReadAuthorizationResponses, ReadBookingData, ReadBookingErrors, ReadBookingResponses, ReadBrandData, ReadBrandErrors, ReadBrandResponses, ReadCanvasAdsData, ReadCanvasAdsErrors, ReadCanvasAdsResponses, ReadCanvasData, ReadCanvasErrors, ReadCanvasLinkedAssetsData, ReadCanvasLinkedAssetsErrors, ReadCanvasLinkedAssetsResponses, ReadCanvasResponses, ReadChannelData, ReadChannelErrors, ReadChannelResponses, ReadContentData, ReadContentErrors, ReadContentResponses, ReadCurrentIssueData, ReadCurrentIssueErrors, ReadCurrentIssueResponses, ReadCustomPropertyData, ReadCustomPropertyErrors, ReadCustomPropertyResponses, ReadData, ReadDeadlineData, ReadDeadlineErrors, ReadDeadlineResponses, ReadEffectivePermissionsData, ReadEffectivePermissionsErrors, ReadEffectivePermissionsResponses, ReadErrors, ReadFlatplanAlertsData, ReadFlatplanAlertsErrors, ReadFlatplanAlertsResponses, ReadFlatplanData, ReadFlatplanErrors, ReadFlatplanResponses, ReadGroupData, ReadGroupErrors, ReadGroupResponses, ReadIssueData, ReadIssueErrors, ReadIssueResponses, ReadLockData, ReadLockErrors, ReadLockResponses, ReadMeData, ReadMeErrors, ReadMeResponses, ReadPageData, ReadPageErrors, ReadPageResponses, ReadPlacementData, ReadPlacementErrors, ReadPlacementResponses, ReadProfileData, ReadProfileErrors, ReadProfileResponses, ReadRenditionContentData, ReadRenditionContentErrors, ReadRenditionContentResponses, ReadResponses, ReadRuleData, ReadRuleErrors, ReadRuleResponses, ReadSavedQueryData, ReadSavedQueryErrors, ReadSavedQueryResponses, ReadSectionData, ReadSectionErrors, ReadSectionResponses, ReadStateData, ReadStateErrors, ReadStateResponses, ReadTemplateData, ReadTemplateErrors, ReadTemplateResponses, ReadTransitionData, ReadTransitionErrors, ReadTransitionResponses, ReadUserData, ReadUserErrors, ReadUserResponses, ReadVersionData, ReadVersionErrors, ReadVersionResponses, ReadWebPdfData, ReadWebPdfErrors, ReadWebPdfResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterDocumentData, RegisterDocumentErrors, RegisterDocumentResponses, ReleaseCanvasData, ReleaseCanvasErrors, ReleaseCanvasResponses, RemoveAssignmentData, RemoveAssignmentErrors, RemoveAssignmentResponses, RemoveBrandAdminData, RemoveBrandAdminErrors, RemoveBrandAdminResponses, RemoveMemberData, RemoveMemberErrors, RemoveMemberResponses, RemoveUserFromGroupData, RemoveUserFromGroupErrors, RemoveUserFromGroupResponses, ReopenAnnotationData, ReopenAnnotationErrors, ReopenAnnotationResponses, ReorderFlatplanData, ReorderFlatplanErrors, ReorderFlatplanResponses, ReportWebPdfFailureData, ReportWebPdfFailureErrors, ReportWebPdfFailureResponses, RequestApprovalData, RequestApprovalErrors, RequestApprovalResponses, ReserveCanvasData, ReserveCanvasErrors, ReserveCanvasResponses, ResolveAnnotationData, ResolveAnnotationErrors, ResolveAnnotationResponses, RestoreAssetData, RestoreAssetErrors, RestoreAssetResponses, RestoreVersionData, RestoreVersionErrors, RestoreVersionResponses, SaveCanvasData, SaveCanvasErrors, SaveCanvasResponses, SaveDocumentData, SaveDocumentErrors, SaveDocumentResponses, SearchAssetsData, SearchAssetsErrors, SearchAssetsResponses, UnplaceBookingData, UnplaceBookingErrors, UnplaceBookingResponses, UpdateAnnotationData, UpdateAnnotationErrors, UpdateAnnotationResponses, UpdateAssetData, UpdateAssetErrors, UpdateAssetResponses, UpdateAuthorizationData, UpdateAuthorizationErrors, UpdateAuthorizationResponses, UpdateBookingData, UpdateBookingErrors, UpdateBookingResponses, UpdateBrandData, UpdateBrandErrors, UpdateBrandResponses, UpdateCanvasPlacementData, UpdateCanvasPlacementErrors, UpdateCanvasPlacementResponses, UpdateChannelData, UpdateChannelErrors, UpdateChannelResponses, UpdateCustomPropertyData, UpdateCustomPropertyErrors, UpdateCustomPropertyResponses, UpdateDeadlineData, UpdateDeadlineErrors, UpdateDeadlineResponses, UpdateGroupData, UpdateGroupErrors, UpdateGroupResponses, UpdateIssueData, UpdateIssueErrors, UpdateIssueResponses, UpdateMeData, UpdateMeErrors, UpdateMeResponses, UpdatePageData, UpdatePageErrors, UpdatePageResponses, UpdatePlacementData, UpdatePlacementErrors, UpdatePlacementResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateRuleData, UpdateRuleErrors, UpdateRuleResponses, UpdateSavedQueryData, UpdateSavedQueryErrors, UpdateSavedQueryResponses, UpdateSectionData, UpdateSectionErrors, UpdateSectionResponses, UpdateStateData, UpdateStateErrors, UpdateStateResponses, UpdateTemplateData, UpdateTemplateErrors, UpdateTemplateResponses, UpdateTransitionData, UpdateTransitionErrors, UpdateTransitionResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UploadAssetFileData, UploadAssetFileErrors, UploadAssetFileResponses, VerifyData, VerifyErrors, VerifyResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1020,6 +1020,306 @@ export const readAssetFit = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * Read Canvas
+ *
+ * Read a web page's draft and its current save revision. Requires page `read`.
+ */
+export const readCanvas = <ThrowOnError extends boolean = false>(options: Options<ReadCanvasData, ThrowOnError>): RequestResult<ReadCanvasResponses, ReadCanvasErrors, ThrowOnError> => (options.client ?? client).get<ReadCanvasResponses, ReadCanvasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas',
+    ...options
+});
+
+/**
+ * Save Canvas
+ *
+ * Replace the draft JSON (up to 1 MiB) using the revision returned by GET `/canvas`.
+ *
+ * Requires page `edit_geometry` and the caller's active reservation. A stale revision or
+ * invalid reservation returns 409 without changing the page. Does not change the layout
+ * engine, placements or print output.
+ */
+export const saveCanvas = <ThrowOnError extends boolean = false>(options: Options<SaveCanvasData, ThrowOnError>): RequestResult<SaveCanvasResponses, SaveCanvasErrors, ThrowOnError> => (options.client ?? client).put<SaveCanvasResponses, SaveCanvasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read Canvas Linked Assets
+ *
+ * Refresh current versions and text-fit counts of readable linked articles and images.
+ *
+ * Requires page `read`; linked assets that the caller cannot read are omitted. Fit is character
+ * capacity/overflow, not a typographic render. The draft, assets and placements are not changed.
+ */
+export const readCanvasLinkedAssets = <ThrowOnError extends boolean = false>(options: Options<ReadCanvasLinkedAssetsData, ThrowOnError>): RequestResult<ReadCanvasLinkedAssetsResponses, ReadCanvasLinkedAssetsErrors, ThrowOnError> => (options.client ?? client).get<ReadCanvasLinkedAssetsResponses, ReadCanvasLinkedAssetsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/linked-assets',
+    ...options
+});
+
+/**
+ * Read Canvas Ads
+ *
+ * Read reserved commercial artwork with a current approval and geometry in millimetres.
+ *
+ * Requires read access to both the page and linked artwork. This operation does not change
+ * bookings or artwork and does not expose unapproved or unreadable artwork.
+ */
+export const readCanvasAds = <ThrowOnError extends boolean = false>(options: Options<ReadCanvasAdsData, ThrowOnError>): RequestResult<ReadCanvasAdsResponses, ReadCanvasAdsErrors, ThrowOnError> => (options.client ?? client).get<ReadCanvasAdsResponses, ReadCanvasAdsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/ads',
+    ...options
+});
+
+/**
+ * Place Canvas Asset
+ *
+ * Link a readable article or register the first placement of an uploaded visual.
+ *
+ * Requires page edit access, the active reservation, and the current draft revision.
+ * For images, the workflow's configured forward transition must also be allowed.
+ */
+export const placeCanvasAsset = <ThrowOnError extends boolean = false>(options: Options<PlaceCanvasAssetData, ThrowOnError>): RequestResult<PlaceCanvasAssetResponses, PlaceCanvasAssetErrors, ThrowOnError> => (options.client ?? client).post<PlaceCanvasAssetResponses, PlaceCanvasAssetErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/placements',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update Canvas Placement
+ *
+ * Update an editorial frame on this page without replacing its linked article or image.
+ *
+ * Requires the caller's active reservation, draft revision, and the frame's last `updated_at`.
+ * Advertising and other non-editorial frames cannot be changed by this operation.
+ */
+export const updateCanvasPlacement = <ThrowOnError extends boolean = false>(options: Options<UpdateCanvasPlacementData, ThrowOnError>): RequestResult<UpdateCanvasPlacementResponses, UpdateCanvasPlacementErrors, ThrowOnError> => (options.client ?? client).patch<UpdateCanvasPlacementResponses, UpdateCanvasPlacementErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/placements/{placement_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reserve Canvas
+ *
+ * Reserve a web page for 30 minutes or renew your current reservation.
+ *
+ * Requires page `edit_geometry`. Another user's active reservation returns 409.
+ */
+export const reserveCanvas = <ThrowOnError extends boolean = false>(options: Options<ReserveCanvasData, ThrowOnError>): RequestResult<ReserveCanvasResponses, ReserveCanvasErrors, ThrowOnError> => (options.client ?? client).put<ReserveCanvasResponses, ReserveCanvasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/reservation',
+    ...options
+});
+
+/**
+ * Apply Canvas Template
+ *
+ * Start an empty draft from an active full-page web template that fits the publication grid.
+ *
+ * Requires page `edit_geometry`, the active reservation and the current draft revision. Copies
+ * the template's web schema without modifying placements. A non-empty draft is never overwritten.
+ */
+export const applyCanvasTemplate = <ThrowOnError extends boolean = false>(options: Options<ApplyCanvasTemplateData, ThrowOnError>): RequestResult<ApplyCanvasTemplateResponses, ApplyCanvasTemplateErrors, ThrowOnError> => (options.client ?? client).put<ApplyCanvasTemplateResponses, ApplyCanvasTemplateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/template',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Release Canvas
+ *
+ * Release your active reservation without discarding the saved draft.
+ */
+export const releaseCanvas = <ThrowOnError extends boolean = false>(options: Options<ReleaseCanvasData, ThrowOnError>): RequestResult<ReleaseCanvasResponses, ReleaseCanvasErrors, ThrowOnError> => (options.client ?? client).delete<ReleaseCanvasResponses, ReleaseCanvasErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/canvas/reservation/{reservation_id}',
+    ...options
+});
+
+/**
+ * Read Content
+ *
+ * List dossiers for the page's issue and section and its approved ad artwork.
+ *
+ * Requires page `read`. Dossiers are paginated and filtered by `listed`; artwork needs `read`
+ * at its own scope and a currently valid approval. This is a catalogue, not a layout snapshot.
+ */
+export const readContent = <ThrowOnError extends boolean = false>(options: Options<ReadContentData, ThrowOnError>): RequestResult<ReadContentResponses, ReadContentErrors, ThrowOnError> => (options.client ?? client).get<ReadContentResponses, ReadContentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/content',
+    ...options
+});
+
+/**
+ * Put Geometry
+ *
+ * Create or update frames by their stable, page-local `element_guid`, atomically.
+ *
+ * Requires page `edit_geometry` and `read` on referenced assets. Coordinates use mm. Existing
+ * frame targets cannot change; omitted frames are never deleted and omitted fields are kept.
+ */
+export const putGeometry = <ThrowOnError extends boolean = false>(options: Options<PutGeometryData, ThrowOnError>): RequestResult<PutGeometryResponses, PutGeometryErrors, ThrowOnError> => (options.client ?? client).put<PutGeometryResponses, PutGeometryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/placements',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read Artifact
+ *
+ * Download the latest file of this kind. Requires page `read`.
+ */
+export const readArtifact = <ThrowOnError extends boolean = false>(options: Options<ReadArtifactData, ThrowOnError>): RequestResult<ReadArtifactResponses, ReadArtifactErrors, ThrowOnError> => (options.client ?? client).get<ReadArtifactResponses, ReadArtifactErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/artifacts/{kind}',
+    ...options
+});
+
+/**
+ * Put Artifact
+ *
+ * Upload or replace the page preview or final PDF. Requires page `edit_geometry`.
+ *
+ * Files are validated by their bytes and bounded by `UPLOAD_MAX_BYTES`. A print PDF is
+ * stored unchanged, not rendered or certified for press. Does not change workflow state.
+ */
+export const putArtifact = <ThrowOnError extends boolean = false>(options: Options<PutArtifactData, ThrowOnError>): RequestResult<PutArtifactResponses, PutArtifactErrors, ThrowOnError> => (options.client ?? client).put<PutArtifactResponses, PutArtifactErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issue-pages/{page_id}/layout/artifacts/{kind}',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Register Document
+ *
+ * Register the first layout version. The selected issue identifies its brand and channel.
+ *
+ * The folios must match one page or the center spread of the issue's flatplan, else 409
+ * `layout_folio_mismatch`. Requires page `edit_geometry` and `edit` at the initial layout state.
+ */
+export const registerDocument = <ThrowOnError extends boolean = false>(options: Options<RegisterDocumentData, ThrowOnError>): RequestResult<RegisterDocumentResponses, RegisterDocumentErrors, ThrowOnError> => (options.client ?? client).post<RegisterDocumentResponses, RegisterDocumentErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/issues/{issue_id}/layout/documents',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Save Document
+ *
+ * Save a new version of the document and its per-page previews, in one transaction.
+ *
+ * Requires the caller's check-out, asset `edit` and page `edit_geometry`. With
+ * `target_state_id`, the document and its pages change state first under the usual transition
+ * permissions. Entering an output-trigger state without the preset is 409
+ * `web_pdf_preset_missing` and changes nothing. A version saved in an output-trigger state needs
+ * one web PDF per page (`web_pdf_required`); other versions have none.
+ */
+export const saveDocument = <ThrowOnError extends boolean = false>(options: Options<SaveDocumentData, ThrowOnError>): RequestResult<SaveDocumentResponses, SaveDocumentErrors, ThrowOnError> => (options.client ?? client).post<SaveDocumentResponses, SaveDocumentErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/layout-documents/{asset_id}/saves',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Read Web Pdf
+ *
+ * Download the web PDF of this page for this version. Requires page `read`; 404 if none.
+ */
+export const readWebPdf = <ThrowOnError extends boolean = false>(options: Options<ReadWebPdfData, ThrowOnError>): RequestResult<ReadWebPdfResponses, ReadWebPdfErrors, ThrowOnError> => (options.client ?? client).get<ReadWebPdfResponses, ReadWebPdfErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/pages/{page_id}/web-pdf',
+    ...options
+});
+
+/**
+ * Deliver Web Pdf
+ *
+ * Store the page's web PDF for this version. Requires page `edit_geometry`.
+ *
+ * The PDF must be one RGB or grayscale page; a rejected file is recorded as this page's failure
+ * (with the same `code`) and answered 422, so the client can fix and retry it.
+ */
+export const deliverWebPdf = <ThrowOnError extends boolean = false>(options: Options<DeliverWebPdfData, ThrowOnError>): RequestResult<DeliverWebPdfResponses, DeliverWebPdfErrors, ThrowOnError> => (options.client ?? client).put<DeliverWebPdfResponses, DeliverWebPdfErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/pages/{page_id}/web-pdf',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Report Web Pdf Failure
+ *
+ * Record why InDesign could not export this page, so users see it and can retry.
+ *
+ * Requires page `edit_geometry`. A page that already has its PDF is 409 `web_pdf_exists`.
+ */
+export const reportWebPdfFailure = <ThrowOnError extends boolean = false>(options: Options<ReportWebPdfFailureData, ThrowOnError>): RequestResult<ReportWebPdfFailureResponses, ReportWebPdfFailureErrors, ThrowOnError> => (options.client ?? client).post<ReportWebPdfFailureResponses, ReportWebPdfFailureErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/pages/{page_id}/web-pdf/failure',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Web Pdfs
+ *
+ * The web PDF status of each readable page of this version, in page order.
+ *
+ * `pending`: required but neither delivered nor failed; `not_required`: the version was not
+ * saved in an output-trigger state. Pages the caller cannot read are omitted; none is 403.
+ */
+export const listWebPdfs = <ThrowOnError extends boolean = false>(options: Options<ListWebPdfsData, ThrowOnError>): RequestResult<ListWebPdfsResponses, ListWebPdfsErrors, ThrowOnError> => (options.client ?? client).get<ListWebPdfsResponses, ListWebPdfsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/layout-documents/{asset_id}/versions/{major}/{minor}/web-pdfs',
+    ...options
+});
+
+/**
  * List Audit Logs
  */
 export const listAuditLogs = <ThrowOnError extends boolean = false>(options?: Options<ListAuditLogsData, ThrowOnError>): RequestResult<ListAuditLogsResponses, ListAuditLogsErrors, ThrowOnError> => (options?.client ?? client).get<ListAuditLogsResponses, ListAuditLogsErrors, ThrowOnError>({
@@ -1581,7 +1881,8 @@ export const listRenditions = <ThrowOnError extends boolean = false>(options: Op
  *
  * The bytes of one rendition with its content type (`image/jpeg` for `thumb` and `preview`,
  * the uploaded format for `native`). 404 for an unknown rendition, one of another asset or a
- * stored file that is gone.
+ * stored file that is gone. Layout previews and web outputs require read on their page;
+ * the native layout requires read on every page it contains. Other files require asset read.
  */
 export const readRenditionContent = <ThrowOnError extends boolean = false>(options: Options<ReadRenditionContentData, ThrowOnError>): RequestResult<ReadRenditionContentResponses, ReadRenditionContentErrors, ThrowOnError> => (options.client ?? client).get<ReadRenditionContentResponses, ReadRenditionContentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
