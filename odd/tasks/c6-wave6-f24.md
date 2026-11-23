@@ -21,7 +21,7 @@ Branch: feat/c6-wave6-f24 | Delivery strategy: single-pr | Test runner: npx vite
 ## Tasks
 
 - [x] **T1** (S1, S2 | route: `inline`) — Sync `openapi.json`, run `npm run api:generate`, update 5 `StateRead` fixtures (`advance_on_first_placement: false`), implement `src/features/flatplan/utils/layoutArtifacts.ts`, update `src/shared/api/liveEvents.ts`, extend `src/shared/i18n/index.ts`, and verify with `layout-artifacts.test.ts` + `f19-live-events.test.tsx`. Verified GREEN (`vitest` 4/4 files, 17/17 tests passed; `npx tsc -b --noEmit` exit 0; `npm run lint` exit 0, 0 warnings).
-- [ ] **T2** (S1, S3) — Implement `PageLayoutCatalogSection.tsx` and `PageArtifactsSection.tsx`, and verify with `f24-layout-catalog-artifacts.test.tsx`.
+- [x] **T2** (S1, S3 | route: `inline`) — Implement `PageLayoutCatalogSection.tsx` and `PageArtifactsSection.tsx`, and verify with `f24-layout-catalog-artifacts.test.tsx`. Verified GREEN (`vitest` 1/1 file, 3/3 tests passed; `npx tsc -b --noEmit` exit 0; `npm run lint` exit 0, 0 warnings).
 - [ ] **T3** (S1, S4) — Implement `PagePlacementSyncSection.tsx`, `PageLayoutConnectorPanel.tsx`, integrate tab in `PageDetailDrawer.tsx`, verify with `f24-placement-sync.test.tsx` and full verification gate (`tsc`, `lint`, `build`, `vitest`).
 
 ## Log
