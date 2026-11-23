@@ -172,6 +172,8 @@ beforeEach(() => {
     http.get(`${API_BASE}/issue-pages/10/placements`, () => HttpResponse.json([])),
     http.get(`${API_BASE}/issue-pages/10/layout/canvas/linked-assets`, () => HttpResponse.json([])),
     http.get(`${API_BASE}/issue-pages/10/layout/canvas/ads`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/brands/1/workflow-states`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/issues/101/workflow-states`, () => HttpResponse.json([])),
     http.delete(
       `${API_BASE}/issue-pages/10/layout/canvas/reservation/:reservationId`,
       () => new HttpResponse(null, { status: 204 }),

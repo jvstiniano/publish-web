@@ -23,18 +23,34 @@ import {
   IconRefresh,
   IconTemplate,
 } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { WebCanvasContentSidebar } from '@/features/flatplan/components/WebCanvasContentSidebar';
+import { WebCanvasFrameInspector } from '@/features/flatplan/components/WebCanvasFrameInspector';
 import {
   CANVAS_RESERVATION_RENEW_MS,
   isCanvasDraftEmpty,
+  isReadOnlyChangeStateCode,
   validateCanvasDraftState,
 } from '@/features/flatplan/utils/webCanvas';
-import type { CanvasRead, PageRead, ReservationRead } from '@/shared/api/generated';
+import type {
+  CanvasRead,
+  LinkedAssetRead,
+  PageRead,
+  PlacementRead,
+  ReservationRead,
+  StateRead,
+} from '@/shared/api/generated';
 import {
   applyCanvasTemplateMutation,
+  listBrandStatesOptions,
+  listIssueStatesOptions,
+  listPlacementsOptions,
   listTemplatesOptions,
+  readAssetOptions,
+  readCanvasAdsOptions,
+  readCanvasLinkedAssetsOptions,
   readCanvasOptions,
   readCanvasQueryKey,
   releaseCanvasMutation,
@@ -67,14 +83,41 @@ function parseCanvasDraftObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+function getCanvasFrameTone(placementType: string): { border: string; background: string } {
+  if (placementType === 'image_frame') {
+    return {
+      border: '1.5px solid var(--mantine-color-cielo-filled)',
+      background: 'var(--mantine-color-cielo-light)',
+    };
+  }
+  if (placementType === 'ad_slot') {
+    return {
+      border: '1.5px solid var(--mantine-color-sol-filled)',
+      background: 'var(--mantine-color-sol-light)',
+    };
+  }
+  if (placementType === 'graphic_rule') {
+    return {
+      border: '1.5px solid var(--mp-border-strong)',
+      background: 'var(--mp-surface-sunken)',
+    };
+  }
+  return {
+    border: '1.5px solid var(--mp-primary)',
+    background: 'var(--mantine-color-conecta-light)',
+  };
+}
+
 /**
  * F25 interactive web canvas editor (`layout_engine = web_canvas`):
  * manages 30-min editing reservation with renewal and unmount release,
  * draft JSON with `revision` optimistic concurrency preserving local edits on `409`,
- * and initial `full_page` template application on empty drafts.
+ * initial `full_page` template application on empty drafts,
+ * and linked asset placement/adjustment alongside read-only approved ads.
  */
 export function WebCanvasEditor({
   pageId,
+  issueId,
   brandId,
   page = null,
   onBackToFlatplan,
@@ -98,6 +141,59 @@ export function WebCanvasEditor({
     enabled: Boolean(brandId) && !knownWrongEngine,
     retry: false,
   });
+
+  const placementsQuery = useQuery({
+    ...listPlacementsOptions({ path: { page_id: pageId } }),
+    enabled: !knownWrongEngine && Boolean(canvasQuery.data),
+    retry: false,
+  });
+
+  const linkedAssetsQuery = useQuery({
+    ...readCanvasLinkedAssetsOptions({ path: { page_id: pageId } }),
+    enabled: !knownWrongEngine && Boolean(canvasQuery.data),
+    retry: false,
+  });
+
+  const adsQuery = useQuery({
+    ...readCanvasAdsOptions({ path: { page_id: pageId } }),
+    enabled: !knownWrongEngine && Boolean(canvasQuery.data),
+    retry: false,
+  });
+
+  const linkedAssets = useMemo(() => linkedAssetsQuery.data ?? [], [linkedAssetsQuery.data]);
+  const uniqueLinkedAssetIds = useMemo(
+    () => Array.from(new Set(linkedAssets.map((item) => item.asset_id))),
+    [linkedAssets],
+  );
+
+  const linkedAssetQueries = useQueries({
+    queries: uniqueLinkedAssetIds.map((assetId) => ({
+      ...readAssetOptions({ path: { asset_id: assetId } }),
+      retry: false,
+    })),
+  });
+
+  const resolvedBrandId = useMemo(() => {
+    if (brandId) return brandId;
+    for (const q of linkedAssetQueries) {
+      if (q.data?.brand_id) return q.data.brand_id;
+    }
+    return null;
+  }, [brandId, linkedAssetQueries]);
+
+  const brandStatesQuery = useQuery({
+    ...listBrandStatesOptions({ path: { brand_id: resolvedBrandId ?? 0 } }),
+    enabled: Boolean(resolvedBrandId) && !knownWrongEngine,
+    retry: false,
+  });
+
+  const issueStatesQuery = useQuery({
+    ...listIssueStatesOptions({ path: { issue_id: issueId ?? 0 } }),
+    enabled: Boolean(issueId) && !knownWrongEngine,
+    retry: false,
+  });
+
+  const [selectedPlacementId, setSelectedPlacementId] = useState<number | null>(null);
 
   const [reservation, setReservation] = useState<ReservationRead | null>(null);
   const [readOnlyReason, setReadOnlyReason] = useState<ReadOnlyReason>(null);
@@ -315,6 +411,45 @@ export function WebCanvasEditor({
   }, [page, templatesQuery.data?.items]);
 
   const canEditCanvas = Boolean(reservation) && !readOnlyReason;
+
+  const placements = useMemo(() => placementsQuery.data ?? [], [placementsQuery.data]);
+  const ads = useMemo(() => adsQuery.data ?? [], [adsQuery.data]);
+
+  const linkedByPlacementId = useMemo(
+    () => new Map<number, LinkedAssetRead>(linkedAssets.map((item) => [item.placement_id, item])),
+    [linkedAssets],
+  );
+
+  const stateById = useMemo(() => {
+    const map = new Map<number, StateRead>();
+    for (const st of brandStatesQuery.data ?? []) {
+      map.set(st.id, st);
+    }
+    for (const st of issueStatesQuery.data ?? []) {
+      map.set(st.id, st);
+    }
+    return map;
+  }, [brandStatesQuery.data, issueStatesQuery.data]);
+
+  const linkedAssetStateByAssetId = useMemo(() => {
+    const map = new Map<number, StateRead | null>();
+    uniqueLinkedAssetIds.forEach((assetId, idx) => {
+      const detail = linkedAssetQueries[idx]?.data;
+      map.set(assetId, detail ? (stateById.get(detail.state_id) ?? null) : null);
+    });
+    return map;
+  }, [linkedAssetQueries, stateById, uniqueLinkedAssetIds]);
+
+  const selectedPlacement: PlacementRead | null = useMemo(
+    () => placements.find((p) => p.id === selectedPlacementId) ?? null,
+    [placements, selectedPlacementId],
+  );
+
+  const selectedPlacementChangeCode = useMemo(() => {
+    if (!selectedPlacement?.placed_asset_id) return null;
+    const st = linkedAssetStateByAssetId.get(selectedPlacement.placed_asset_id) ?? null;
+    return st?.code && isReadOnlyChangeStateCode(st.code) ? st.code : null;
+  }, [linkedAssetStateByAssetId, selectedPlacement]);
 
   const handleSaveDraft = () => {
     if (!reservation) return;
@@ -581,45 +716,151 @@ export function WebCanvasEditor({
       ) : null}
 
       <Grid gap="md" align="flex-start">
-        {/* Left/Main: Proportional mm Canvas Surface */}
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Paper
-            p="sm"
-            withBorder
-            style={{
-              borderColor: 'var(--mp-border)',
-              background: 'var(--mp-surface-sunken)',
-            }}
-          >
-            <Stack gap="xs">
-              <Text size="xs" fw={600} className="mp-tabular">
-                {t('webCanvas.surface.title', { width: pageWidth, height: pageHeight })}
-              </Text>
-              <Box
-                pos="relative"
-                data-testid="web-canvas-surface"
-                style={{
-                  width: '100%',
-                  aspectRatio: `${pageWidth} / ${pageHeight}`,
-                  background: 'var(--mp-paper)',
-                  color: 'var(--mp-paper-ink)',
-                  border: '1px solid var(--mp-border-strong)',
-                  overflow: 'hidden',
-                }}
-              >
-                <Box p="xs">
-                  <Text size="xs" c="dimmed">
-                    {t('webCanvas.surface.emptySurface')}
-                  </Text>
-                </Box>
-              </Box>
-            </Stack>
-          </Paper>
-        </Grid.Col>
-
-        {/* Right: Template & Draft JSON Controls */}
+        {/* Left/Main: Proportional mm Canvas Surface & Frame Inspector */}
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Stack gap="md">
+            <Paper
+              p="sm"
+              withBorder
+              style={{
+                borderColor: 'var(--mp-border)',
+                background: 'var(--mp-surface-sunken)',
+              }}
+            >
+              <Stack gap="xs">
+                <Text size="xs" fw={600} className="mp-tabular">
+                  {t('webCanvas.surface.title', { width: pageWidth, height: pageHeight })}
+                </Text>
+                <Box
+                  pos="relative"
+                  data-testid="web-canvas-surface"
+                  style={{
+                    width: '100%',
+                    aspectRatio: `${pageWidth} / ${pageHeight}`,
+                    background: 'var(--mp-paper)',
+                    color: 'var(--mp-paper-ink)',
+                    border: '1px solid var(--mp-border-strong)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {placements.length === 0 && ads.length === 0 ? (
+                    <Box p="xs">
+                      <Text size="xs" c="dimmed">
+                        {t('webCanvas.surface.emptySurface')}
+                      </Text>
+                    </Box>
+                  ) : null}
+
+                  {placements.map((p) => {
+                    const tone = getCanvasFrameTone(p.placement_type);
+                    const isSelected = p.id === selectedPlacementId;
+                    const linked = linkedByPlacementId.get(p.id);
+                    const linkedState = p.placed_asset_id
+                      ? (linkedAssetStateByAssetId.get(p.placed_asset_id) ?? null)
+                      : null;
+                    const changeCode =
+                      linkedState?.code && isReadOnlyChangeStateCode(linkedState.code)
+                        ? linkedState.code
+                        : null;
+                    const oversetChars = linked?.fit?.overset_chars ?? p.overset_chars;
+
+                    return (
+                      <Box
+                        key={p.id}
+                        component="button"
+                        type="button"
+                        data-testid={`canvas-frame-${p.id}`}
+                        onClick={() => setSelectedPlacementId(p.id)}
+                        style={{
+                          position: 'absolute',
+                          left: `${(p.pos_left / pageWidth) * 100}%`,
+                          top: `${(p.pos_top / pageHeight) * 100}%`,
+                          width: `${Math.min(100, (p.width / pageWidth) * 100)}%`,
+                          height: `${Math.min(100, (p.height / pageHeight) * 100)}%`,
+                          border: isSelected ? '2px solid var(--mp-primary)' : tone.border,
+                          background: tone.background,
+                          color: 'var(--mp-paper-ink)',
+                          padding: '2px',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <Text size="10px" fw={700} truncate="end">
+                          {t('webCanvas.surface.frameLabel', {
+                            id: p.id,
+                            type: p.placement_type,
+                          })}
+                        </Text>
+                        <Text size="9px" className="mp-tabular">
+                          {p.width}×{p.height}
+                        </Text>
+                        {oversetChars > 0 ? (
+                          <Text size="9px" fw={600} c="alerta">
+                            {t('webCanvas.surface.oversetBadge', { chars: oversetChars })}
+                          </Text>
+                        ) : null}
+                        {changeCode ? (
+                          <Text size="9px" fw={600}>
+                            {t('webCanvas.surface.readOnlyChangeBadge', { code: changeCode })}
+                          </Text>
+                        ) : null}
+                      </Box>
+                    );
+                  })}
+
+                  {ads.map((ad) => (
+                    <Box
+                      key={`ad-${ad.booking_id}`}
+                      data-testid={`canvas-ad-box-${ad.booking_id}`}
+                      style={{
+                        position: 'absolute',
+                        left: `${(ad.pos_left / pageWidth) * 100}%`,
+                        top: `${(ad.pos_top / pageHeight) * 100}%`,
+                        width: `${Math.min(100, (ad.width / pageWidth) * 100)}%`,
+                        height: `${Math.min(100, (ad.height / pageHeight) * 100)}%`,
+                        border: '1.5px dashed var(--mantine-color-sol-filled)',
+                        background: 'var(--mantine-color-sol-light)',
+                        color: 'var(--mp-paper-ink)',
+                        padding: '2px',
+                        pointerEvents: 'none',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <Text size="10px" fw={700} truncate="end">
+                        {t('webCanvas.surface.adBadge', { id: ad.booking_id })}
+                      </Text>
+                    </Box>
+                  ))}
+                </Box>
+              </Stack>
+            </Paper>
+
+            <WebCanvasFrameInspector
+              pageId={pageId}
+              revision={effectiveRevision}
+              reservationId={reservation?.reservation_id ?? null}
+              canEditCanvas={canEditCanvas}
+              placement={selectedPlacement}
+              changeStateCode={selectedPlacementChangeCode}
+            />
+          </Stack>
+        </Grid.Col>
+
+        {/* Right: Template, Draft JSON, Linked Content & Ads */}
+        <Grid.Col span={{ base: 12, md: 6 }}>
+          <Stack gap="md">
+            <WebCanvasContentSidebar
+              pageId={pageId}
+              revision={effectiveRevision}
+              reservationId={reservation?.reservation_id ?? null}
+              canEditCanvas={canEditCanvas}
+              linkedAssets={linkedAssets}
+              ads={ads}
+              linkedAssetStateByAssetId={linkedAssetStateByAssetId}
+              selectedPlacementId={selectedPlacementId}
+              onSelectPlacement={setSelectedPlacementId}
+            />
             {/* Initial Template Panel */}
             <Paper p="sm" withBorder style={{ borderColor: 'var(--mp-border)' }}>
               <Stack gap="xs">
