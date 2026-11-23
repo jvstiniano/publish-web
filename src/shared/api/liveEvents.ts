@@ -13,8 +13,16 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'listVersions',
     'searchAssets',
     'executeSavedQuery',
+    'readFlatplan',
+    'readPage',
   ],
-  'placement.changed': ['listPlacements', 'readAssetFit', 'readAsset', 'listAssets'],
+  'placement.changed': [
+    'listPlacements',
+    'readAssetFit',
+    'readAsset',
+    'listAssets',
+    'readCanvasLinkedAssets',
+  ],
   'booking.changed': [
     'listBookings',
     'readBooking',
@@ -23,6 +31,7 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'approvalStatus',
     'readFlatplanAlerts',
     'readContent',
+    'readCanvasAds',
   ],
   'page.changed': [
     'readFlatplan',
@@ -33,6 +42,9 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'listAnnotations',
     'readContent',
     'readArtifact',
+    'readCanvas',
+    'readCanvasLinkedAssets',
+    'readCanvasAds',
   ],
   'deadline.alert_changed': ['listAnnotations'],
 };

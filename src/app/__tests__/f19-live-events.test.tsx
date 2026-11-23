@@ -22,6 +22,9 @@ import {
   readAssetFitOptions,
   readAssetOptions,
   readBookingOptions,
+  readCanvasAdsOptions,
+  readCanvasLinkedAssetsOptions,
+  readCanvasOptions,
   readContentOptions,
   readFlatplanAlertsOptions,
   readFlatplanOptions,
@@ -113,6 +116,18 @@ function LiveTestHarness({
     queryKey: readArtifactQueryKey({ path: { page_id: 10, kind: 'preview' } }),
     queryFn: () => ({}) as never,
   });
+  useQuery({
+    ...readCanvasOptions({ path: { page_id: 10 } }),
+    queryFn: () => ({}) as never,
+  });
+  useQuery({
+    ...readCanvasLinkedAssetsOptions({ path: { page_id: 10 } }),
+    queryFn: () => ({}) as never,
+  });
+  useQuery({
+    ...readCanvasAdsOptions({ path: { page_id: 10 } }),
+    queryFn: () => ({}) as never,
+  });
 
   if (onCounts) onCounts();
   return <div data-testid="live-harness">connected</div>;
@@ -154,12 +169,15 @@ describe('F19 Live Events SSE (/events)', () => {
       'listVersions',
       'searchAssets',
       'executeSavedQuery',
+      'readFlatplan',
+      'readPage',
     ]);
     expect(getInvalidatedOperationsForEvent('placement.changed')).toEqual([
       'listPlacements',
       'readAssetFit',
       'readAsset',
       'listAssets',
+      'readCanvasLinkedAssets',
     ]);
     expect(getInvalidatedOperationsForEvent('booking.changed')).toEqual([
       'listBookings',
@@ -169,6 +187,7 @@ describe('F19 Live Events SSE (/events)', () => {
       'approvalStatus',
       'readFlatplanAlerts',
       'readContent',
+      'readCanvasAds',
     ]);
     expect(getInvalidatedOperationsForEvent('page.changed')).toEqual([
       'readFlatplan',
@@ -179,6 +198,9 @@ describe('F19 Live Events SSE (/events)', () => {
       'listAnnotations',
       'readContent',
       'readArtifact',
+      'readCanvas',
+      'readCanvasLinkedAssets',
+      'readCanvasAds',
     ]);
     expect(getInvalidatedOperationsForEvent('deadline.alert_changed')).toEqual([
       'listAnnotations',
@@ -262,6 +284,7 @@ describe('F19 Live Events SSE (/events)', () => {
           'approvalStatus',
           'readFlatplanAlerts',
           'readContent',
+          'readCanvasAds',
         ]),
       );
     });
@@ -284,6 +307,47 @@ describe('F19 Live Events SSE (/events)', () => {
           'listAnnotations',
           'readContent',
           'readArtifact',
+          'readCanvas',
+          'readCanvasLinkedAssets',
+          'readCanvasAds',
+        ]),
+      );
+    });
+
+    invalidatedOps.length = 0;
+
+    // Emit asset.state_changed (includes F25 Gap B7 readFlatplan & readPage)
+    act(() => {
+      pushChunk('event: asset.state_changed\ndata: {"brand_id":1,"issue_id":101}\n\n');
+    });
+    await waitFor(() => {
+      expect(invalidatedOps).toEqual(
+        expect.arrayContaining([
+          'readAsset',
+          'listAssets',
+          'listVersions',
+          'searchAssets',
+          'executeSavedQuery',
+          'readFlatplan',
+          'readPage',
+        ]),
+      );
+    });
+
+    invalidatedOps.length = 0;
+
+    // Emit placement.changed (includes readCanvasLinkedAssets)
+    act(() => {
+      pushChunk('event: placement.changed\ndata: {"brand_id":1,"issue_id":101}\n\n');
+    });
+    await waitFor(() => {
+      expect(invalidatedOps).toEqual(
+        expect.arrayContaining([
+          'listPlacements',
+          'readAssetFit',
+          'readAsset',
+          'listAssets',
+          'readCanvasLinkedAssets',
         ]),
       );
     });
