@@ -10,6 +10,7 @@ import {
   Paper,
   Skeleton,
   Stack,
+  Tabs,
   Text,
   Title,
   Tooltip,
@@ -18,18 +19,33 @@ import { notifications } from '@mantine/notifications';
 import {
   IconAlertTriangle,
   IconArrowLeft,
+  IconArticle,
   IconCheck,
   IconCopy,
   IconDeviceFloppy,
+  IconLayout,
   IconLock,
   IconLockOpen,
   IconRefresh,
   IconShieldOff,
+  IconTypography,
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FieldTipTapEditor } from '@/features/redaccion/components/FieldTipTapEditor';
+import { FitBar } from '@/features/redaccion/components/FitBar';
+import { MaquetaView } from '@/features/redaccion/components/MaquetaView';
 import { ARTICLE_FIELDS, type ArticleField } from '@/features/redaccion/constants';
+import { useArticlePlacements } from '@/features/redaccion/hooks/useArticlePlacements';
+import { useBrandTypography } from '@/features/redaccion/hooks/useBrandTypography';
+import {
+  DEFAULT_FIT_DEBOUNCE_MS,
+  useComposeFit,
+} from '@/features/redaccion/hooks/useComposeFit';
+import {
+  DEFAULT_PREVIEW_DEBOUNCE_MS,
+  useMaquetaPreview,
+} from '@/features/redaccion/hooks/useMaquetaPreview';
 import {
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   useRedaccionCheckout,
@@ -70,6 +86,8 @@ function formatTimeHHMM(iso: string): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+export type RedaccionView = 'articulo' | 'maqueta';
+
 export interface RedaccionEditorPageProps {
   assetId: number;
   onBackToInbox?: () => void;
@@ -77,6 +95,10 @@ export interface RedaccionEditorPageProps {
   heartbeatIntervalMs?: number;
   /** Override 2-minute IndexedDB autosave interval (for tests). */
   autosaveIntervalMs?: number;
+  /** Override 400 ms POST /compose/fit debounce (for tests). */
+  fitDebounceMs?: number;
+  /** Override 1.5 s POST /compose/preview debounce (for tests). */
+  previewDebounceMs?: number;
 }
 
 export function RedaccionEditorPage({
@@ -84,6 +106,8 @@ export function RedaccionEditorPage({
   onBackToInbox,
   heartbeatIntervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
   autosaveIntervalMs = DEFAULT_AUTOSAVE_INTERVAL_MS,
+  fitDebounceMs = DEFAULT_FIT_DEBOUNCE_MS,
+  previewDebounceMs = DEFAULT_PREVIEW_DEBOUNCE_MS,
 }: RedaccionEditorPageProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -144,6 +168,8 @@ export function RedaccionEditorPage({
   const [recoverableDraft, setRecoverableDraft] = useState<LocalArticleDraft | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [abortModalOpened, setAbortModalOpened] = useState(false);
+  const [activeView, setActiveView] = useState<RedaccionView>('articulo');
+  const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
 
   const localBlocks = useMemo<ArticleContentBlocks | null>(() => {
     if (draftState && draftState.assetId === assetId) {
@@ -151,6 +177,51 @@ export function RedaccionEditorPage({
     }
     return serverBlocks;
   }, [assetId, draftState, serverBlocks]);
+
+  const isArticleLoaded = Boolean(asset && asset.asset_type === 'article');
+
+  const articlePlacements = useArticlePlacements(asset?.id, isArticleLoaded);
+  const activePageId = useMemo(() => {
+    if (
+      selectedPageId !== null &&
+      articlePlacements.pages.some((p) => p.issuePageId === selectedPageId)
+    ) {
+      return selectedPageId;
+    }
+    return articlePlacements.pages[0]?.issuePageId ?? null;
+  }, [articlePlacements.pages, selectedPageId]);
+
+  const selectedPageFrames = useMemo(
+    () => articlePlacements.frames.filter((f) => f.issue_page_id === activePageId),
+    [activePageId, articlePlacements.frames],
+  );
+  const selectedPagePlacements = useMemo(
+    () => articlePlacements.placements.filter((p) => p.issue_page_id === activePageId),
+    [activePageId, articlePlacements.placements],
+  );
+
+  const typography = useBrandTypography(asset?.brand_id, articlePlacements.placements);
+  const composeFitState = useComposeFit({
+    assetId: asset?.id,
+    contentBlocks: localBlocks,
+    enabled: isArticleLoaded,
+    debounceMs: fitDebounceMs,
+  });
+
+  const handlePlacementNotFound = useCallback(() => {
+    void articlePlacements.reloadPlacements();
+  }, [articlePlacements]);
+
+  const maquetaPreview = useMaquetaPreview({
+    active: isArticleLoaded && activeView === 'maqueta',
+    assetId: asset?.id,
+    pageId: activePageId,
+    pageFrames: selectedPageFrames,
+    pagePlacements: selectedPagePlacements,
+    contentBlocks: localBlocks,
+    debounceMs: previewDebounceMs,
+    onPlacementNotFound: handlePlacementNotFound,
+  });
 
   const isDirty = useMemo(() => {
     if (!localBlocks || !serverBlocks) return false;
@@ -631,6 +702,16 @@ export function RedaccionEditorPage({
         </Group>
       </Box>
 
+      {isArticleLoaded ? (
+        <FitBar
+          fit={composeFitState.fit}
+          isCalculating={composeFitState.isCalculating}
+          isEngineUnavailable={composeFitState.isEngineUnavailable}
+          error={composeFitState.error}
+          localCounts={composeFitState.localCounts}
+        />
+      ) : null}
+
       <Box
         component="main"
         px="md"
@@ -638,7 +719,7 @@ export function RedaccionEditorPage({
         style={{
           flex: 1,
           width: '100%',
-          maxWidth: 880,
+          maxWidth: activeView === 'maqueta' ? 1040 : 880,
           marginInline: 'auto',
         }}
       >
@@ -745,30 +826,82 @@ export function RedaccionEditorPage({
               {t('redaccion.editor.notAnArticle')}
             </Alert>
           ) : localBlocks ? (
-            <Paper
-              p="xl"
-              withBorder
-              style={{
-                backgroundColor: 'var(--mp-paper)',
-                color: 'var(--mp-paper-ink)',
-                borderColor: 'var(--mp-border)',
+            <Tabs
+              value={activeView}
+              onChange={(val) => {
+                if (val === 'articulo' || val === 'maqueta') {
+                  setActiveView(val);
+                }
               }}
+              keepMounted={false}
             >
-              <Stack gap="lg">
-                {ARTICLE_FIELDS.map((field) => (
-                  <FieldTipTapEditor
-                    key={field}
-                    field={field}
-                    label={t(`redaccion.editor.fields.${field}`)}
-                    value={localBlocks[field]}
-                    editable={checkout.canType}
-                    canImplicitCheckout={canImplicitCheckout}
-                    onChange={handleFieldChange}
-                    onImplicitCheckout={handleImplicitCheckout}
-                  />
-                ))}
-              </Stack>
-            </Paper>
+              <Group justify="space-between" align="center" mb="sm" wrap="wrap" gap="xs">
+                <Tabs.List>
+                  <Tabs.Tab value="articulo" leftSection={<IconArticle size={14} />}>
+                    {t('redaccion.views.articulo')}
+                  </Tabs.Tab>
+                  <Tabs.Tab value="maqueta" leftSection={<IconLayout size={14} />}>
+                    {t('redaccion.views.maqueta')}
+                  </Tabs.Tab>
+                </Tabs.List>
+
+                {activeView === 'articulo' && typography.hasApproximateTypography ? (
+                  <Badge
+                    size="xs"
+                    variant="light"
+                    color="sol"
+                    leftSection={<IconTypography size={12} />}
+                    data-testid="redaccion-approximate-typography"
+                  >
+                    {t('redaccion.editor.approximateTypography')}
+                  </Badge>
+                ) : null}
+              </Group>
+
+              <Tabs.Panel value="articulo">
+                <Paper
+                  p="xl"
+                  withBorder
+                  style={{
+                    backgroundColor: 'var(--mp-paper)',
+                    color: 'var(--mp-paper-ink)',
+                    borderColor: 'var(--mp-border)',
+                  }}
+                >
+                  <Stack gap="lg">
+                    {ARTICLE_FIELDS.map((field) => (
+                      <FieldTipTapEditor
+                        key={field}
+                        field={field}
+                        label={t(`redaccion.editor.fields.${field}`)}
+                        value={localBlocks[field]}
+                        editable={checkout.canType}
+                        canImplicitCheckout={canImplicitCheckout}
+                        typography={typography.fieldTypography[field]}
+                        onChange={handleFieldChange}
+                        onImplicitCheckout={handleImplicitCheckout}
+                      />
+                    ))}
+                  </Stack>
+                </Paper>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="maqueta">
+                <MaquetaView
+                  pages={articlePlacements.pages}
+                  selectedPageId={activePageId}
+                  onSelectPage={setSelectedPageId}
+                  pagePlacements={selectedPagePlacements}
+                  pageImageUrl={maquetaPreview.pageImageUrl}
+                  pageDimensions={maquetaPreview.pageDimensions}
+                  framePreviews={maquetaPreview.framePreviews}
+                  isPageLoading={maquetaPreview.isPageLoading}
+                  isFramesLoading={maquetaPreview.isFramesLoading}
+                  isEngineUnavailable={maquetaPreview.isEngineUnavailable}
+                  onRefresh={maquetaPreview.refreshPagePreview}
+                />
+              </Tabs.Panel>
+            </Tabs>
           ) : null}
         </Stack>
       </Box>

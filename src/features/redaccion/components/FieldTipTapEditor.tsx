@@ -1,4 +1,4 @@
-import { Box, Button, Group, Text } from '@mantine/core';
+import { Badge, Box, Button, Group, Text } from '@mantine/core';
 import { IconH2 } from '@tabler/icons-react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ArticleField } from '@/features/redaccion/constants';
 import { normalizeFieldDoc, type TipTapDoc } from '@/features/redaccion/utils/contentBlocks';
+import type { ResolvedFieldTypography } from '@/features/redaccion/utils/typography';
 
 export interface FieldTipTapEditorProps {
   field: ArticleField;
@@ -14,6 +15,8 @@ export interface FieldTipTapEditorProps {
   editable: boolean;
   /** True when the article is free and user has `edit` permission, so first edit triggers implicit checkout (§4.2.2). */
   canImplicitCheckout: boolean;
+  /** Optional brand catalog typography resolved for this field (§4.8). */
+  typography?: ResolvedFieldTypography;
   onChange: (field: ArticleField, nextDoc: TipTapDoc) => void;
   onImplicitCheckout?: () => Promise<boolean>;
 }
@@ -38,6 +41,7 @@ export function FieldTipTapEditor({
   value,
   editable,
   canImplicitCheckout,
+  typography,
   onChange,
   onImplicitCheckout,
 }: FieldTipTapEditorProps) {
@@ -158,13 +162,14 @@ export function FieldTipTapEditor({
   const isHeadingActive = Boolean(field === 'body' && editor?.isActive('heading', { level: 2 }));
 
   const fieldTypographyStyle: React.CSSProperties =
-    field === 'headline'
+    typography?.cssStyle ??
+    (field === 'headline'
       ? { fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.25 }
       : field === 'standfirst'
         ? { fontSize: '1.05rem', fontWeight: 500, lineHeight: 1.45 }
         : field === 'kicker'
           ? { fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }
-          : { fontSize: '0.95rem', lineHeight: 1.65 };
+          : { fontSize: '0.95rem', lineHeight: 1.65 });
 
   return (
     <Box
@@ -174,15 +179,27 @@ export function FieldTipTapEditor({
       onPaste={handleContainerPaste}
     >
       <Group justify="space-between" align="center" mb={4}>
-        <Text
-          size="xs"
-          fw={700}
-          tt="uppercase"
-          c="dimmed"
-          style={{ letterSpacing: '0.06em' }}
-        >
-          {label}
-        </Text>
+        <Group gap="xs" align="center">
+          <Text
+            size="xs"
+            fw={700}
+            tt="uppercase"
+            c="dimmed"
+            style={{ letterSpacing: '0.06em' }}
+          >
+            {label}
+          </Text>
+          {typography?.styleLabel ? (
+            <Badge
+              size="xs"
+              variant="outline"
+              color="gray"
+              data-testid={`redaccion-field-style-${field}`}
+            >
+              {typography.styleLabel}
+            </Badge>
+          ) : null}
+        </Group>
 
         {field === 'body' && editable && editor ? (
           <Button
