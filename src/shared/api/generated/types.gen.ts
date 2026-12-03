@@ -1823,6 +1823,20 @@ export type CanvasAdRead = {
 };
 
 /**
+ * CanvasEdit
+ */
+export type CanvasEdit = {
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Reservation Id
+     */
+    reservation_id: string;
+};
+
+/**
  * CanvasFrame
  */
 export type CanvasFrame = {
@@ -12195,6 +12209,56 @@ export type PlaceCanvasAssetResponses = {
 };
 
 export type PlaceCanvasAssetResponse = PlaceCanvasAssetResponses[keyof PlaceCanvasAssetResponses];
+
+export type DeleteCanvasPlacementData = {
+    body: CanvasEdit;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/placements/{placement_id}';
+};
+
+export type DeleteCanvasPlacementErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type DeleteCanvasPlacementError = DeleteCanvasPlacementErrors[keyof DeleteCanvasPlacementErrors];
+
+export type DeleteCanvasPlacementResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCanvasPlacementResponse = DeleteCanvasPlacementResponses[keyof DeleteCanvasPlacementResponses];
 
 export type UpdateCanvasPlacementData = {
     body: CanvasFrameUpdate;
