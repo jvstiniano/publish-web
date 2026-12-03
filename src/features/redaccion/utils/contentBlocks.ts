@@ -74,11 +74,31 @@ function sanitizeInlineNodes(rawContent: unknown): TipTapInlineNode[] | undefine
       const node: TipTapInlineNode = { type: 'text', text: candidate.text };
       // Preserve insertion/deletion track-change marks from server without inventing new metadata
       if (Array.isArray(candidate.marks)) {
-        const preservedMarks = candidate.marks.filter((mark): mark is TipTapMark => {
-          if (!mark || typeof mark !== 'object') return false;
-          const markType = (mark as Record<string, unknown>).type;
-          return markType === 'insertion' || markType === 'deletion';
-        });
+        const preservedMarks: TipTapMark[] = [];
+        for (const mark of candidate.marks) {
+          if (!mark || typeof mark !== 'object') continue;
+          const record = mark as Record<string, unknown>;
+          if (record.type !== 'insertion' && record.type !== 'deletion') continue;
+          const rawAttrs =
+            record.attrs && typeof record.attrs === 'object'
+              ? (record.attrs as Record<string, unknown>)
+              : null;
+          const cleanAttrs: Record<string, unknown> = {};
+          if (rawAttrs) {
+            if (typeof rawAttrs.id === 'string' && rawAttrs.id) cleanAttrs.id = rawAttrs.id;
+            if (typeof rawAttrs.user_id === 'number' && Number.isFinite(rawAttrs.user_id)) {
+              cleanAttrs.user_id = rawAttrs.user_id;
+            }
+            if (typeof rawAttrs.created_at === 'string' && rawAttrs.created_at) {
+              cleanAttrs.created_at = rawAttrs.created_at;
+            }
+          }
+          preservedMarks.push(
+            Object.keys(cleanAttrs).length > 0
+              ? { type: record.type, attrs: cleanAttrs }
+              : { type: record.type },
+          );
+        }
         if (preservedMarks.length > 0) {
           node.marks = preservedMarks;
         }

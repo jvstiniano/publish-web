@@ -23,19 +23,30 @@ import {
   IconCheck,
   IconCopy,
   IconDeviceFloppy,
+  IconEye,
+  IconEyeOff,
+  IconGitCompare,
+  IconHistory,
   IconLayout,
   IconLock,
   IconLockOpen,
+  IconMessage,
   IconRefresh,
   IconShieldOff,
   IconTypography,
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { CambiosPanel } from '@/features/redaccion/components/CambiosPanel';
 import { FieldTipTapEditor } from '@/features/redaccion/components/FieldTipTapEditor';
 import { FitBar } from '@/features/redaccion/components/FitBar';
+import { HistorialPanel } from '@/features/redaccion/components/HistorialPanel';
 import { MaquetaView } from '@/features/redaccion/components/MaquetaView';
+import { NotasPanel } from '@/features/redaccion/components/NotasPanel';
+import { SendToMenu } from '@/features/redaccion/components/SendToMenu';
 import { ARTICLE_FIELDS, type ArticleField } from '@/features/redaccion/constants';
+import { extractTrackChanges } from '@/features/redaccion/extensions/trackChanges';
+import '@/features/redaccion/redaccion.css';
 import { useArticlePlacements } from '@/features/redaccion/hooks/useArticlePlacements';
 import { useBrandTypography } from '@/features/redaccion/hooks/useBrandTypography';
 import {
@@ -65,8 +76,12 @@ import {
   saveLocalDraft,
   type LocalArticleDraft,
 } from '@/features/redaccion/utils/draftStorage';
+import type { AssetDetail } from '@/shared/api/generated';
 import {
+  listAnnotationsQueryKey,
   listBrandStatesOptions,
+  listTransitionsQueryKey,
+  listVersionsQueryKey,
   readAssetOptions,
   readAssetQueryKey,
   updateAssetMutation,
@@ -87,6 +102,7 @@ function formatTimeHHMM(iso: string): string {
 }
 
 export type RedaccionView = 'articulo' | 'maqueta';
+export type RedaccionSidePanel = 'cambios' | 'notas' | 'historial' | null;
 
 export interface RedaccionEditorPageProps {
   assetId: number;
@@ -126,6 +142,8 @@ export function RedaccionEditorPage({
     issueId: asset?.issue_id ?? null,
   });
   const canEdit = has('edit');
+  const canChangeForward = has('change_state_forward');
+  const canChangeBackward = has('change_state_backward');
 
   const statesQuery = useQuery({
     ...listBrandStatesOptions({
@@ -150,6 +168,7 @@ export function RedaccionEditorPage({
     onReleaseTab: tabLock.releaseEditingTab,
     heartbeatIntervalMs,
   });
+  const isSystemOrBrandAdmin = Boolean(claims?.adm || checkout.canAbortOtherLock);
 
   const serverBlocks = useMemo<ArticleContentBlocks | null>(() => {
     if (!asset) return null;
@@ -170,6 +189,8 @@ export function RedaccionEditorPage({
   const [abortModalOpened, setAbortModalOpened] = useState(false);
   const [activeView, setActiveView] = useState<RedaccionView>('articulo');
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
+  const [showTrackChanges, setShowTrackChanges] = useState(false);
+  const [activeSidePanel, setActiveSidePanel] = useState<RedaccionSidePanel>(null);
 
   const localBlocks = useMemo<ArticleContentBlocks | null>(() => {
     if (draftState && draftState.assetId === assetId) {
@@ -313,6 +334,12 @@ export function RedaccionEditorPage({
       }
       await queryClient.invalidateQueries({
         queryKey: readAssetQueryKey({ path: { asset_id: asset.id } }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: listAnnotationsQueryKey({ query: { asset_id: asset.id } }),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: listVersionsQueryKey({ path: { asset_id: asset.id } }),
       });
       return true;
     } catch (err) {
@@ -460,6 +487,83 @@ export function RedaccionEditorPage({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [checkout.canType, isDirty]);
 
+  const trackChanges = useMemo(() => extractTrackChanges(localBlocks), [localBlocks]);
+
+  const totalParagraphs = useMemo(() => {
+    if (!localBlocks) return 0;
+    let count = 0;
+    for (const field of ARTICLE_FIELDS) {
+      count += localBlocks[field]?.content?.length ?? 0;
+    }
+    return count;
+  }, [localBlocks]);
+
+  const handleJumpToField = useCallback((field: ArticleField) => {
+    setActiveView('articulo');
+    setShowTrackChanges(true);
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-testid="redaccion-field-${field}"]`);
+      if (el && typeof (el as HTMLElement).scrollIntoView === 'function') {
+        (el as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  }, []);
+
+  const handleVersionRestored = useCallback(
+    (restoredAsset: AssetDetail) => {
+      const normalized = normalizeArticleContentBlocks(
+        restoredAsset.content_blocks,
+        restoredAsset.plain_content,
+      );
+      setDraftState({ assetId: restoredAsset.id, blocks: normalized });
+      setLastAutosavedSnapshot(null);
+      setRecoverableDraft(null);
+      if (currentUserId !== null) {
+        void clearLocalDraft(restoredAsset.id, currentUserId);
+      }
+      notifications.show({
+        color: 'globo',
+        message: t('redaccion.historial.restoredNotice', {
+          major: restoredAsset.major_version,
+          minor: restoredAsset.minor_version,
+        }),
+      });
+    },
+    [currentUserId, t],
+  );
+
+  const handleStateChanged = useCallback(
+    (updatedAsset: AssetDetail) => {
+      const normalized = normalizeArticleContentBlocks(
+        updatedAsset.content_blocks,
+        updatedAsset.plain_content,
+      );
+      setDraftState({ assetId: updatedAsset.id, blocks: normalized });
+      setLastAutosavedSnapshot(null);
+      setRecoverableDraft(null);
+      if (currentUserId !== null) {
+        void clearLocalDraft(updatedAsset.id, currentUserId);
+      }
+      void queryClient.invalidateQueries({
+        queryKey: readAssetQueryKey({ path: { asset_id: updatedAsset.id } }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: listVersionsQueryKey({ path: { asset_id: updatedAsset.id } }),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: listTransitionsQueryKey({ path: { state_id: updatedAsset.state_id } }),
+      });
+      const nextStateName =
+        statesQuery.data?.find((st) => st.id === updatedAsset.state_id)?.name ??
+        `#${updatedAsset.state_id}`;
+      notifications.show({
+        color: 'globo',
+        message: t('redaccion.sendTo.successNotice', { state: nextStateName }),
+      });
+    },
+    [currentUserId, queryClient, statesQuery.data, t],
+  );
+
   const canImplicitCheckout = Boolean(
     asset &&
       asset.asset_type === 'article' &&
@@ -583,6 +687,17 @@ export function RedaccionEditorPage({
           {asset ? (
             <Group gap="xs" wrap="wrap" data-testid="redaccion-lock-status">
               {renderSaveIndicator()}
+
+              {asset.asset_type === 'article' ? (
+                <SendToMenu
+                  asset={asset}
+                  states={statesQuery.data ?? []}
+                  canChangeForward={canChangeForward}
+                  canChangeBackward={canChangeBackward}
+                  onSaveBeforeTransition={handleSave}
+                  onStateChanged={handleStateChanged}
+                />
+              ) : null}
 
               {!checkout.canType ? (
                 <Badge size="sm" variant="light" color="gray">
@@ -719,7 +834,7 @@ export function RedaccionEditorPage({
         style={{
           flex: 1,
           width: '100%',
-          maxWidth: activeView === 'maqueta' ? 1040 : 880,
+          maxWidth: activeSidePanel ? 1280 : activeView === 'maqueta' ? 1040 : 880,
           marginInline: 'auto',
         }}
       >
@@ -845,62 +960,177 @@ export function RedaccionEditorPage({
                   </Tabs.Tab>
                 </Tabs.List>
 
-                {activeView === 'articulo' && typography.hasApproximateTypography ? (
-                  <Badge
-                    size="xs"
-                    variant="light"
-                    color="sol"
-                    leftSection={<IconTypography size={12} />}
-                    data-testid="redaccion-approximate-typography"
+                <Group gap="xs" wrap="wrap">
+                  {activeView === 'articulo' && typography.hasApproximateTypography ? (
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      color="sol"
+                      leftSection={<IconTypography size={12} />}
+                      data-testid="redaccion-approximate-typography"
+                    >
+                      {t('redaccion.editor.approximateTypography')}
+                    </Badge>
+                  ) : null}
+
+                  {activeView === 'articulo' ? (
+                    <Button
+                      size="compact-xs"
+                      variant={showTrackChanges ? 'filled' : 'subtle'}
+                      color="conecta"
+                      leftSection={showTrackChanges ? <IconEyeOff size={13} /> : <IconEye size={13} />}
+                      onClick={() => setShowTrackChanges((prev) => !prev)}
+                      data-testid="redaccion-toggle-changes"
+                    >
+                      {showTrackChanges
+                        ? t('redaccion.cambios.hideAction')
+                        : t('redaccion.cambios.showAction')}
+                    </Button>
+                  ) : null}
+
+                  <Button
+                    size="compact-xs"
+                    variant={activeSidePanel === 'cambios' ? 'filled' : 'light'}
+                    color="conecta"
+                    leftSection={<IconGitCompare size={13} />}
+                    onClick={() =>
+                      setActiveSidePanel((prev) => (prev === 'cambios' ? null : 'cambios'))
+                    }
+                    data-testid="redaccion-panel-btn-cambios"
                   >
-                    {t('redaccion.editor.approximateTypography')}
-                  </Badge>
-                ) : null}
+                    {t('redaccion.cambios.panelTitle')}
+                    {trackChanges.length > 0 ? ` (${trackChanges.length})` : ''}
+                  </Button>
+
+                  <Button
+                    size="compact-xs"
+                    variant={activeSidePanel === 'notas' ? 'filled' : 'light'}
+                    color="conecta"
+                    leftSection={<IconMessage size={13} />}
+                    onClick={() =>
+                      setActiveSidePanel((prev) => (prev === 'notas' ? null : 'notas'))
+                    }
+                    data-testid="redaccion-panel-btn-notas"
+                  >
+                    {t('redaccion.notas.panelTitle')}
+                  </Button>
+
+                  <Button
+                    size="compact-xs"
+                    variant={activeSidePanel === 'historial' ? 'filled' : 'light'}
+                    color="conecta"
+                    leftSection={<IconHistory size={13} />}
+                    onClick={() =>
+                      setActiveSidePanel((prev) => (prev === 'historial' ? null : 'historial'))
+                    }
+                    data-testid="redaccion-panel-btn-historial"
+                  >
+                    {t('redaccion.historial.panelTitle')}
+                  </Button>
+                </Group>
               </Group>
 
-              <Tabs.Panel value="articulo">
-                <Paper
-                  p="xl"
-                  withBorder
-                  style={{
-                    backgroundColor: 'var(--mp-paper)',
-                    color: 'var(--mp-paper-ink)',
-                    borderColor: 'var(--mp-border)',
-                  }}
-                >
-                  <Stack gap="lg">
-                    {ARTICLE_FIELDS.map((field) => (
-                      <FieldTipTapEditor
-                        key={field}
-                        field={field}
-                        label={t(`redaccion.editor.fields.${field}`)}
-                        value={localBlocks[field]}
-                        editable={checkout.canType}
-                        canImplicitCheckout={canImplicitCheckout}
-                        typography={typography.fieldTypography[field]}
-                        onChange={handleFieldChange}
-                        onImplicitCheckout={handleImplicitCheckout}
-                      />
-                    ))}
-                  </Stack>
-                </Paper>
-              </Tabs.Panel>
+              <Group align="flex-start" gap="md" wrap="nowrap">
+                <Box style={{ flex: 1, minWidth: 0 }}>
+                  <Tabs.Panel value="articulo">
+                    <Paper
+                      p="xl"
+                      withBorder
+                      className="mp-redaccion-editor"
+                      data-show-changes={showTrackChanges ? 'true' : 'false'}
+                      style={{
+                        backgroundColor: 'var(--mp-paper)',
+                        color: 'var(--mp-paper-ink)',
+                        borderColor: 'var(--mp-border)',
+                      }}
+                    >
+                      <Stack gap="lg">
+                        {ARTICLE_FIELDS.map((field) => (
+                          <FieldTipTapEditor
+                            key={field}
+                            field={field}
+                            label={t(`redaccion.editor.fields.${field}`)}
+                            value={localBlocks[field]}
+                            editable={checkout.canType}
+                            canImplicitCheckout={canImplicitCheckout}
+                            typography={typography.fieldTypography[field]}
+                            onChange={handleFieldChange}
+                            onImplicitCheckout={handleImplicitCheckout}
+                          />
+                        ))}
+                      </Stack>
+                    </Paper>
+                  </Tabs.Panel>
 
-              <Tabs.Panel value="maqueta">
-                <MaquetaView
-                  pages={articlePlacements.pages}
-                  selectedPageId={activePageId}
-                  onSelectPage={setSelectedPageId}
-                  pagePlacements={selectedPagePlacements}
-                  pageImageUrl={maquetaPreview.pageImageUrl}
-                  pageDimensions={maquetaPreview.pageDimensions}
-                  framePreviews={maquetaPreview.framePreviews}
-                  isPageLoading={maquetaPreview.isPageLoading}
-                  isFramesLoading={maquetaPreview.isFramesLoading}
-                  isEngineUnavailable={maquetaPreview.isEngineUnavailable}
-                  onRefresh={maquetaPreview.refreshPagePreview}
-                />
-              </Tabs.Panel>
+                  <Tabs.Panel value="maqueta">
+                    <MaquetaView
+                      pages={articlePlacements.pages}
+                      selectedPageId={activePageId}
+                      onSelectPage={setSelectedPageId}
+                      pagePlacements={selectedPagePlacements}
+                      pageImageUrl={maquetaPreview.pageImageUrl}
+                      pageDimensions={maquetaPreview.pageDimensions}
+                      framePreviews={maquetaPreview.framePreviews}
+                      isPageLoading={maquetaPreview.isPageLoading}
+                      isFramesLoading={maquetaPreview.isFramesLoading}
+                      isEngineUnavailable={maquetaPreview.isEngineUnavailable}
+                      onRefresh={maquetaPreview.refreshPagePreview}
+                    />
+                  </Tabs.Panel>
+                </Box>
+
+                {activeSidePanel ? (
+                  <Paper
+                    p="md"
+                    withBorder
+                    data-testid="redaccion-side-panel"
+                    style={{
+                      width: 340,
+                      flexShrink: 0,
+                      backgroundColor: 'var(--mp-surface)',
+                      borderColor: 'var(--mp-border)',
+                    }}
+                  >
+                    <Group justify="space-between" align="center" mb="sm">
+                      <Text size="sm" fw={700}>
+                        {activeSidePanel === 'cambios'
+                          ? t('redaccion.cambios.panelTitle')
+                          : activeSidePanel === 'notas'
+                            ? t('redaccion.notas.panelTitle')
+                            : t('redaccion.historial.panelTitle')}
+                      </Text>
+                      <Button
+                        size="compact-xs"
+                        variant="subtle"
+                        onClick={() => setActiveSidePanel(null)}
+                      >
+                        ×
+                      </Button>
+                    </Group>
+
+                    {activeSidePanel === 'cambios' ? (
+                      <CambiosPanel
+                        changes={trackChanges}
+                        currentUserId={currentUserId}
+                        onJumpToField={handleJumpToField}
+                      />
+                    ) : activeSidePanel === 'notas' ? (
+                      <NotasPanel
+                        assetId={asset.id}
+                        currentUserId={currentUserId}
+                        isAdmin={isSystemOrBrandAdmin}
+                        totalParagraphs={totalParagraphs}
+                      />
+                    ) : (
+                      <HistorialPanel
+                        assetId={asset.id}
+                        canRestore={checkout.canType}
+                        onVersionRestored={handleVersionRestored}
+                      />
+                    )}
+                  </Paper>
+                ) : null}
+              </Group>
             </Tabs>
           ) : null}
         </Stack>

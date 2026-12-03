@@ -5,6 +5,11 @@ import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ArticleField } from '@/features/redaccion/constants';
+import {
+  AlwaysOnTrackChanges,
+  DeletionMark,
+  InsertionMark,
+} from '@/features/redaccion/extensions/trackChanges';
 import { normalizeFieldDoc, type TipTapDoc } from '@/features/redaccion/utils/contentBlocks';
 import type { ResolvedFieldTypography } from '@/features/redaccion/utils/typography';
 
@@ -73,6 +78,9 @@ export function FieldTipTapEditor({
         strike: false,
         underline: false,
       }),
+      InsertionMark,
+      DeletionMark,
+      AlwaysOnTrackChanges,
     ],
     content: value,
     editable,

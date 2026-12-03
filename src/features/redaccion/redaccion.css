@@ -1,0 +1,25 @@
+/* Track changes visibility styles (§4.7) */
+.mp-redaccion-editor[data-show-changes='false'] del[data-track-change='deletion'] {
+  display: none;
+}
+
+.mp-redaccion-editor[data-show-changes='false'] ins[data-track-change='insertion'] {
+  text-decoration: none;
+  background-color: transparent;
+  color: inherit;
+}
+
+.mp-redaccion-editor[data-show-changes='true'] ins[data-track-change='insertion'] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+  background-color: color-mix(in srgb, var(--mantine-color-globo-5) 20%, transparent);
+  border-radius: 2px;
+}
+
+.mp-redaccion-editor[data-show-changes='true'] del[data-track-change='deletion'] {
+  text-decoration: line-through;
+  background-color: color-mix(in srgb, var(--mantine-color-alerta-5) 18%, transparent);
+  opacity: 0.8;
+  border-radius: 2px;
+}
