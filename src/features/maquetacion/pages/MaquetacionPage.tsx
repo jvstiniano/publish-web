@@ -88,7 +88,7 @@ import {
   saveCanvas,
   updateCanvasPlacement,
 } from '@/shared/api/generated/sdk.gen';
-import { useLiveEvents } from '@/shared/api/liveEvents';
+import { subscribeLiveEvents, useLiveEvents } from '@/shared/api/liveEvents';
 import { normalizeProblem } from '@/shared/api/problem';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { useIsBrandAdmin, usePermissions } from '@/shared/permissions/usePermissions';
@@ -219,6 +219,8 @@ export function MaquetacionPage({
     onReleaseTab: tabLock.releaseEditingTab,
     renewIntervalMs,
   });
+
+  const canInteractEdit = reservation.canTriggerImplicitReserve;
 
   const undoRedo = useMaquetacionUndoRedo();
 
@@ -893,33 +895,212 @@ export function MaquetacionPage({
     setLiveStatusMessage('Geometría rehecha');
   }, [docQuery.data?.placements, persistDocument, persistPlacementPatch, undoRedo]);
 
-  // Keyboard shortcuts: Zoom + Undo/Redo
+  // Live SSE event reactions (§4.8)
   useEffect(() => {
+    const unsubscribe = subscribeLiveEvents(({ event, data }) => {
+      if (event === 'page.changed') {
+        if (!reservation.hasActiveReservation) {
+          void reloadPageQueries();
+        }
+        return;
+      }
+
+      if (event === 'placement.changed') {
+        void Promise.all([
+          invalidateQueryById(queryClient, 'readPageDocument'),
+          invalidateQueryById(queryClient, 'readCanvasLinkedAssets'),
+          invalidateQueryById(queryClient, 'readCanvas'),
+        ]);
+        return;
+      }
+
+      if (event === 'asset.content_changed') {
+        const payload = (data ?? {}) as Record<string, unknown>;
+        const changedAssetId =
+          typeof payload.asset_id === 'number'
+            ? payload.asset_id
+            : typeof payload.id === 'number'
+              ? payload.id
+              : null;
+        const placedIds = new Set(
+          (docQuery.data?.placements ?? [])
+            .map((p) => p.placed_asset_id)
+            .filter((id): id is number => typeof id === 'number'),
+        );
+        if (changedAssetId != null && placedIds.has(changedAssetId)) {
+          previewsAndFit.refreshAsset(changedAssetId);
+          void invalidateQueryById(queryClient, 'readCanvasLinkedAssets');
+        }
+        return;
+      }
+
+      if (event === 'print_output.stale') {
+        void invalidateQueryById(queryClient, 'listPrintOutputs');
+      }
+    });
+    return unsubscribe;
+  }, [
+    docQuery.data?.placements,
+    previewsAndFit,
+    queryClient,
+    reloadPageQueries,
+    reservation.hasActiveReservation,
+  ]);
+
+  // Keyboard shortcuts: InDesign tools, Ctrl+D, Arrows (1/5 mm), Delete, Zoom, Undo/Redo (§7)
+  useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey)) return;
-      if (event.key === '+' || event.key === '=') {
+      const mod = event.ctrlKey || event.metaKey;
+
+      if (mod) {
+        if (event.key === '+' || event.key === '=') {
+          event.preventDefault();
+          handleZoomIn();
+        } else if (event.key === '-') {
+          event.preventDefault();
+          handleZoomOut();
+        } else if (event.key === '0') {
+          event.preventDefault();
+          handleFitZoom();
+        } else if (event.key === '1') {
+          event.preventDefault();
+          handleZoomReset();
+        } else if (event.key.toLowerCase() === 'd') {
+          event.preventDefault();
+          setActivePanel('content');
+          setLiveStatusMessage('Panel Contenido abierto');
+        } else if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+          event.preventDefault();
+          void handleUndo();
+        } else if (event.key.toLowerCase() === 'z' && event.shiftKey) {
+          event.preventDefault();
+          void handleRedo();
+        }
+        return;
+      }
+
+      if (isEditableTarget(event.target)) return;
+
+      const lower = event.key.toLowerCase();
+      if (lower === 'v') {
+        setActiveTool('select');
+        setLiveStatusMessage('Herramienta Selección');
+        return;
+      }
+      if (lower === 'a') {
+        setActiveTool('direct_select');
+        setLiveStatusMessage('Herramienta Selección directa');
+        return;
+      }
+      if (lower === 't') {
+        setActiveTool('text');
+        setLiveStatusMessage('Herramienta Texto');
+        return;
+      }
+      if (event.key === '\\' && canInteractEdit) {
+        setActiveTool('rule');
+        setLiveStatusMessage('Herramienta Filete');
+        return;
+      }
+      if (lower === 'f' && canInteractEdit) {
+        setActiveTool('box');
+        setLiveStatusMessage('Herramienta Recuadro');
+        return;
+      }
+      if (event.key === 'Escape') {
+        setLinkingFromPlacementId(null);
+        setSelected(null);
+        return;
+      }
+
+      if (!canInteractEdit || !selected) return;
+
+      // Delete / Backspace removes selected placement, frame, or exclusion (§7)
+      if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
-        handleZoomIn();
-      } else if (event.key === '-') {
+        if (selected.kind === 'placement') {
+          const p = docQuery.data?.placements.find((item) => item.id === selected.id);
+          if (p && p.placement_type !== 'ad_slot' && !p.ad_booking_id) {
+            void handleDeletePlacement(p);
+          }
+        } else if (selected.kind === 'frame') {
+          handleDeleteFrame(selected.id);
+        } else if (selected.kind === 'exclusion') {
+          handleDeleteExclusion(selected.id);
+        }
+        return;
+      }
+
+      // Arrow keys: nudge 1 mm, Shift+Arrow: nudge 5 mm (§7)
+      if (
+        event.key === 'ArrowLeft' ||
+        event.key === 'ArrowRight' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'ArrowDown'
+      ) {
         event.preventDefault();
-        handleZoomOut();
-      } else if (event.key === '0') {
-        event.preventDefault();
-        handleFitZoom();
-      } else if (event.key === '1') {
-        event.preventDefault();
-        handleZoomReset();
-      } else if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
-        event.preventDefault();
-        void handleUndo();
-      } else if (event.key.toLowerCase() === 'z' && event.shiftKey) {
-        event.preventDefault();
-        void handleRedo();
+        const step = event.shiftKey ? 5 : 1;
+        const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+        const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
+
+        if (selected.kind === 'placement') {
+          const p = docQuery.data?.placements.find((item) => item.id === selected.id);
+          if (p && p.placement_type !== 'ad_slot' && !p.ad_booking_id) {
+            void handleMovePlacementCommit(p, {
+              left: Math.round((p.pos_left + dx) * 100) / 100,
+              top: Math.round((p.pos_top + dy) * 100) / 100,
+              width: p.width,
+              height: p.height,
+            });
+          }
+        } else if (selected.kind === 'frame') {
+          const f = effectiveDocState.frames.find((item) => item.id === selected.id);
+          if (f) {
+            handleUpdateFrame({
+              ...f,
+              left: Math.round((f.left + dx) * 100) / 100,
+              top: Math.round((f.top + dy) * 100) / 100,
+            });
+          }
+        } else if (selected.kind === 'exclusion') {
+          const excl = effectiveDocState.exclusions.find((item) => item.id === selected.id);
+          if (excl) {
+            handleUpdateExclusion({
+              ...excl,
+              left: Math.round((excl.left + dx) * 100) / 100,
+              top: Math.round((excl.top + dy) * 100) / 100,
+            });
+          }
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleFitZoom, handleRedo, handleUndo, handleZoomIn, handleZoomOut, handleZoomReset]);
+  }, [
+    canInteractEdit,
+    docQuery.data?.placements,
+    effectiveDocState.exclusions,
+    effectiveDocState.frames,
+    handleDeleteExclusion,
+    handleDeleteFrame,
+    handleDeletePlacement,
+    handleFitZoom,
+    handleMovePlacementCommit,
+    handleRedo,
+    handleUndo,
+    handleUpdateExclusion,
+    handleUpdateFrame,
+    handleZoomIn,
+    handleZoomOut,
+    handleZoomReset,
+    selected,
+  ]);
 
   const selectedPlacement = useMemo(() => {
     if (selected?.kind !== 'placement') return null;
@@ -983,7 +1164,6 @@ export function MaquetacionPage({
     );
   }
 
-  const canInteractEdit = reservation.canTriggerImplicitReserve;
   const isDraftEmpty = isCanvasDraftEmptyForTemplate(canvasQuery.data);
 
   return (
