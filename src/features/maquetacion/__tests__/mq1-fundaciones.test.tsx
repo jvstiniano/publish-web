@@ -133,7 +133,11 @@ afterAll(() => server.close());
 
 beforeEach(() => {
   configureApiClient(API_BASE);
-  sessionStore.setTokens({ access_token: makeJwt(), refresh_token: 'refresh-token' });
+  sessionStore.setTokens({
+    access_token: makeJwt(),
+    refresh_token: 'refresh-token',
+    expires_in: 900,
+  });
 
   server.use(
     http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () => HttpResponse.json(sampleCanvas)),

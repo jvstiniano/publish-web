@@ -6,13 +6,14 @@ import {
   Center,
   Group,
   Loader,
-  NumberInput,
   Stack,
   Tabs,
   Text,
   Tooltip,
 } from '@mantine/core';
 import {
+  IconArrowBackUp,
+  IconArrowForwardUp,
   IconArrowLeft,
   IconGridDots,
   IconLock,
@@ -29,22 +30,36 @@ import {
   MaquetacionCanvas,
   type SelectedCanvasTarget,
 } from '@/features/maquetacion/components/MaquetacionCanvas';
+import { MaquetacionInspectorPanel } from '@/features/maquetacion/components/MaquetacionInspectorPanel';
+import { MaquetacionTemplatesPanel } from '@/features/maquetacion/components/MaquetacionTemplatesPanel';
 import { MaquetacionToolbar } from '@/features/maquetacion/components/MaquetacionToolbar';
 import {
   clampZoom,
+  MAQUETACION_DRAFT_DEBOUNCE_MS,
   ZOOM_STEP,
   type MaquetacionPanelTab,
   type MaquetacionTool,
 } from '@/features/maquetacion/constants';
 import { useMaquetacionReservation } from '@/features/maquetacion/hooks/useMaquetacionReservation';
 import { useMaquetacionTabLock } from '@/features/maquetacion/hooks/useMaquetacionTabLock';
+import { useMaquetacionUndoRedo } from '@/features/maquetacion/hooks/useMaquetacionUndoRedo';
 import {
   computeFitZoom,
   parseBrandGrid,
   type RectMm,
 } from '@/features/maquetacion/utils/canvasGeometry';
+import {
+  buildCanvasSaveState,
+  createDefaultExclusion,
+  createDefaultFrame,
+  formatFolioPreview,
+  isCanvasDraftEmptyForTemplate,
+  linkPlacementsInChains,
+  parseCanvasDocument,
+  type CanvasDocumentV1,
+} from '@/features/maquetacion/utils/documentState';
 import '@/features/maquetacion/maquetacion.css';
-import type { DocumentPlacement } from '@/shared/api/generated';
+import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
 import {
   readBrandOptions,
   readCanvasAdsOptions,
@@ -53,8 +68,15 @@ import {
   readPageDocumentOptions,
   readPageOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
+import {
+  applyCanvasTemplate,
+  deleteCanvasPlacement,
+  saveCanvas,
+  updateCanvasPlacement,
+} from '@/shared/api/generated/sdk.gen';
 import { useLiveEvents } from '@/shared/api/liveEvents';
 import { normalizeProblem } from '@/shared/api/problem';
+import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { useIsBrandAdmin, usePermissions } from '@/shared/permissions/usePermissions';
 
 export interface MaquetacionPageProps {
@@ -67,6 +89,8 @@ export interface MaquetacionPageProps {
   enableLiveEvents?: boolean;
   /** Override reservation renewal interval (ms) for tests. */
   renewIntervalMs?: number;
+  /** Override 1 s document save debounce (ms) for tests. */
+  draftDebounceMs?: number;
 }
 
 /**
@@ -80,10 +104,12 @@ export function MaquetacionPage({
   onOpenInRedaccion,
   enableLiveEvents = true,
   renewIntervalMs,
+  draftDebounceMs = MAQUETACION_DRAFT_DEBOUNCE_MS,
 }: MaquetacionPageProps) {
   const queryClient = useQueryClient();
   const sharedCtx = useContext(EditorialContext);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
 
   const effectiveIssueId = issueId ?? sharedCtx?.issueId ?? null;
 
@@ -155,14 +181,147 @@ export function MaquetacionPage({
     renewIntervalMs,
   });
 
+  const undoRedo = useMaquetacionUndoRedo();
+
   const [activeTool, setActiveTool] = useState<MaquetacionTool>('select');
   const [activePanel, setActivePanel] = useState<MaquetacionPanelTab>('inspector');
   const [zoom, setZoom] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [snapToGrid, setSnapToGrid] = useState<boolean>(true);
   const [selected, setSelected] = useState<SelectedCanvasTarget>(null);
+  const [linkingFromPlacementId, setLinkingFromPlacementId] = useState<number | null>(null);
   const [liveStatusMessage, setLiveStatusMessage] = useState<string>('');
   const [unsavedLocalChanges, setUnsavedLocalChanges] = useState<string | null>(null);
+  const [conflictNotice, setConflictNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isSavingDoc, setIsSavingDoc] = useState<boolean>(false);
+  const [isApplyingTemplate, setIsApplyingTemplate] = useState<boolean>(false);
+
+  // Local editable v1 document synced from server
+  const serverDoc = useMemo(
+    () => parseCanvasDocument(canvasQuery.data, docQuery.data),
+    [canvasQuery.data, docQuery.data],
+  );
+  const [localDoc, setLocalDoc] = useState<CanvasDocumentV1 | null>(null);
+  const effectiveDocState = localDoc ?? serverDoc;
+
+  const revisionRef = useRef<string>('');
+  useEffect(() => {
+    const rev = canvasQuery.data?.revision ?? docQuery.data?.revision ?? '';
+    if (rev) {
+      revisionRef.current = rev;
+    }
+  }, [canvasQuery.data?.revision, docQuery.data?.revision]);
+
+  // Reset local override when server data updates cleanly
+  useEffect(() => {
+    setLocalDoc(null);
+  }, [canvasQuery.data?.revision, docQuery.data?.revision]);
+
+  const reloadPageQueries = useCallback(async () => {
+    await Promise.all([
+      invalidateQueryById(queryClient, 'readCanvas'),
+      invalidateQueryById(queryClient, 'readPageDocument'),
+      invalidateQueryById(queryClient, 'readCanvasLinkedAssets'),
+      invalidateQueryById(queryClient, 'readCanvasAds'),
+    ]);
+  }, [queryClient]);
+
+  const handleConcurrencyConflict = useCallback(
+    (fromUndo = false) => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      if (fromUndo) {
+        undoRedo.clear();
+      }
+      setLocalDoc(null);
+      setConflictNotice('La página cambió en otra sesión');
+      setLiveStatusMessage('Conflicto de edición: la página cambió en otra sesión.');
+      void reloadPageQueries();
+    },
+    [reloadPageQueries, undoRedo],
+  );
+
+  // Flush document v1 to PUT /issue-pages/{id}/layout/canvas (§4.3)
+  const persistDocument = useCallback(
+    async (docToSave: CanvasDocumentV1, fromUndo = false) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      setIsSavingDoc(true);
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const result = await saveCanvas({
+          path: { page_id: pageId },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+            web_canvas_state: buildCanvasSaveState(docToSave),
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in result && result.error !== undefined) {
+          const problem = normalizeProblem(result.error, result.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(fromUndo);
+            return;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+
+        if (result.data?.revision) {
+          revisionRef.current = result.data.revision;
+        }
+        setUnsavedLocalChanges(null);
+        setLiveStatusMessage('Documento guardado');
+        await reloadPageQueries();
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        if (problem.status === 409) {
+          handleConcurrencyConflict(fromUndo);
+        } else {
+          setActionError(problem.detail ?? problem.title);
+        }
+      } finally {
+        setIsSavingDoc(false);
+      }
+    },
+    [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
+  );
+
+  const scheduleDocumentSave = useCallback(
+    (nextDoc: CanvasDocumentV1, pushUndoFrom?: CanvasDocumentV1) => {
+      if (pushUndoFrom) {
+        undoRedo.push({ kind: 'document', before: pushUndoFrom, after: nextDoc });
+      }
+      setLocalDoc(nextDoc);
+      setUnsavedLocalChanges(JSON.stringify(buildCanvasSaveState(nextDoc)));
+
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null;
+        void persistDocument(nextDoc, false);
+      }, draftDebounceMs);
+    },
+    [draftDebounceMs, persistDocument, undoRedo],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
 
   const pageWidthMm = canvasQuery.data?.width ?? docQuery.data?.width ?? pageQuery.data?.width ?? 280;
   const pageHeightMm =
@@ -214,7 +373,374 @@ export function MaquetacionPage({
     setLiveStatusMessage('Zoom 100 %');
   }, []);
 
-  // Zoom keyboard shortcuts: Ctrl+, Ctrl-, Ctrl+0, Ctrl+1 (§4.2)
+  // Placement PATCH helper (§4.3)
+  const persistPlacementPatch = useCallback(
+    async (
+      placement: DocumentPlacement,
+      patch: {
+        pos_left?: number;
+        pos_top?: number;
+        width?: number;
+        height?: number;
+        columns_count?: number;
+        gutter_mm?: number | null;
+        style_role?: string | null;
+        style_variant?: string | null;
+        content_dx?: number;
+        content_dy?: number;
+        scale_x?: number;
+        scale_y?: number;
+      },
+      fromUndo = false,
+    ): Promise<boolean> => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return false;
+      const rev = revisionRef.current;
+      if (!rev) return false;
+
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const result = await updateCanvasPlacement({
+          path: { page_id: pageId, placement_id: placement.id },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+            updated_at: placement.updated_at,
+            ...patch,
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in result && result.error !== undefined) {
+          const problem = normalizeProblem(result.error, result.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(fromUndo);
+            return false;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return false;
+        }
+
+        await reloadPageQueries();
+        return true;
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        if (problem.status === 409) {
+          handleConcurrencyConflict(fromUndo);
+        } else {
+          setActionError(problem.detail ?? problem.title);
+        }
+        return false;
+      }
+    },
+    [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
+  );
+
+  // Move/resize placement commit (pushes to Undo stack per MQ-D2)
+  const handleMovePlacementCommit = useCallback(
+    async (placement: DocumentPlacement, nextRect: RectMm) => {
+      const beforeRect: RectMm = {
+        left: placement.pos_left,
+        top: placement.pos_top,
+        width: placement.width,
+        height: placement.height,
+      };
+      setUnsavedLocalChanges(JSON.stringify({ placement_id: placement.id, ...nextRect }));
+      const ok = await persistPlacementPatch(placement, {
+        pos_left: nextRect.left,
+        pos_top: nextRect.top,
+        width: nextRect.width,
+        height: nextRect.height,
+      });
+      if (ok) {
+        undoRedo.push({
+          kind: 'placement_geometry',
+          placementId: placement.id,
+          before: beforeRect,
+          after: nextRect,
+        });
+        setUnsavedLocalChanges(null);
+        setLiveStatusMessage(
+          `Caja #${placement.id} movida a (${nextRect.left} mm, ${nextRect.top} mm)`,
+        );
+      }
+    },
+    [persistPlacementPatch, undoRedo],
+  );
+
+  // Delete placement using MB1 endpoint (not undoable per MQ-D2)
+  const handleDeletePlacement = useCallback(
+    async (placement: DocumentPlacement) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const result = await deleteCanvasPlacement({
+          path: { page_id: pageId, placement_id: placement.id },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in result && result.error !== undefined) {
+          const problem = normalizeProblem(result.error, result.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(false);
+            return;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+
+        setSelected(null);
+        setLiveStatusMessage(`Caja #${placement.id} quitada de la página`);
+        await reloadPageQueries();
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        if (problem.status === 409) {
+          handleConcurrencyConflict(false);
+        } else {
+          setActionError(problem.detail ?? problem.title);
+        }
+      }
+    },
+    [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
+  );
+
+  // Apply template (§3, MQ2)
+  const handleApplyTemplate = useCallback(
+    async (templateId: number) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      setIsApplyingTemplate(true);
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const result = await applyCanvasTemplate({
+          path: { page_id: pageId },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+            template_id: templateId,
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in result && result.error !== undefined) {
+          const problem = normalizeProblem(result.error, result.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(false);
+            return;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+
+        if (result.data?.revision) {
+          revisionRef.current = result.data.revision;
+        }
+        setLiveStatusMessage('Plantilla aplicada a la página');
+        await reloadPageQueries();
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        if (problem.status === 409) {
+          handleConcurrencyConflict(false);
+        } else {
+          setActionError(problem.detail ?? problem.title);
+        }
+      } finally {
+        setIsApplyingTemplate(false);
+      }
+    },
+    [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
+  );
+
+  // Create frame (rule/box/folio) or exclusion on canvas click
+  const handleCreateAtPoint = useCallback(
+    async (tool: 'rule' | 'box' | 'folio' | 'exclusion', xMm: number, yMm: number) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+
+      const before = effectiveDocState;
+      if (tool === 'exclusion') {
+        const excl = createDefaultExclusion(xMm, yMm);
+        const next: CanvasDocumentV1 = {
+          ...before,
+          exclusions: [...before.exclusions, excl],
+        };
+        scheduleDocumentSave(next, before);
+        setSelected({ kind: 'exclusion', id: excl.id });
+        setActiveTool('select');
+        setLiveStatusMessage('Exclusión de texto añadida');
+        return;
+      }
+
+      const nextZ =
+        Math.max(
+          0,
+          ...before.frames.map((f) => f.z ?? 0),
+          ...(docQuery.data?.z_order.map((z) => z.z) ?? []),
+        ) + 1;
+      const frame = createDefaultFrame(tool, xMm, yMm, nextZ, pageWidthMm);
+      const next: CanvasDocumentV1 = {
+        ...before,
+        frames: [...before.frames, frame],
+      };
+      scheduleDocumentSave(next, before);
+      setSelected({ kind: 'frame', id: frame.id });
+      setActiveTool('select');
+      setLiveStatusMessage(`Marco ${tool} añadido`);
+    },
+    [docQuery.data?.z_order, effectiveDocState, pageWidthMm, reservation, scheduleDocumentSave],
+  );
+
+  // Frame update / move / delete
+  const handleUpdateFrame = useCallback(
+    (updated: CanvasFrame) => {
+      const before = effectiveDocState;
+      const next: CanvasDocumentV1 = {
+        ...before,
+        frames: before.frames.map((f) => (f.id === updated.id ? updated : f)),
+      };
+      scheduleDocumentSave(next, before);
+    },
+    [effectiveDocState, scheduleDocumentSave],
+  );
+
+  const handleDeleteFrame = useCallback(
+    (frameId: string) => {
+      const before = effectiveDocState;
+      const next: CanvasDocumentV1 = {
+        ...before,
+        frames: before.frames.filter((f) => f.id !== frameId),
+      };
+      scheduleDocumentSave(next, before);
+      setSelected(null);
+      setLiveStatusMessage('Marco eliminado');
+    },
+    [effectiveDocState, scheduleDocumentSave],
+  );
+
+  // Exclusion update / move / delete
+  const handleUpdateExclusion = useCallback(
+    (updated: Exclusion) => {
+      const before = effectiveDocState;
+      const next: CanvasDocumentV1 = {
+        ...before,
+        exclusions: before.exclusions.map((e) => (e.id === updated.id ? updated : e)),
+      };
+      scheduleDocumentSave(next, before);
+    },
+    [effectiveDocState, scheduleDocumentSave],
+  );
+
+  const handleDeleteExclusion = useCallback(
+    (exclusionId: string) => {
+      const before = effectiveDocState;
+      const next: CanvasDocumentV1 = {
+        ...before,
+        exclusions: before.exclusions.filter((e) => e.id !== exclusionId),
+      };
+      scheduleDocumentSave(next, before);
+      setSelected(null);
+      setLiveStatusMessage('Exclusión eliminada');
+    },
+    [effectiveDocState, scheduleDocumentSave],
+  );
+
+  // Text chain linking (§4.4)
+  const handleChainPortClick = useCallback(
+    (target: DocumentPlacement) => {
+      if (!linkingFromPlacementId) {
+        setLinkingFromPlacementId(target.id);
+        setLiveStatusMessage(
+          `Enlazando desde caja #${target.id}: haz clic en otra caja del mismo artículo.`,
+        );
+        return;
+      }
+
+      if (linkingFromPlacementId === target.id) {
+        setLinkingFromPlacementId(null);
+        return;
+      }
+
+      const source = docQuery.data?.placements.find((p) => p.id === linkingFromPlacementId);
+      if (!source || !source.placed_asset_id || source.placed_asset_id !== target.placed_asset_id) {
+        setActionError('Solo se pueden enlazar cajas que pertenezcan al mismo artículo.');
+        setLinkingFromPlacementId(null);
+        return;
+      }
+
+      const before = effectiveDocState;
+      const nextChains = linkPlacementsInChains(before.chains, source.id, target.id);
+      const next: CanvasDocumentV1 = { ...before, chains: nextChains };
+      setLinkingFromPlacementId(null);
+      scheduleDocumentSave(next, before);
+      setLiveStatusMessage(`Cajas #${source.id} y #${target.id} enlazadas`);
+    },
+    [docQuery.data?.placements, effectiveDocState, linkingFromPlacementId, scheduleDocumentSave],
+  );
+
+  // Undo / Redo execution (MQ-D2)
+  const handleUndo = useCallback(async () => {
+    const entry = undoRedo.popUndo();
+    if (!entry) return;
+    if (entry.kind === 'document') {
+      setLocalDoc(entry.before);
+      await persistDocument(entry.before, true);
+      setLiveStatusMessage('Cambio deshecho');
+      return;
+    }
+    const placement = docQuery.data?.placements.find((p) => p.id === entry.placementId);
+    if (!placement) return;
+    await persistPlacementPatch(
+      placement,
+      {
+        pos_left: entry.before.left,
+        pos_top: entry.before.top,
+        width: entry.before.width,
+        height: entry.before.height,
+      },
+      true,
+    );
+    setLiveStatusMessage('Geometría deshecha');
+  }, [docQuery.data?.placements, persistDocument, persistPlacementPatch, undoRedo]);
+
+  const handleRedo = useCallback(async () => {
+    const entry = undoRedo.popRedo();
+    if (!entry) return;
+    if (entry.kind === 'document') {
+      setLocalDoc(entry.after);
+      await persistDocument(entry.after, true);
+      setLiveStatusMessage('Cambio rehecho');
+      return;
+    }
+    const placement = docQuery.data?.placements.find((p) => p.id === entry.placementId);
+    if (!placement) return;
+    await persistPlacementPatch(
+      placement,
+      {
+        pos_left: entry.after.left,
+        pos_top: entry.after.top,
+        width: entry.after.width,
+        height: entry.after.height,
+      },
+      true,
+    );
+    setLiveStatusMessage('Geometría rehecha');
+  }, [docQuery.data?.placements, persistDocument, persistPlacementPatch, undoRedo]);
+
+  // Keyboard shortcuts: Zoom + Undo/Redo
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
@@ -230,40 +756,47 @@ export function MaquetacionPage({
       } else if (event.key === '1') {
         event.preventDefault();
         handleZoomReset();
+      } else if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+        event.preventDefault();
+        void handleUndo();
+      } else if (event.key.toLowerCase() === 'z' && event.shiftKey) {
+        event.preventDefault();
+        void handleRedo();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleFitZoom, handleZoomIn, handleZoomOut, handleZoomReset]);
-
-  // Implicit reservation on first edit (§4.1.3)
-  const handleMovePlacementCommit = useCallback(
-    async (placement: DocumentPlacement, nextRect: RectMm) => {
-      const activeRes = await reservation.ensureReservation();
-      if (!activeRes) return;
-      setUnsavedLocalChanges(
-        JSON.stringify({
-          placement_id: placement.id,
-          pos_left: nextRect.left,
-          pos_top: nextRect.top,
-          width: nextRect.width,
-          height: nextRect.height,
-        }),
-      );
-      setLiveStatusMessage(
-        `Caja #${placement.id} movida a (${nextRect.left} mm, ${nextRect.top} mm)`,
-      );
-    },
-    [reservation],
-  );
+  }, [handleFitZoom, handleRedo, handleUndo, handleZoomIn, handleZoomOut, handleZoomReset]);
 
   const selectedPlacement = useMemo(() => {
     if (selected?.kind !== 'placement') return null;
     return docQuery.data?.placements.find((p) => p.id === selected.id) ?? null;
   }, [docQuery.data?.placements, selected]);
 
+  const selectedFrame = useMemo(() => {
+    if (selected?.kind !== 'frame') return null;
+    return effectiveDocState.frames.find((f) => f.id === selected.id) ?? null;
+  }, [effectiveDocState.frames, selected]);
+
+  const selectedExclusion = useMemo(() => {
+    if (selected?.kind !== 'exclusion') return null;
+    return effectiveDocState.exclusions.find((e) => e.id === selected.id) ?? null;
+  }, [effectiveDocState.exclusions, selected]);
+
   const pageNumberLabel =
     docQuery.data?.page_number ?? pageQuery.data?.page_number ?? String(pageId);
+  const pageOrder = docQuery.data?.page_order ?? pageQuery.data?.page_order ?? pageId;
+
+  const folioPreview = useMemo(
+    () =>
+      formatFolioPreview(
+        pageNumberLabel,
+        pageOrder,
+        issueQuery.data?.publication_date,
+        brandQuery.data?.name,
+      ),
+    [brandQuery.data?.name, issueQuery.data?.publication_date, pageNumberLabel, pageOrder],
+  );
 
   const isLoading = canvasQuery.isLoading || docQuery.isLoading;
 
@@ -298,6 +831,7 @@ export function MaquetacionPage({
   }
 
   const canInteractEdit = reservation.canTriggerImplicitReserve;
+  const isDraftEmpty = isCanvasDraftEmptyForTemplate(canvasQuery.data);
 
   return (
     <div className="mq-shell" data-testid="maquetacion-page">
@@ -321,6 +855,11 @@ export function MaquetacionPage({
           <Badge size="xs" variant="light" color="gray">
             {pageWidthMm}×{pageHeightMm} mm
           </Badge>
+          {isSavingDoc && (
+            <Badge size="xs" variant="light" color="cielo" data-testid="mq-saving-badge">
+              Guardando…
+            </Badge>
+          )}
         </Group>
 
         {/* Reservation bar (§4.1.2) */}
@@ -369,7 +908,8 @@ export function MaquetacionPage({
               leftSection={<IconLock size={12} />}
               data-testid="mq-reserved-by-other"
             >
-              Reservada por {reservation.holderInfo.holderName ?? `usuario #${reservation.holderInfo.holderId ?? '?'}`}
+              Reservada por{' '}
+              {reservation.holderInfo.holderName ?? `usuario #${reservation.holderInfo.holderId ?? '?'}`}
               {reservation.holderInfo.expiresAt
                 ? ` hasta ${new Date(reservation.holderInfo.expiresAt).toLocaleTimeString()}`
                 : ''}
@@ -400,8 +940,32 @@ export function MaquetacionPage({
           )}
         </Group>
 
-        {/* Zoom & Grid controls */}
+        {/* Undo/Redo, Zoom & Grid controls */}
         <Group gap={4} wrap="nowrap">
+          <Tooltip label="Deshacer (Ctrl+Z)">
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              aria-label="Deshacer"
+              disabled={!undoRedo.canUndo || !canInteractEdit}
+              onClick={() => void handleUndo()}
+              data-testid="mq-undo-btn"
+            >
+              <IconArrowBackUp size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label="Rehacer (Ctrl+Mayús+Z)">
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              aria-label="Rehacer"
+              disabled={!undoRedo.canRedo || !canInteractEdit}
+              onClick={() => void handleRedo()}
+              data-testid="mq-redo-btn"
+            >
+              <IconArrowForwardUp size={16} />
+            </ActionIcon>
+          </Tooltip>
           <Tooltip label="Mostrar u ocultar retícula">
             <ActionIcon
               size="sm"
@@ -470,6 +1034,32 @@ export function MaquetacionPage({
         </Group>
       </header>
 
+      {/* Concurrency conflict notice (§4.3) */}
+      {conflictNotice && (
+        <Alert
+          color="alerta"
+          radius={0}
+          withCloseButton
+          onClose={() => setConflictNotice(null)}
+          data-testid="mq-conflict-alert"
+        >
+          {conflictNotice}
+        </Alert>
+      )}
+
+      {/* Action error banner (§5) */}
+      {actionError && (
+        <Alert
+          color="alerta"
+          radius={0}
+          withCloseButton
+          onClose={() => setActionError(null)}
+          data-testid="mq-error-alert"
+        >
+          {actionError}
+        </Alert>
+      )}
+
       {/* Renewal failure banner preserving unsaved changes (§4.1.3) */}
       {reservation.status === 'lost_on_renewal' && (
         <Alert
@@ -489,13 +1079,7 @@ export function MaquetacionPage({
               </Text>
             )}
             <Group gap="xs">
-              <Button
-                size="xs"
-                variant="light"
-                onClick={() => {
-                  void queryClient.invalidateQueries();
-                }}
-              >
+              <Button size="xs" variant="light" onClick={() => void reloadPageQueries()}>
                 Recargar página
               </Button>
             </Group>
@@ -525,11 +1109,37 @@ export function MaquetacionPage({
             smartGuidesEnabled
             activeTool={activeTool}
             document={docQuery.data ?? null}
+            framesOverride={effectiveDocState.frames}
+            exclusionsOverride={effectiveDocState.exclusions}
+            slots={effectiveDocState.slots}
             ads={adsQuery.data ?? []}
             selected={selected}
             canEdit={canInteractEdit}
+            folioPreviewText={folioPreview.text}
+            folioParity={folioPreview.parity}
+            linkingFromPlacementId={linkingFromPlacementId}
             onSelect={setSelected}
             onMovePlacementCommit={(p, rect) => void handleMovePlacementCommit(p, rect)}
+            onMoveFrameCommit={(frame, rect) =>
+              handleUpdateFrame({
+                ...frame,
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                height: rect.height,
+              })
+            }
+            onMoveExclusionCommit={(excl, rect) =>
+              handleUpdateExclusion({
+                ...excl,
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                height: rect.height,
+              })
+            }
+            onCreateAtPoint={(tool, xMm, yMm) => void handleCreateAtPoint(tool, xMm, yMm)}
+            onChainPortClick={handleChainPortClick}
             onDoubleClickPlacement={(p) => {
               if (activeTool === 'text' && p.placed_asset_id && onOpenInRedaccion) {
                 onOpenInRedaccion(p.placed_asset_id);
@@ -568,84 +1178,42 @@ export function MaquetacionPage({
 
           <div className="mq-panel-body">
             {activePanel === 'inspector' && (
-              <Stack gap="xs">
-                <Text fw={600} size="sm">
-                  Propiedades (mm)
-                </Text>
-                {selectedPlacement ? (
-                  <Stack gap="xs" data-testid="mq-placement-inspector">
-                    <Text size="xs" c="dimmed">
-                      Caja #{selectedPlacement.id} · {selectedPlacement.placement_type}
-                    </Text>
-                    <Group grow gap="xs">
-                      <NumberInput
-                        label="X (mm)"
-                        size="xs"
-                        value={selectedPlacement.pos_left}
-                        readOnly={!canInteractEdit}
-                        onChange={(val) => {
-                          if (typeof val === 'number') {
-                            void handleMovePlacementCommit(selectedPlacement, {
-                              left: val,
-                              top: selectedPlacement.pos_top,
-                              width: selectedPlacement.width,
-                              height: selectedPlacement.height,
-                            });
-                          }
-                        }}
-                      />
-                      <NumberInput
-                        label="Y (mm)"
-                        size="xs"
-                        value={selectedPlacement.pos_top}
-                        readOnly={!canInteractEdit}
-                        onChange={(val) => {
-                          if (typeof val === 'number') {
-                            void handleMovePlacementCommit(selectedPlacement, {
-                              left: selectedPlacement.pos_left,
-                              top: val,
-                              width: selectedPlacement.width,
-                              height: selectedPlacement.height,
-                            });
-                          }
-                        }}
-                      />
-                    </Group>
-                    <Group grow gap="xs">
-                      <NumberInput
-                        label="Ancho (mm)"
-                        size="xs"
-                        value={selectedPlacement.width}
-                        readOnly={!canInteractEdit}
-                      />
-                      <NumberInput
-                        label="Alto (mm)"
-                        size="xs"
-                        value={selectedPlacement.height}
-                        readOnly={!canInteractEdit}
-                      />
-                    </Group>
-                    {selectedPlacement.placed_asset_id && onOpenInRedaccion && (
-                      <Button
-                        size="xs"
-                        variant="light"
-                        onClick={() => onOpenInRedaccion(selectedPlacement.placed_asset_id!)}
-                        data-testid="mq-open-redaccion-btn"
-                      >
-                        Abrir en Redacción
-                      </Button>
-                    )}
-                  </Stack>
-                ) : (
-                  <Text size="xs" c="dimmed">
-                    Selecciona una caja en el lienzo para ver su geometría en mm. Retícula:{' '}
-                    {brandGrid.columns} columnas, medianil {brandGrid.gutterMm} mm.
-                  </Text>
-                )}
-              </Stack>
+              <MaquetacionInspectorPanel
+                canEdit={canInteractEdit}
+                brandGrid={brandGrid}
+                selectedPlacement={selectedPlacement}
+                selectedFrame={selectedFrame}
+                selectedExclusion={selectedExclusion}
+                chains={effectiveDocState.chains}
+                onUpdatePlacementGeometry={(p, rect) => void handleMovePlacementCommit(p, rect)}
+                onUpdatePlacementProps={(p, patch) => void persistPlacementPatch(p, patch)}
+                onDeletePlacement={(p) => void handleDeletePlacement(p)}
+                onUpdateFrame={handleUpdateFrame}
+                onDeleteFrame={handleDeleteFrame}
+                onUpdateExclusion={handleUpdateExclusion}
+                onDeleteExclusion={handleDeleteExclusion}
+                onOpenInRedaccion={onOpenInRedaccion}
+                onStartLinkChain={(p) => {
+                  setLinkingFromPlacementId(p.id);
+                  setLiveStatusMessage(
+                    `Enlazando desde caja #${p.id}: selecciona otra caja del mismo artículo.`,
+                  );
+                }}
+              />
             )}
 
-            {activePanel !== 'inspector' && (
+            {activePanel === 'templates' && (
+              <MaquetacionTemplatesPanel
+                brandId={effectiveBrandId}
+                canEdit={canInteractEdit}
+                isDraftEmpty={isDraftEmpty}
+                isApplying={isApplyingTemplate}
+                appliedTemplateId={canvasQuery.data?.template_id ?? null}
+                onApplyTemplate={(tplId) => void handleApplyTemplate(tplId)}
+              />
+            )}
+
+            {activePanel !== 'inspector' && activePanel !== 'templates' && (
               <Text size="xs" c="dimmed">
                 Panel {activePanel} disponible en la siguiente etapa.
               </Text>
@@ -654,7 +1222,7 @@ export function MaquetacionPage({
         </aside>
       </div>
 
-      {/* Live region outside toolbar for screen-reader feedback (modern-web-guidance: toolbar) */}
+      {/* Live region outside toolbar for screen-reader feedback */}
       <p role="status" className="mq-sr-only" data-testid="mq-live-status">
         {liveStatusMessage}
       </p>

@@ -1,0 +1,517 @@
+import {
+  Badge,
+  Button,
+  Divider,
+  Group,
+  NumberInput,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from '@mantine/core';
+import { IconExternalLink, IconLink, IconTrash } from '@tabler/icons-react';
+import type { BrandGridSpec, RectMm } from '@/features/maquetacion/utils/canvasGeometry';
+import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
+
+export interface MaquetacionInspectorPanelProps {
+  canEdit: boolean;
+  brandGrid: BrandGridSpec;
+  selectedPlacement: DocumentPlacement | null;
+  selectedFrame: CanvasFrame | null;
+  selectedExclusion: Exclusion | null;
+  chains: number[][];
+  styleRoles?: string[];
+  onUpdatePlacementGeometry: (placement: DocumentPlacement, nextRect: RectMm) => void;
+  onUpdatePlacementProps: (
+    placement: DocumentPlacement,
+    patch: {
+      columns_count?: number;
+      gutter_mm?: number | null;
+      style_role?: string | null;
+      style_variant?: string | null;
+      content_dx?: number;
+      content_dy?: number;
+      scale_x?: number;
+      scale_y?: number;
+    },
+  ) => void;
+  onDeletePlacement: (placement: DocumentPlacement) => void;
+  onUpdateFrame: (frame: CanvasFrame) => void;
+  onDeleteFrame: (frameId: string) => void;
+  onUpdateExclusion: (exclusion: Exclusion) => void;
+  onDeleteExclusion: (exclusionId: string) => void;
+  onOpenInRedaccion?: (assetId: number) => void;
+  onStartLinkChain?: (placement: DocumentPlacement) => void;
+}
+
+/** Right-side Geometry & Properties Inspector for placements, frames, and exclusions (mm). */
+export function MaquetacionInspectorPanel({
+  canEdit,
+  brandGrid,
+  selectedPlacement,
+  selectedFrame,
+  selectedExclusion,
+  chains,
+  styleRoles = ['headline', 'subhead', 'body', 'caption', 'pull_quote', 'byline', 'folio'],
+  onUpdatePlacementGeometry,
+  onUpdatePlacementProps,
+  onDeletePlacement,
+  onUpdateFrame,
+  onDeleteFrame,
+  onUpdateExclusion,
+  onDeleteExclusion,
+  onOpenInRedaccion,
+  onStartLinkChain,
+}: MaquetacionInspectorPanelProps) {
+  if (selectedPlacement) {
+    const isAd = selectedPlacement.placement_type === 'ad_slot' || Boolean(selectedPlacement.ad_booking_id);
+    const isImage = selectedPlacement.placement_type === 'image_frame';
+    const isArticle = selectedPlacement.placement_type === 'article_frame';
+    const placementChain = chains.find((c) => c.includes(selectedPlacement.id));
+
+    return (
+      <Stack gap="xs" data-testid="mq-placement-inspector">
+        <Group justify="space-between" align="center">
+          <Text fw={600} size="sm">
+            Caja #{selectedPlacement.id}
+          </Text>
+          <Badge size="xs" variant="light">
+            {selectedPlacement.placement_type}
+          </Badge>
+        </Group>
+
+        {isAd && (
+          <Text size="xs" c="dimmed">
+            Los avisos aprobados son de solo lectura en Maquetación.
+          </Text>
+        )}
+
+        <Group grow gap="xs">
+          <NumberInput
+            label="X (mm)"
+            size="xs"
+            value={selectedPlacement.pos_left}
+            readOnly={!canEdit || isAd}
+            onBlur={(e) => {
+              const val = Number(e.currentTarget.value);
+              if (Number.isFinite(val) && val !== selectedPlacement.pos_left) {
+                onUpdatePlacementGeometry(selectedPlacement, {
+                  left: val,
+                  top: selectedPlacement.pos_top,
+                  width: selectedPlacement.width,
+                  height: selectedPlacement.height,
+                });
+              }
+            }}
+          />
+          <NumberInput
+            label="Y (mm)"
+            size="xs"
+            value={selectedPlacement.pos_top}
+            readOnly={!canEdit || isAd}
+            onBlur={(e) => {
+              const val = Number(e.currentTarget.value);
+              if (Number.isFinite(val) && val !== selectedPlacement.pos_top) {
+                onUpdatePlacementGeometry(selectedPlacement, {
+                  left: selectedPlacement.pos_left,
+                  top: val,
+                  width: selectedPlacement.width,
+                  height: selectedPlacement.height,
+                });
+              }
+            }}
+          />
+        </Group>
+
+        <Group grow gap="xs">
+          <NumberInput
+            label="Ancho (mm)"
+            size="xs"
+            min={4}
+            value={selectedPlacement.width}
+            readOnly={!canEdit || isAd}
+            onBlur={(e) => {
+              const val = Number(e.currentTarget.value);
+              if (Number.isFinite(val) && val >= 4 && val !== selectedPlacement.width) {
+                onUpdatePlacementGeometry(selectedPlacement, {
+                  left: selectedPlacement.pos_left,
+                  top: selectedPlacement.pos_top,
+                  width: val,
+                  height: selectedPlacement.height,
+                });
+              }
+            }}
+          />
+          <NumberInput
+            label="Alto (mm)"
+            size="xs"
+            min={4}
+            value={selectedPlacement.height}
+            readOnly={!canEdit || isAd}
+            onBlur={(e) => {
+              const val = Number(e.currentTarget.value);
+              if (Number.isFinite(val) && val >= 4 && val !== selectedPlacement.height) {
+                onUpdatePlacementGeometry(selectedPlacement, {
+                  left: selectedPlacement.pos_left,
+                  top: selectedPlacement.pos_top,
+                  width: selectedPlacement.width,
+                  height: val,
+                });
+              }
+            }}
+          />
+        </Group>
+
+        {isArticle && !isAd && (
+          <>
+            <Divider label="Composición" labelPosition="left" />
+            <Group grow gap="xs">
+              <NumberInput
+                label="Columnas"
+                size="xs"
+                min={1}
+                max={12}
+                value={selectedPlacement.columns_count}
+                readOnly={!canEdit}
+                onBlur={(e) => {
+                  const val = Math.max(1, Math.round(Number(e.currentTarget.value)));
+                  if (Number.isFinite(val) && val !== selectedPlacement.columns_count) {
+                    onUpdatePlacementProps(selectedPlacement, { columns_count: val });
+                  }
+                }}
+              />
+              <NumberInput
+                label="Medianil (mm)"
+                size="xs"
+                min={0}
+                value={selectedPlacement.gutter_mm ?? brandGrid.gutterMm}
+                readOnly={!canEdit}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val >= 0) {
+                    onUpdatePlacementProps(selectedPlacement, { gutter_mm: val });
+                  }
+                }}
+              />
+            </Group>
+
+            <Select
+              label="Estilo de párrafo"
+              size="xs"
+              clearable
+              disabled={!canEdit}
+              value={selectedPlacement.style_role}
+              data={styleRoles}
+              onChange={(val) =>
+                onUpdatePlacementProps(selectedPlacement, { style_role: val ?? null })
+              }
+            />
+
+            <TextInput
+              label="Variante de estilo"
+              size="xs"
+              disabled={!canEdit}
+              defaultValue={selectedPlacement.style_variant ?? ''}
+              onBlur={(e) => {
+                const next = e.currentTarget.value.trim() || null;
+                if (next !== selectedPlacement.style_variant) {
+                  onUpdatePlacementProps(selectedPlacement, { style_variant: next });
+                }
+              }}
+            />
+
+            {placementChain && (
+              <Text size="xs" c="dimmed" data-testid="mq-chain-info">
+                Cadena de texto: {placementChain.map((id) => `#${id}`).join(' → ')}
+              </Text>
+            )}
+
+            <Group gap="xs">
+              {canEdit && onStartLinkChain && (
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconLink size={14} />}
+                  onClick={() => onStartLinkChain(selectedPlacement)}
+                  data-testid="mq-start-chain-btn"
+                >
+                  Enlazar caja
+                </Button>
+              )}
+              {selectedPlacement.placed_asset_id && onOpenInRedaccion && (
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconExternalLink size={14} />}
+                  onClick={() => onOpenInRedaccion(selectedPlacement.placed_asset_id!)}
+                  data-testid="mq-open-redaccion-btn"
+                >
+                  Abrir en Redacción
+                </Button>
+              )}
+            </Group>
+          </>
+        )}
+
+        {isImage && !isAd && (
+          <>
+            <Divider label="Recorte y escala (Selección directa A)" labelPosition="left" />
+            <Group grow gap="xs">
+              <NumberInput
+                label="Despl. X (mm)"
+                size="xs"
+                value={selectedPlacement.content_dx}
+                readOnly={!canEdit}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val !== selectedPlacement.content_dx) {
+                    onUpdatePlacementProps(selectedPlacement, { content_dx: val });
+                  }
+                }}
+              />
+              <NumberInput
+                label="Despl. Y (mm)"
+                size="xs"
+                value={selectedPlacement.content_dy}
+                readOnly={!canEdit}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val !== selectedPlacement.content_dy) {
+                    onUpdatePlacementProps(selectedPlacement, { content_dy: val });
+                  }
+                }}
+              />
+            </Group>
+            <Group grow gap="xs">
+              <NumberInput
+                label="Escala X"
+                size="xs"
+                step={0.1}
+                min={0.1}
+                value={selectedPlacement.scale_x}
+                readOnly={!canEdit}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val > 0 && val !== selectedPlacement.scale_x) {
+                    onUpdatePlacementProps(selectedPlacement, { scale_x: val });
+                  }
+                }}
+              />
+              <NumberInput
+                label="Escala Y"
+                size="xs"
+                step={0.1}
+                min={0.1}
+                value={selectedPlacement.scale_y}
+                readOnly={!canEdit}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val > 0 && val !== selectedPlacement.scale_y) {
+                    onUpdatePlacementProps(selectedPlacement, { scale_y: val });
+                  }
+                }}
+              />
+            </Group>
+          </>
+        )}
+
+        {canEdit && !isAd && (
+          <Button
+            size="xs"
+            color="alerta"
+            variant="light"
+            leftSection={<IconTrash size={14} />}
+            onClick={() => onDeletePlacement(selectedPlacement)}
+            data-testid="mq-delete-placement-btn"
+          >
+            Quitar caja
+          </Button>
+        )}
+      </Stack>
+    );
+  }
+
+  if (selectedFrame) {
+    return (
+      <Stack gap="xs" data-testid="mq-frame-inspector">
+        <Group justify="space-between" align="center">
+          <Text fw={600} size="sm">
+            Marco ({selectedFrame.type})
+          </Text>
+          <Badge size="xs" variant="light">
+            {selectedFrame.id}
+          </Badge>
+        </Group>
+
+        <Group grow gap="xs">
+          <NumberInput
+            label="X (mm)"
+            size="xs"
+            value={selectedFrame.left}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number') {
+                onUpdateFrame({ ...selectedFrame, left: val });
+              }
+            }}
+          />
+          <NumberInput
+            label="Y (mm)"
+            size="xs"
+            value={selectedFrame.top}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number') {
+                onUpdateFrame({ ...selectedFrame, top: val });
+              }
+            }}
+          />
+        </Group>
+
+        <Group grow gap="xs">
+          <NumberInput
+            label="Ancho (mm)"
+            size="xs"
+            min={1}
+            value={selectedFrame.width}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number' && val >= 1) {
+                onUpdateFrame({ ...selectedFrame, width: val });
+              }
+            }}
+          />
+          <NumberInput
+            label="Alto (mm)"
+            size="xs"
+            min={0.25}
+            step={0.5}
+            value={selectedFrame.height}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number' && val > 0) {
+                onUpdateFrame({ ...selectedFrame, height: val });
+              }
+            }}
+          />
+        </Group>
+
+        {selectedFrame.type === 'box' && (
+          <Switch
+            size="xs"
+            label="Ceñir texto (excluye texto)"
+            disabled={!canEdit}
+            checked={Boolean(selectedFrame.excludes_text)}
+            onChange={(e) =>
+              onUpdateFrame({ ...selectedFrame, excludes_text: e.currentTarget.checked })
+            }
+            data-testid="mq-frame-excludes-text"
+          />
+        )}
+
+        {canEdit && (
+          <Button
+            size="xs"
+            color="alerta"
+            variant="light"
+            leftSection={<IconTrash size={14} />}
+            onClick={() => onDeleteFrame(selectedFrame.id)}
+            data-testid="mq-delete-frame-btn"
+          >
+            Eliminar marco
+          </Button>
+        )}
+      </Stack>
+    );
+  }
+
+  if (selectedExclusion) {
+    return (
+      <Stack gap="xs" data-testid="mq-exclusion-inspector">
+        <Text fw={600} size="sm">
+          Exclusión de texto
+        </Text>
+        <Group grow gap="xs">
+          <NumberInput
+            label="X (mm)"
+            size="xs"
+            value={selectedExclusion.left}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number') {
+                onUpdateExclusion({ ...selectedExclusion, left: val });
+              }
+            }}
+          />
+          <NumberInput
+            label="Y (mm)"
+            size="xs"
+            value={selectedExclusion.top}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number') {
+                onUpdateExclusion({ ...selectedExclusion, top: val });
+              }
+            }}
+          />
+        </Group>
+        <Group grow gap="xs">
+          <NumberInput
+            label="Ancho (mm)"
+            size="xs"
+            min={4}
+            value={selectedExclusion.width}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number' && val >= 4) {
+                onUpdateExclusion({ ...selectedExclusion, width: val });
+              }
+            }}
+          />
+          <NumberInput
+            label="Alto (mm)"
+            size="xs"
+            min={4}
+            value={selectedExclusion.height}
+            readOnly={!canEdit}
+            onChange={(val) => {
+              if (typeof val === 'number' && val >= 4) {
+                onUpdateExclusion({ ...selectedExclusion, height: val });
+              }
+            }}
+          />
+        </Group>
+        {canEdit && (
+          <Button
+            size="xs"
+            color="alerta"
+            variant="light"
+            leftSection={<IconTrash size={14} />}
+            onClick={() => onDeleteExclusion(selectedExclusion.id)}
+            data-testid="mq-delete-exclusion-btn"
+          >
+            Eliminar exclusión
+          </Button>
+        )}
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="xs">
+      <Text fw={600} size="sm">
+        Propiedades (mm)
+      </Text>
+      <Text size="xs" c="dimmed">
+        Selecciona una caja, marco o exclusión en el lienzo. Retícula: {brandGrid.columns} columnas,
+        medianil {brandGrid.gutterMm} mm.
+      </Text>
+      {chains.length > 0 && (
+        <Text size="xs" c="dimmed">
+          Cadenas activas: {chains.length}
+        </Text>
+      )}
+    </Stack>
+  );
+}
