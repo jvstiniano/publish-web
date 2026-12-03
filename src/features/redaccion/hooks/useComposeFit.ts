@@ -60,6 +60,8 @@ export interface UseComposeFitOptions {
   contentBlocks: ArticleContentBlocks | null;
   enabled: boolean;
   debounceMs?: number;
+  /** Increment to force re-running POST /compose/fit (e.g. on placement.changed / page.changed). */
+  refreshToken?: number;
 }
 
 export interface UseComposeFitResult {
@@ -79,6 +81,7 @@ export function useComposeFit({
   contentBlocks,
   enabled,
   debounceMs = DEFAULT_FIT_DEBOUNCE_MS,
+  refreshToken = 0,
 }: UseComposeFitOptions): UseComposeFitResult {
   const [fit, setFit] = useState<ComposeFitRead | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
@@ -159,7 +162,7 @@ export function useComposeFit({
       abortRef.current?.abort();
       abortRef.current = null;
     };
-  }, [assetId, debounceMs, enabled, serializedBlocks]);
+  }, [assetId, debounceMs, enabled, refreshToken, serializedBlocks]);
 
   return {
     fit: assetId && fit?.asset_id === assetId ? fit : null,

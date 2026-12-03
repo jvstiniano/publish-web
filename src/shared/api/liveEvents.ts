@@ -6,6 +6,7 @@ import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { sessionStore, useSession } from '@/shared/auth/sessionStore';
 
 const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
+  'asset.content_changed': ['readAsset', 'listVersions', 'readAssetFit'],
   'asset.lock_changed': ['readLock', 'readAsset'],
   'asset.state_changed': [
     'readAsset',
@@ -64,6 +65,39 @@ const ALL_LIVE_RESYNC_OPERATIONS: ReadonlyArray<string> = Array.from(
 /** Returns the TanStack Query operation IDs to invalidate for a given F19 SSE domain event name. */
 export function getInvalidatedOperationsForEvent(eventName: string): ReadonlyArray<string> {
   return EVENT_OPERATION_MAP[eventName] ?? [];
+}
+
+export interface LiveEventMessage {
+  event: string;
+  data: unknown;
+}
+
+type LiveEventListener = (message: LiveEventMessage) => void;
+
+const liveEventListeners = new Set<LiveEventListener>();
+
+/** Subscribes to decoded SSE domain events (and `ready` reconnect notifications). */
+export function subscribeLiveEvents(listener: LiveEventListener): () => void {
+  liveEventListeners.add(listener);
+  return () => {
+    liveEventListeners.delete(listener);
+  };
+}
+
+/** Dispatches a live event to active listeners (used by SSE stream and tests). */
+export function emitLiveEvent(event: string, rawData: unknown): void {
+  let data: unknown = rawData;
+  if (typeof rawData === 'string' && rawData.trim()) {
+    try {
+      data = JSON.parse(rawData);
+    } catch {
+      data = rawData;
+    }
+  }
+  const message: LiveEventMessage = { event, data };
+  for (const listener of liveEventListeners) {
+    listener(message);
+  }
 }
 
 interface ParsedSseFrame {
@@ -237,6 +271,7 @@ export function useLiveEvents({
               if (frame.event === 'ready') {
                 backoffMs = initialBackoffMs;
                 invalidateOperations(queryClient, ALL_LIVE_RESYNC_OPERATIONS);
+                emitLiveEvent('ready', frame.data);
               } else if (frame.event === 'auth_expired') {
                 try {
                   await reader.cancel();
@@ -265,6 +300,7 @@ export function useLiveEvents({
                 if (ops.length > 0) {
                   invalidateOperations(queryClient, ops);
                 }
+                emitLiveEvent(frame.event, frame.data);
               }
             }
 

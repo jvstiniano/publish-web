@@ -15,7 +15,7 @@ export function LazyRedaccionEditor(props: RedaccionEditorPageProps) {
         </Center>
       }
     >
-      <RedaccionEditorPageLazy {...props} />
+      <RedaccionEditorPageLazy enableLiveEvents {...props} />
     </Suspense>
   );
 }

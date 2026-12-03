@@ -17,16 +17,17 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { IconEdit, IconSearch, IconX } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useActiveEditorialScope } from '@/app/context/useActiveEditorialScope';
 import {
   listAssetsOptions,
   listBrandSectionsOptions,
   listBrandStatesOptions,
+  readAssetFitOptions,
   searchAssetsOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
-import type { AssetSummary } from '@/shared/api/generated';
+import type { AssetSummary, FitRead } from '@/shared/api/generated';
 import { usePermissions } from '@/shared/permissions/usePermissions';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
@@ -105,6 +106,24 @@ export function RedaccionInboxPage({ onOpenArticle }: RedaccionInboxPageProps) {
   const activeQuery = useSearchEndpoint ? inboxSearchQuery : sectionListQuery;
   const items: AssetSummary[] = activeQuery.data?.items ?? [];
   const total = activeQuery.data?.total ?? 0;
+
+  // Non-blocking fit column queried only for currently visible rows (§4.1)
+  const visibleFitQueries = useQueries({
+    queries: items.map((item) => ({
+      ...readAssetFitOptions({ path: { asset_id: item.id } }),
+      enabled: Boolean(brandId) && canList,
+      retry: false,
+    })),
+  });
+
+  const fitByAssetId = useMemo(() => {
+    const map = new Map<number, { data?: FitRead; isPending: boolean }>();
+    items.forEach((item, index) => {
+      const q = visibleFitQueries[index];
+      map.set(item.id, { data: q?.data, isPending: Boolean(q?.isPending) });
+    });
+    return map;
+  }, [items, visibleFitQueries]);
 
   const sectionById = useMemo(
     () => new Map((sectionsQuery.data ?? []).map((sec) => [sec.id, sec.name])),
@@ -249,6 +268,7 @@ export function RedaccionInboxPage({ onOpenArticle }: RedaccionInboxPageProps) {
                       <Table.Th scope="col">{t('redaccion.columns.pages')}</Table.Th>
                       <Table.Th scope="col">{t('redaccion.columns.state')}</Table.Th>
                       <Table.Th scope="col">{t('redaccion.columns.lockedBy')}</Table.Th>
+                      <Table.Th scope="col">{t('redaccion.columns.fit')}</Table.Th>
                       <Table.Th scope="col">{t('redaccion.columns.deadline')}</Table.Th>
                       <Table.Th scope="col">{t('redaccion.columns.actions')}</Table.Th>
                     </Table.Tr>
@@ -292,6 +312,43 @@ export function RedaccionInboxPage({ onOpenArticle }: RedaccionInboxPageProps) {
                             </Badge>
                           </Table.Td>
                           <Table.Td>—</Table.Td>
+                          <Table.Td className="mp-tabular" data-testid={`redaccion-inbox-fit-${item.id}`}>
+                            {(() => {
+                              const entry = fitByAssetId.get(item.id);
+                              if (!entry || entry.isPending) {
+                                return <Skeleton height={16} width={48} />;
+                              }
+                              const fit = entry.data;
+                              if (!fit || !fit.status) {
+                                return '—';
+                              }
+                              const color =
+                                fit.status === 'overset'
+                                  ? 'alerta'
+                                  : fit.status === 'short'
+                                    ? 'sol'
+                                    : 'gray';
+                              if (fit.method === 'engine' && fit.delta_lines !== null && fit.delta_lines !== undefined) {
+                                const signed =
+                                  fit.delta_lines > 0 ? `+${fit.delta_lines}` : String(fit.delta_lines);
+                                return (
+                                  <Badge size="xs" variant="light" color={color} className="mp-tabular">
+                                    ΔL {signed}
+                                  </Badge>
+                                );
+                              }
+                              if (fit.difference !== null && fit.difference !== undefined) {
+                                const signed =
+                                  fit.difference > 0 ? `+${fit.difference}` : String(fit.difference);
+                                return (
+                                  <Badge size="xs" variant="light" color={color} className="mp-tabular">
+                                    {signed} car.
+                                  </Badge>
+                                );
+                              }
+                              return '—';
+                            })()}
+                          </Table.Td>
                           <Table.Td className="mp-tabular">
                             {item.deadline ? formatDisplayDateTime(item.deadline) : '—'}
                           </Table.Td>

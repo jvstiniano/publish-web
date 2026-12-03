@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActionIcon,
   Alert,
   Badge,
   Box,
   Button,
   Divider,
   Group,
+  Kbd,
   Modal,
   Paper,
   Skeleton,
@@ -27,6 +29,7 @@ import {
   IconEyeOff,
   IconGitCompare,
   IconHistory,
+  IconKeyboard,
   IconLayout,
   IconLock,
   IconLockOpen,
@@ -82,10 +85,12 @@ import {
   listBrandStatesOptions,
   listTransitionsQueryKey,
   listVersionsQueryKey,
+  readAssetFitQueryKey,
   readAssetOptions,
   readAssetQueryKey,
   updateAssetMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
+import { subscribeLiveEvents, useLiveEvents } from '@/shared/api/liveEvents';
 import { useSession } from '@/shared/auth/sessionStore';
 import { usePermissions } from '@/shared/permissions/usePermissions';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
@@ -115,6 +120,8 @@ export interface RedaccionEditorPageProps {
   fitDebounceMs?: number;
   /** Override 1.5 s POST /compose/preview debounce (for tests). */
   previewDebounceMs?: number;
+  /** Open a dedicated SSE stream when mounted outside AppShellLayout (e.g. full-screen route). */
+  enableLiveEvents?: boolean;
 }
 
 export function RedaccionEditorPage({
@@ -124,6 +131,7 @@ export function RedaccionEditorPage({
   autosaveIntervalMs = DEFAULT_AUTOSAVE_INTERVAL_MS,
   fitDebounceMs = DEFAULT_FIT_DEBOUNCE_MS,
   previewDebounceMs = DEFAULT_PREVIEW_DEBOUNCE_MS,
+  enableLiveEvents = false,
 }: RedaccionEditorPageProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -191,6 +199,14 @@ export function RedaccionEditorPage({
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const [showTrackChanges, setShowTrackChanges] = useState(false);
   const [activeSidePanel, setActiveSidePanel] = useState<RedaccionSidePanel>(null);
+  const [shortcutsModalOpened, setShortcutsModalOpened] = useState(false);
+  const [fitRefreshToken, setFitRefreshToken] = useState(0);
+
+  useLiveEvents({
+    brandId: asset?.brand_id ?? null,
+    issueId: asset?.issue_id ?? null,
+    enabled: Boolean(enableLiveEvents && asset),
+  });
 
   const localBlocks = useMemo<ArticleContentBlocks | null>(() => {
     if (draftState && draftState.assetId === assetId) {
@@ -227,6 +243,7 @@ export function RedaccionEditorPage({
     contentBlocks: localBlocks,
     enabled: isArticleLoaded,
     debounceMs: fitDebounceMs,
+    refreshToken: fitRefreshToken,
   });
 
   const handlePlacementNotFound = useCallback(() => {
@@ -460,19 +477,207 @@ export function RedaccionEditorPage({
     };
   }, [asset, autosaveIntervalMs, currentUserId]);
 
-  // Ctrl+S / Cmd+S user save shortcut (§4.4)
+  // §4.12 Live events reaction for the active article
   useEffect(() => {
+    if (!asset || asset.asset_type !== 'article') {
+      return undefined;
+    }
+
+    const extractEventAssetId = (data: unknown): number | null => {
+      if (!data || typeof data !== 'object') return null;
+      const record = data as Record<string, unknown>;
+      const raw = record.asset_id ?? record.id;
+      return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    };
+
+    const extractLockUserId = (data: unknown): number | null | undefined => {
+      if (!data || typeof data !== 'object') return undefined;
+      const record = data as Record<string, unknown>;
+      if ('user_id' in record) {
+        return typeof record.user_id === 'number' ? record.user_id : null;
+      }
+      if ('lock' in record) {
+        const lock = record.lock as Record<string, unknown> | null;
+        return lock && typeof lock.user_id === 'number' ? lock.user_id : null;
+      }
+      return undefined;
+    };
+
+    return subscribeLiveEvents(({ event, data }) => {
+      const eventAssetId = extractEventAssetId(data);
+      const targetsThisAsset = eventAssetId === null || eventAssetId === asset.id;
+
+      if (event === 'asset.content_changed' && targetsThisAsset) {
+        // Ignore own writes while holding checkout; reload in read-only (§4.12)
+        if (!checkout.canType) {
+          setDraftState(null);
+          void queryClient.invalidateQueries({
+            queryKey: readAssetQueryKey({ path: { asset_id: asset.id } }),
+          });
+        }
+        return;
+      }
+
+      if (event === 'asset.lock_changed' && targetsThisAsset) {
+        const nextLockUserId = extractLockUserId(data);
+        if (
+          checkout.canType &&
+          nextLockUserId !== undefined &&
+          nextLockUserId !== currentUserId
+        ) {
+          // Lost checkout externally → switch to read-only preserving local text (§4.12)
+          checkout.markLockLostExternally();
+        }
+        void queryClient.invalidateQueries({
+          queryKey: readAssetQueryKey({ path: { asset_id: asset.id } }),
+        });
+        return;
+      }
+
+      if (event === 'asset.state_changed' && targetsThisAsset) {
+        void queryClient.invalidateQueries({
+          queryKey: readAssetQueryKey({ path: { asset_id: asset.id } }),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: listTransitionsQueryKey({ path: { state_id: asset.state_id } }),
+        });
+        return;
+      }
+
+      if (event === 'placement.changed' || event === 'page.changed') {
+        void articlePlacements.reloadPlacements();
+        setFitRefreshToken((n) => n + 1);
+        if (activeView === 'maqueta') {
+          maquetaPreview.refreshPagePreview();
+        }
+        return;
+      }
+
+      if (event === 'ready') {
+        void queryClient.invalidateQueries({
+          queryKey: readAssetQueryKey({ path: { asset_id: asset.id } }),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: readAssetFitQueryKey({ path: { asset_id: asset.id } }),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: listTransitionsQueryKey({ path: { state_id: asset.state_id } }),
+        });
+        setFitRefreshToken((n) => n + 1);
+        if (activeView === 'maqueta') {
+          maquetaPreview.refreshPagePreview();
+        }
+      }
+    });
+  }, [
+    activeView,
+    articlePlacements,
+    asset,
+    checkout,
+    currentUserId,
+    maquetaPreview,
+    queryClient,
+  ]);
+
+  // §7 Keyboard shortcuts (never uses Ctrl+Alt / AltGr or browser-reserved combos)
+  useEffect(() => {
+    const focusAdjacentField = (direction: 1 | -1) => {
+      const activeEl = document.activeElement;
+      const currentSection = activeEl?.closest?.('[data-testid^="redaccion-field-"]');
+      const currentTestId = currentSection?.getAttribute('data-testid') ?? '';
+      const currentField = currentTestId.replace('redaccion-field-', '') as ArticleField;
+      const currentIndex = ARTICLE_FIELDS.indexOf(currentField);
+      const nextIndex =
+        currentIndex === -1
+          ? direction === 1
+            ? 0
+            : ARTICLE_FIELDS.length - 1
+          : (currentIndex + direction + ARTICLE_FIELDS.length) % ARTICLE_FIELDS.length;
+      const targetField = ARTICLE_FIELDS[nextIndex];
+      const targetEl = document.querySelector<HTMLElement>(
+        `[data-testid="redaccion-field-${targetField}"] [role="textbox"]`,
+      );
+      targetEl?.focus();
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      // Never intercept Ctrl+Alt (AltGr on Spanish Windows keyboards, §7)
+      if (event.ctrlKey && event.altKey) {
+        return;
+      }
+
+      const key = event.key.toLowerCase();
+
+      // Ctrl+S / Cmd+S → Save
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && key === 's') {
         event.preventDefault();
         if (checkout.canType) {
           void handleSave();
+        }
+        return;
+      }
+
+      // Ctrl+Shift+E → Show / hide track changes
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && key === 'e') {
+        event.preventDefault();
+        setShowTrackChanges((prev) => !prev);
+        return;
+      }
+
+      // Alt+1 / Alt+2 → Artículo / Maqueta views
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (key === '1' || event.code === 'Digit1') {
+          event.preventDefault();
+          setActiveView('articulo');
+          return;
+        }
+        if (key === '2' || event.code === 'Digit2') {
+          event.preventDefault();
+          setActiveView('maqueta');
+          return;
+        }
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          setActiveView('articulo');
+          focusAdjacentField(1);
+          return;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          setActiveView('articulo');
+          focusAdjacentField(-1);
+          return;
+        }
+      }
+
+      // Alt+Shift+R (Reservar), Alt+Shift+D (Devolver), Alt+Shift+N (Nueva nota)
+      if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        if (key === 'r') {
+          event.preventDefault();
+          if (!checkout.canType && canEdit && !checkout.lockedByOther) {
+            void checkout.checkoutNow();
+          }
+          return;
+        }
+        if (key === 'd') {
+          event.preventDefault();
+          if (checkout.canType) {
+            void handleCheckin();
+          }
+          return;
+        }
+        if (key === 'n') {
+          event.preventDefault();
+          setActiveSidePanel('notas');
+          window.requestAnimationFrame(() => {
+            document.querySelector<HTMLElement>('[data-testid="redaccion-nota-input"]')?.focus();
+          });
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [checkout.canType, handleSave]);
+  }, [canEdit, checkout, handleCheckin, handleSave]);
 
   // Warn before closing tab with active checkout or unsaved edits (§4.2.4)
   useEffect(() => {
@@ -686,7 +891,21 @@ export function RedaccionEditorPage({
 
           {asset ? (
             <Group gap="xs" wrap="wrap" data-testid="redaccion-lock-status">
-              {renderSaveIndicator()}
+              <Box role="status" aria-live="polite">
+                {renderSaveIndicator()}
+              </Box>
+
+              <Tooltip label={t('redaccion.shortcuts.buttonLabel')}>
+                <ActionIcon
+                  size="sm"
+                  variant="subtle"
+                  aria-label={t('redaccion.shortcuts.buttonLabel')}
+                  onClick={() => setShortcutsModalOpened(true)}
+                  data-testid="redaccion-shortcuts-btn"
+                >
+                  <IconKeyboard size={15} />
+                </ActionIcon>
+              </Tooltip>
 
               {asset.asset_type === 'article' ? (
                 <SendToMenu
@@ -978,6 +1197,7 @@ export function RedaccionEditorPage({
                       size="compact-xs"
                       variant={showTrackChanges ? 'filled' : 'subtle'}
                       color="conecta"
+                      aria-pressed={showTrackChanges}
                       leftSection={showTrackChanges ? <IconEyeOff size={13} /> : <IconEye size={13} />}
                       onClick={() => setShowTrackChanges((prev) => !prev)}
                       data-testid="redaccion-toggle-changes"
@@ -992,6 +1212,7 @@ export function RedaccionEditorPage({
                     size="compact-xs"
                     variant={activeSidePanel === 'cambios' ? 'filled' : 'light'}
                     color="conecta"
+                    aria-pressed={activeSidePanel === 'cambios'}
                     leftSection={<IconGitCompare size={13} />}
                     onClick={() =>
                       setActiveSidePanel((prev) => (prev === 'cambios' ? null : 'cambios'))
@@ -1006,6 +1227,7 @@ export function RedaccionEditorPage({
                     size="compact-xs"
                     variant={activeSidePanel === 'notas' ? 'filled' : 'light'}
                     color="conecta"
+                    aria-pressed={activeSidePanel === 'notas'}
                     leftSection={<IconMessage size={13} />}
                     onClick={() =>
                       setActiveSidePanel((prev) => (prev === 'notas' ? null : 'notas'))
@@ -1019,6 +1241,7 @@ export function RedaccionEditorPage({
                     size="compact-xs"
                     variant={activeSidePanel === 'historial' ? 'filled' : 'light'}
                     color="conecta"
+                    aria-pressed={activeSidePanel === 'historial'}
                     leftSection={<IconHistory size={13} />}
                     onClick={() =>
                       setActiveSidePanel((prev) => (prev === 'historial' ? null : 'historial'))
@@ -1135,6 +1358,32 @@ export function RedaccionEditorPage({
           ) : null}
         </Stack>
       </Box>
+
+      <Modal
+        opened={shortcutsModalOpened}
+        onClose={() => setShortcutsModalOpened(false)}
+        title={t('redaccion.shortcuts.modalTitle')}
+        centered
+      >
+        <Stack gap="xs" data-testid="redaccion-shortcuts-modal">
+          {[
+            ['Ctrl + S', t('redaccion.shortcuts.save')],
+            ['Alt + Shift + R', t('redaccion.shortcuts.reserve')],
+            ['Alt + Shift + D', t('redaccion.shortcuts.checkin')],
+            ['Alt + 1', t('redaccion.shortcuts.viewArticulo')],
+            ['Alt + 2', t('redaccion.shortcuts.viewMaqueta')],
+            ['Ctrl + Shift + E', t('redaccion.shortcuts.toggleChanges')],
+            ['Alt + Shift + N', t('redaccion.shortcuts.newNote')],
+            ['Alt + Shift + 2', t('redaccion.shortcuts.subhead')],
+            ['Alt + ↓ / Alt + ↑', t('redaccion.shortcuts.nextPrevField')],
+          ].map(([combo, desc]) => (
+            <Group key={combo} justify="space-between" gap="md">
+              <Text size="xs">{desc}</Text>
+              <Kbd size="xs">{combo}</Kbd>
+            </Group>
+          ))}
+        </Stack>
+      </Modal>
 
       <Modal
         opened={abortModalOpened}

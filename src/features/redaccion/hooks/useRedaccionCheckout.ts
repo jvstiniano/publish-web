@@ -54,6 +54,8 @@ export interface RedaccionCheckoutController {
   checkinNow: () => Promise<boolean>;
   /** Admin-only forced release of another user's lock (`POST /assets/{id}/abort-checkout`). */
   abortCheckoutNow: () => Promise<boolean>;
+  /** Marks lock lost after an external `asset.lock_changed` event, preserving local text (§4.12). */
+  markLockLostExternally: () => void;
   clearConflict: () => void;
 }
 
@@ -291,6 +293,13 @@ export function useRedaccionCheckout({
     setConflictState(null);
   }, []);
 
+  const markLockLostExternally = useCallback(() => {
+    if (!assetId) return;
+    setLockOverride(null);
+    setLockLostAssetId(assetId);
+    onReleaseTab();
+  }, [assetId, onReleaseTab]);
+
   return {
     activeLock,
     canType,
@@ -309,6 +318,7 @@ export function useRedaccionCheckout({
     checkoutNow,
     checkinNow,
     abortCheckoutNow,
+    markLockLostExternally,
     clearConflict,
   };
 }
