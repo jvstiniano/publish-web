@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Badge,
@@ -6,34 +6,87 @@ import {
   Button,
   Divider,
   Group,
+  Modal,
   Paper,
   Skeleton,
   Stack,
   Text,
   Title,
+  Tooltip,
 } from '@mantine/core';
-import { IconArrowLeft, IconLock, IconLockOpen } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import { useTranslation } from 'react-i18next';
+import { notifications } from '@mantine/notifications';
 import {
-  ARTICLE_FIELDS,
-  extractFieldPlainText,
-} from '@/features/redaccion/constants';
+  IconAlertTriangle,
+  IconArrowLeft,
+  IconCheck,
+  IconCopy,
+  IconDeviceFloppy,
+  IconLock,
+  IconLockOpen,
+  IconRefresh,
+  IconShieldOff,
+} from '@tabler/icons-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { FieldTipTapEditor } from '@/features/redaccion/components/FieldTipTapEditor';
+import { ARTICLE_FIELDS, type ArticleField } from '@/features/redaccion/constants';
+import {
+  DEFAULT_HEARTBEAT_INTERVAL_MS,
+  useRedaccionCheckout,
+} from '@/features/redaccion/hooks/useRedaccionCheckout';
+import { useRedaccionTabLock } from '@/features/redaccion/hooks/useRedaccionTabLock';
+import {
+  areContentBlocksEqual,
+  normalizeArticleContentBlocks,
+  serializeArticleBlocksToClipboardText,
+  type ArticleContentBlocks,
+  type TipTapDoc,
+} from '@/features/redaccion/utils/contentBlocks';
+import {
+  clearLocalDraft,
+  isDraftNewerThanAsset,
+  loadLocalDraft,
+  saveLocalDraft,
+  type LocalArticleDraft,
+} from '@/features/redaccion/utils/draftStorage';
 import {
   listBrandStatesOptions,
   readAssetOptions,
+  readAssetQueryKey,
+  updateAssetMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { useSession } from '@/shared/auth/sessionStore';
+import { usePermissions } from '@/shared/permissions/usePermissions';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { formatDisplayDateTime } from '@/shared/utils/dateTime';
+
+export const DEFAULT_AUTOSAVE_INTERVAL_MS = 2 * 60_000;
+
+function formatTimeHHMM(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 export interface RedaccionEditorPageProps {
   assetId: number;
   onBackToInbox?: () => void;
+  /** Override 5-minute heartbeat interval (for tests). */
+  heartbeatIntervalMs?: number;
+  /** Override 2-minute IndexedDB autosave interval (for tests). */
+  autosaveIntervalMs?: number;
 }
 
-export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorPageProps) {
+export function RedaccionEditorPage({
+  assetId,
+  onBackToInbox,
+  heartbeatIntervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
+  autosaveIntervalMs = DEFAULT_AUTOSAVE_INTERVAL_MS,
+}: RedaccionEditorPageProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { claims } = useSession();
   const currentUserId = claims?.sub ? Number(claims.sub) : null;
 
@@ -43,6 +96,12 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
   });
 
   const asset = assetQuery.data ?? null;
+
+  const { has } = usePermissions({
+    brandId: asset?.brand_id ?? null,
+    issueId: asset?.issue_id ?? null,
+  });
+  const canEdit = has('edit');
 
   const statesQuery = useQuery({
     ...listBrandStatesOptions({
@@ -57,6 +116,72 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
     return statesQuery.data?.find((st) => st.id === asset.state_id)?.name ?? `#${asset.state_id}`;
   }, [asset, statesQuery.data]);
 
+  const tabLock = useRedaccionTabLock(assetId);
+  const checkout = useRedaccionCheckout({
+    asset,
+    canEdit,
+    isEditingTab: tabLock.isEditingTab,
+    isBlockedByOtherTab: tabLock.isBlockedByOtherTab,
+    onClaimTab: tabLock.claimEditingTab,
+    onReleaseTab: tabLock.releaseEditingTab,
+    heartbeatIntervalMs,
+  });
+
+  const serverBlocks = useMemo<ArticleContentBlocks | null>(() => {
+    if (!asset) return null;
+    return normalizeArticleContentBlocks(asset.content_blocks, asset.plain_content);
+  }, [asset]);
+
+  const [draftState, setDraftState] = useState<{
+    assetId: number;
+    blocks: ArticleContentBlocks;
+  } | null>(null);
+  const [lastAutosavedSnapshot, setLastAutosavedSnapshot] = useState<{
+    assetId: number;
+    serialized: string;
+    savedAt: string;
+  } | null>(null);
+  const [recoverableDraft, setRecoverableDraft] = useState<LocalArticleDraft | null>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const [abortModalOpened, setAbortModalOpened] = useState(false);
+
+  const localBlocks = useMemo<ArticleContentBlocks | null>(() => {
+    if (draftState && draftState.assetId === assetId) {
+      return draftState.blocks;
+    }
+    return serverBlocks;
+  }, [assetId, draftState, serverBlocks]);
+
+  const isDirty = useMemo(() => {
+    if (!localBlocks || !serverBlocks) return false;
+    return !areContentBlocksEqual(localBlocks, serverBlocks);
+  }, [localBlocks, serverBlocks]);
+
+  const activeAutosavedAt =
+    lastAutosavedSnapshot && lastAutosavedSnapshot.assetId === assetId
+      ? lastAutosavedSnapshot.savedAt
+      : null;
+
+  const isAutosaveUpToDate = useMemo(() => {
+    if (!localBlocks || !lastAutosavedSnapshot || lastAutosavedSnapshot.assetId !== assetId) {
+      return false;
+    }
+    return JSON.stringify(localBlocks) === lastAutosavedSnapshot.serialized;
+  }, [assetId, lastAutosavedSnapshot, localBlocks]);
+
+  const localBlocksRef = useRef(localBlocks);
+  const isDirtyRef = useRef(isDirty);
+  const lastAutosavedSerializedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    localBlocksRef.current = localBlocks;
+    isDirtyRef.current = isDirty;
+    lastAutosavedSerializedRef.current =
+      lastAutosavedSnapshot && lastAutosavedSnapshot.assetId === assetId
+        ? lastAutosavedSnapshot.serialized
+        : null;
+  }, [assetId, isDirty, lastAutosavedSnapshot, localBlocks]);
+
   useEffect(() => {
     if (asset?.name) {
       document.title = `${asset.name} — ${t('redaccion.title')} | ${t('app.name')}`;
@@ -65,21 +190,264 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
     document.title = `${t('redaccion.title')} | ${t('app.name')}`;
   }, [asset?.name, t]);
 
-  const lock = asset?.lock ?? null;
-  const isLockedByMe = Boolean(lock && currentUserId !== null && lock.user_id === currentUserId);
-  const isLockedByOther = Boolean(lock && (currentUserId === null || lock.user_id !== currentUserId));
+  // Check IndexedDB for a newer local draft on open (§4.4)
+  useEffect(() => {
+    if (!asset || currentUserId === null) {
+      return undefined;
+    }
+    let cancelled = false;
+    void loadLocalDraft(asset.id, currentUserId).then((stored) => {
+      if (cancelled) return;
+      if (stored && isDraftNewerThanAsset(stored, asset.updated_at)) {
+        setRecoverableDraft(stored);
+      } else {
+        setRecoverableDraft(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [asset, currentUserId]);
 
-  const fieldTexts = useMemo(() => {
-    const entries = ARTICLE_FIELDS.map((field) => [
-      field,
-      extractFieldPlainText(asset?.content_blocks, field),
-    ] as const);
-    const hasAnyStructuredText = entries.some(([, text]) => text.length > 0);
-    return entries.map(([field, text]) => ({
-      field,
-      text: !hasAnyStructuredText && field === 'body' ? (asset?.plain_content?.trim() ?? '') : text,
-    }));
-  }, [asset?.content_blocks, asset?.plain_content]);
+  const updateMut = useMutation({
+    ...updateAssetMutation(),
+  });
+
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    if (!asset || !localBlocksRef.current) {
+      return false;
+    }
+    if (!isDirtyRef.current) {
+      setSaveError(null);
+      return true;
+    }
+
+    try {
+      setSaveError(null);
+      const updated = await updateMut.mutateAsync({
+        path: { asset_id: asset.id },
+        body: {
+          content_blocks: localBlocksRef.current as unknown as Record<string, unknown>,
+        },
+      });
+      const normalizedSaved = normalizeArticleContentBlocks(
+        updated.content_blocks,
+        updated.plain_content,
+      );
+      setDraftState({ assetId: asset.id, blocks: normalizedSaved });
+      setLastAutosavedSnapshot(null);
+      setRecoverableDraft(null);
+      if (currentUserId !== null) {
+        await clearLocalDraft(asset.id, currentUserId);
+      }
+      await queryClient.invalidateQueries({
+        queryKey: readAssetQueryKey({ path: { asset_id: asset.id } }),
+      });
+      return true;
+    } catch (err) {
+      // Never discard local text on save failure (§4.4)
+      setSaveError(err);
+      return false;
+    }
+  }, [asset, currentUserId, queryClient, updateMut]);
+
+  const handleCheckin = useCallback(async () => {
+    if (!asset) return;
+    if (isDirtyRef.current) {
+      const saved = await handleSave();
+      if (!saved) {
+        return;
+      }
+    }
+    const checkedIn = await checkout.checkinNow();
+    if (checkedIn && currentUserId !== null) {
+      await clearLocalDraft(asset.id, currentUserId);
+      setLastAutosavedSnapshot(null);
+      setRecoverableDraft(null);
+    }
+  }, [asset, checkout, currentUserId, handleSave]);
+
+  const handleFieldChange = useCallback(
+    (field: ArticleField, nextDoc: TipTapDoc) => {
+      setDraftState((prev) => {
+        const base =
+          prev && prev.assetId === assetId
+            ? prev.blocks
+            : serverBlocks ?? normalizeArticleContentBlocks(null);
+        return {
+          assetId,
+          blocks: {
+            ...base,
+            [field]: nextDoc,
+          },
+        };
+      });
+    },
+    [assetId, serverBlocks],
+  );
+
+  const handleImplicitCheckout = useCallback(async (): Promise<boolean> => {
+    const lock = await checkout.checkoutNow();
+    return Boolean(lock);
+  }, [checkout]);
+
+  const handleRecoverDraft = useCallback(() => {
+    if (!recoverableDraft) return;
+    setDraftState({
+      assetId,
+      blocks: normalizeArticleContentBlocks(
+        recoverableDraft.contentBlocks as unknown as Record<string, unknown>,
+      ),
+    });
+    setLastAutosavedSnapshot({
+      assetId,
+      serialized: JSON.stringify(recoverableDraft.contentBlocks),
+      savedAt: recoverableDraft.savedAt,
+    });
+    setRecoverableDraft(null);
+  }, [assetId, recoverableDraft]);
+
+  const handleDiscardDraft = useCallback(async () => {
+    setRecoverableDraft(null);
+    if (currentUserId !== null) {
+      await clearLocalDraft(assetId, currentUserId);
+    }
+  }, [assetId, currentUserId]);
+
+  const handleCopyLocalText = useCallback(async () => {
+    if (!localBlocksRef.current) return;
+    const text = serializeArticleBlocksToClipboardText(localBlocksRef.current);
+    try {
+      await navigator.clipboard.writeText(text);
+      notifications.show({
+        color: 'globo',
+        message: t('redaccion.editor.copiedLocalText'),
+      });
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts
+    }
+  }, [t]);
+
+  // 2-minute IndexedDB autosave only when dirty since last save or autosave (R-D1, §4.4)
+  useEffect(() => {
+    if (!asset || currentUserId === null || autosaveIntervalMs <= 0) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      if (!isDirtyRef.current || !localBlocksRef.current) {
+        return;
+      }
+      const serialized = JSON.stringify(localBlocksRef.current);
+      if (serialized === lastAutosavedSerializedRef.current) {
+        return;
+      }
+      void saveLocalDraft({
+        assetId: asset.id,
+        userId: currentUserId,
+        contentBlocks: localBlocksRef.current,
+        baseUpdatedAt: asset.updated_at,
+      }).then((saved) => {
+        if (saved) {
+          setLastAutosavedSnapshot({
+            assetId: asset.id,
+            serialized,
+            savedAt: saved.savedAt,
+          });
+        }
+      });
+    }, autosaveIntervalMs);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [asset, autosaveIntervalMs, currentUserId]);
+
+  // Ctrl+S / Cmd+S user save shortcut (§4.4)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (checkout.canType) {
+          void handleSave();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [checkout.canType, handleSave]);
+
+  // Warn before closing tab with active checkout or unsaved edits (§4.2.4)
+  useEffect(() => {
+    if (!checkout.canType && !isDirty) {
+      return undefined;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [checkout.canType, isDirty]);
+
+  const canImplicitCheckout = Boolean(
+    asset &&
+      asset.asset_type === 'article' &&
+      canEdit &&
+      !checkout.activeLock &&
+      !checkout.lockedByOther &&
+      !tabLock.isBlockedByOtherTab &&
+      !checkout.lockLostOnHeartbeat,
+  );
+
+  const renderSaveIndicator = () => {
+    if (saveError) {
+      return (
+        <Group gap={6} data-testid="redaccion-save-status">
+          <Badge size="sm" variant="light" color="alerta" leftSection={<IconAlertTriangle size={12} />}>
+            {t('redaccion.editor.statusSaveError')}
+          </Badge>
+          <Button
+            size="compact-xs"
+            variant="light"
+            color="alerta"
+            leftSection={<IconRefresh size={12} />}
+            loading={updateMut.isPending}
+            onClick={() => void handleSave()}
+          >
+            {t('redaccion.editor.retrySave')}
+          </Button>
+        </Group>
+      );
+    }
+
+    if (isDirty && activeAutosavedAt && isAutosaveUpToDate) {
+      return (
+        <Badge size="sm" variant="light" color="sol" data-testid="redaccion-save-status">
+          {t('redaccion.editor.statusDraftSaved', { time: formatTimeHHMM(activeAutosavedAt) })}
+        </Badge>
+      );
+    }
+
+    if (isDirty) {
+      return (
+        <Badge size="sm" variant="light" color="sol" data-testid="redaccion-save-status">
+          {t('redaccion.editor.statusUnsaved')}
+        </Badge>
+      );
+    }
+
+    return (
+      <Badge
+        size="sm"
+        variant="light"
+        color="globo"
+        leftSection={<IconCheck size={12} />}
+        data-testid="redaccion-save-status"
+      >
+        {t('redaccion.editor.statusSaved')}
+      </Badge>
+    );
+  };
 
   return (
     <Box
@@ -143,21 +511,70 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
 
           {asset ? (
             <Group gap="xs" wrap="wrap" data-testid="redaccion-lock-status">
-              <Badge size="sm" variant="light" color="gray">
-                {t('redaccion.editor.readOnlyBadge')}
-              </Badge>
+              {renderSaveIndicator()}
 
-              {!lock ? (
+              {!checkout.canType ? (
+                <Badge size="sm" variant="light" color="gray">
+                  {t('redaccion.editor.readOnlyBadge')}
+                </Badge>
+              ) : null}
+
+              {tabLock.isBlockedByOtherTab ? (
                 <Button
                   size="xs"
                   variant="light"
-                  color="conecta"
-                  leftSection={<IconLockOpen size={14} />}
-                  disabled
+                  color="sol"
+                  onClick={() => {
+                    if (checkout.lockedByMeOnServer) {
+                      tabLock.claimEditingTab();
+                    } else {
+                      void checkout.checkoutNow();
+                    }
+                  }}
                 >
-                  {t('redaccion.editor.reserveAction')}
+                  {t('redaccion.editor.takeOverTabAction')}
                 </Button>
-              ) : isLockedByMe ? (
+              ) : checkout.canType ? (
+                <Group gap="xs">
+                  <Button
+                    size="xs"
+                    variant="filled"
+                    color="conecta"
+                    leftSection={<IconDeviceFloppy size={14} />}
+                    loading={updateMut.isPending}
+                    disabled={!isDirty}
+                    onClick={() => void handleSave()}
+                  >
+                    {t('redaccion.editor.saveAction')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="conecta"
+                    leftSection={<IconLockOpen size={14} />}
+                    loading={checkout.isBusy || updateMut.isPending}
+                    onClick={() => void handleCheckin()}
+                  >
+                    {t('redaccion.editor.checkinAction')}
+                  </Button>
+                </Group>
+              ) : !checkout.activeLock && !checkout.lockedByOther ? (
+                <Tooltip label={t('redaccion.editor.noEditPermission')} disabled={canEdit}>
+                  <span>
+                    <Button
+                      size="xs"
+                      variant="light"
+                      color="conecta"
+                      leftSection={<IconLockOpen size={14} />}
+                      disabled={!canEdit}
+                      loading={checkout.isBusy}
+                      onClick={() => void checkout.checkoutNow()}
+                    >
+                      {t('redaccion.editor.reserveAction')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              ) : checkout.lockedByMeOtherSession ? (
                 <Group gap="xs">
                   <Badge size="sm" variant="light" color="sol">
                     {t('redaccion.editor.lockedByMeOtherSession')}
@@ -167,12 +584,16 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
                     variant="light"
                     color="sol"
                     leftSection={<IconLock size={14} />}
-                    disabled
+                    disabled={!canEdit}
+                    loading={checkout.isBusy}
+                    onClick={() => {
+                      tabLock.claimEditingTab();
+                    }}
                   >
                     {t('redaccion.editor.continueHereAction')}
                   </Button>
                 </Group>
-              ) : isLockedByOther && lock ? (
+              ) : checkout.lockedByOther ? (
                 <Group gap="xs">
                   <Badge
                     size="sm"
@@ -180,13 +601,29 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
                     color="alerta"
                     leftSection={<IconLock size={12} />}
                   >
-                    {t('redaccion.editor.lockedByOther', { name: lock.full_name })}
-                  </Badge>
-                  <Text size="xs" c="dimmed" className="mp-tabular">
-                    {t('redaccion.editor.lockExpiresAt', {
-                      time: formatDisplayDateTime(lock.expires_at),
+                    {t('redaccion.editor.lockedByOther', {
+                      name: checkout.lockedByName ?? '?',
                     })}
-                  </Text>
+                  </Badge>
+                  {checkout.lockedExpiresAt ? (
+                    <Text size="xs" c="dimmed" className="mp-tabular">
+                      {t('redaccion.editor.lockExpiresAt', {
+                        time: formatDisplayDateTime(checkout.lockedExpiresAt),
+                      })}
+                    </Text>
+                  ) : null}
+                  {checkout.canAbortOtherLock ? (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      color="alerta"
+                      leftSection={<IconShieldOff size={14} />}
+                      loading={checkout.isBusy}
+                      onClick={() => setAbortModalOpened(true)}
+                    >
+                      {t('redaccion.editor.abortCheckoutAction')}
+                    </Button>
+                  ) : null}
                 </Group>
               ) : null}
             </Group>
@@ -205,68 +642,170 @@ export function RedaccionEditorPage({ assetId, onBackToInbox }: RedaccionEditorP
           marginInline: 'auto',
         }}
       >
-        {assetQuery.isPending ? (
-          <Stack gap="md">
-            <Skeleton height={48} />
-            <Skeleton height={160} />
-            <Skeleton height={240} />
-          </Stack>
-        ) : assetQuery.isError ? (
-          <ProblemAlert
-            error={assetQuery.error}
-            onRetry={() => void assetQuery.refetch()}
-          />
-        ) : !asset ? null : asset.asset_type !== 'article' ? (
-          <Alert color="sol" variant="light">
-            {t('redaccion.editor.notAnArticle')}
-          </Alert>
-        ) : (
-          <Paper
-            p="xl"
-            withBorder
-            style={{
-              backgroundColor: 'var(--mp-paper)',
-              color: 'var(--mp-paper-ink)',
-              borderColor: 'var(--mp-border)',
-            }}
-          >
-            <Stack gap="lg">
-              {fieldTexts.map(({ field, text }) => (
-                <Box
-                  key={field}
-                  component="section"
-                  data-testid={`redaccion-field-${field}`}
-                >
-                  <Text
-                    size="xs"
-                    fw={700}
-                    tt="uppercase"
-                    c="dimmed"
-                    mb={4}
-                    style={{ letterSpacing: '0.06em' }}
-                  >
-                    {t(`redaccion.editor.fields.${field}`)}
-                  </Text>
-                  <Text
-                    size={field === 'headline' ? 'xl' : field === 'standfirst' ? 'md' : 'sm'}
-                    fw={field === 'headline' ? 700 : field === 'kicker' ? 600 : 400}
-                    className={
-                      field === 'headline' || field === 'standfirst' || field === 'body'
-                        ? 'mp-editorial-heading'
-                        : undefined
+        <Stack gap="md">
+          {tabLock.isBlockedByOtherTab ? (
+            <Alert color="sol" variant="light" data-testid="redaccion-other-tab-alert">
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                <Text size="sm">{t('redaccion.editor.blockedByOtherTab')}</Text>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="sol"
+                  onClick={() => {
+                    if (checkout.lockedByMeOnServer) {
+                      tabLock.claimEditingTab();
+                    } else {
+                      void checkout.checkoutNow();
                     }
-                    c={text ? undefined : 'dimmed'}
-                    fs={text ? undefined : 'italic'}
-                    style={{ whiteSpace: 'pre-wrap' }}
+                  }}
+                >
+                  {t('redaccion.editor.takeOverTabAction')}
+                </Button>
+              </Group>
+            </Alert>
+          ) : null}
+
+          {checkout.lockLostOnHeartbeat ? (
+            <Alert
+              color="alerta"
+              variant="light"
+              title={t('redaccion.editor.lockLostTitle')}
+              data-testid="redaccion-lock-lost-alert"
+            >
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                <Text size="sm">{t('redaccion.editor.lockLostBody')}</Text>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="alerta"
+                  leftSection={<IconCopy size={14} />}
+                  onClick={() => void handleCopyLocalText()}
+                >
+                  {t('redaccion.editor.copyLocalText')}
+                </Button>
+              </Group>
+            </Alert>
+          ) : null}
+
+          {checkout.conflictError && !checkout.lockLostOnHeartbeat ? (
+            <ProblemAlert
+              error={checkout.conflictError}
+              title={t('redaccion.editor.checkoutConflictTitle')}
+            />
+          ) : null}
+
+          {saveError ? (
+            <ProblemAlert
+              error={saveError}
+              title={t('redaccion.editor.statusSaveError')}
+              onRetry={() => void handleSave()}
+            />
+          ) : null}
+
+          {recoverableDraft ? (
+            <Alert
+              color="sol"
+              variant="light"
+              title={t('redaccion.editor.recoverDraftTitle', {
+                time: formatDisplayDateTime(recoverableDraft.savedAt),
+              })}
+              data-testid="redaccion-recover-draft-alert"
+            >
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                <Text size="sm">{t('redaccion.editor.recoverDraftBody')}</Text>
+                <Group gap="xs">
+                  <Button size="xs" variant="filled" color="conecta" onClick={handleRecoverDraft}>
+                    {t('redaccion.editor.recoverDraftAction')}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    onClick={() => void handleDiscardDraft()}
                   >
-                    {text || t('redaccion.editor.emptyField')}
-                  </Text>
-                </Box>
-              ))}
+                    {t('redaccion.editor.discardDraftAction')}
+                  </Button>
+                </Group>
+              </Group>
+            </Alert>
+          ) : null}
+
+          {assetQuery.isPending ? (
+            <Stack gap="md">
+              <Skeleton height={48} />
+              <Skeleton height={160} />
+              <Skeleton height={240} />
             </Stack>
-          </Paper>
-        )}
+          ) : assetQuery.isError ? (
+            <ProblemAlert
+              error={assetQuery.error}
+              onRetry={() => void assetQuery.refetch()}
+            />
+          ) : !asset ? null : asset.asset_type !== 'article' ? (
+            <Alert color="sol" variant="light">
+              {t('redaccion.editor.notAnArticle')}
+            </Alert>
+          ) : localBlocks ? (
+            <Paper
+              p="xl"
+              withBorder
+              style={{
+                backgroundColor: 'var(--mp-paper)',
+                color: 'var(--mp-paper-ink)',
+                borderColor: 'var(--mp-border)',
+              }}
+            >
+              <Stack gap="lg">
+                {ARTICLE_FIELDS.map((field) => (
+                  <FieldTipTapEditor
+                    key={field}
+                    field={field}
+                    label={t(`redaccion.editor.fields.${field}`)}
+                    value={localBlocks[field]}
+                    editable={checkout.canType}
+                    canImplicitCheckout={canImplicitCheckout}
+                    onChange={handleFieldChange}
+                    onImplicitCheckout={handleImplicitCheckout}
+                  />
+                ))}
+              </Stack>
+            </Paper>
+          ) : null}
+        </Stack>
       </Box>
+
+      <Modal
+        opened={abortModalOpened}
+        onClose={() => setAbortModalOpened(false)}
+        title={t('redaccion.editor.abortCheckoutConfirmTitle')}
+        centered
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {t('redaccion.editor.abortCheckoutConfirmBody', {
+              name: checkout.lockedByName ?? '?',
+            })}
+          </Text>
+          <Group justify="flex-end" gap="xs">
+            <Button variant="default" size="xs" onClick={() => setAbortModalOpened(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              color="alerta"
+              size="xs"
+              loading={checkout.isBusy}
+              onClick={() => {
+                void checkout.abortCheckoutNow().then((ok) => {
+                  if (ok) {
+                    setAbortModalOpened(false);
+                  }
+                });
+              }}
+            >
+              {t('redaccion.editor.abortCheckoutAction')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Box>
   );
 }

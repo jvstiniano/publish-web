@@ -35,4 +35,39 @@ if (typeof window !== 'undefined') {
   if (typeof window.HTMLElement !== 'undefined' && !window.HTMLElement.prototype.scrollIntoView) {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
   }
+
+  // ProseMirror / TipTap geometry polyfills for jsdom
+  const emptyRect = () =>
+    ({
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  const emptyRectList = () =>
+    ({
+      length: 0,
+      item: () => null,
+      [Symbol.iterator]: function* () {},
+    }) as unknown as DOMRectList;
+
+  if (typeof Range !== 'undefined') {
+    if (!Range.prototype.getClientRects) {
+      Range.prototype.getClientRects = emptyRectList;
+    }
+    if (!Range.prototype.getBoundingClientRect) {
+      Range.prototype.getBoundingClientRect = emptyRect;
+    }
+  }
+  if (typeof Element !== 'undefined' && !Element.prototype.getClientRects) {
+    Element.prototype.getClientRects = emptyRectList;
+  }
+  if (typeof document !== 'undefined' && !document.elementFromPoint) {
+    document.elementFromPoint = () => null;
+  }
 }

@@ -245,6 +245,10 @@ describe('R1 Redacción — Fundaciones', () => {
 
   it('renders RedaccionEditorPage in read-only mode with stacked fields and lock states (free, mine, other)', async () => {
     server.use(
+      http.get(`${API_BASE}/brands/1/effective-permissions`, () =>
+        HttpResponse.json({ permissions: ['listed', 'read', 'edit'] }),
+      ),
+      http.get(`${API_BASE}/brands/1/admins`, () => HttpResponse.json([])),
       http.get(`${API_BASE}/brands/1/workflow-states`, () =>
         HttpResponse.json([
           { id: 20, brand_id: 1, asset_type: 'article', name: 'Redacción', code: 'AR_Redaccion', sort_order: 1 },
