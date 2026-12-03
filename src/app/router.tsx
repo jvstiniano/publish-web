@@ -14,11 +14,11 @@ import { DossiersPage } from '@/features/assets/pages/DossiersPage';
 import { AuditLogsPage } from '@/features/audit/pages/AuditLogsPage';
 import { EditorialAdminPage } from '@/features/editorial/pages/EditorialAdminPage';
 import { FlatplanPage } from '@/features/flatplan/pages/FlatplanPage';
-import { WebCanvasPage } from '@/features/flatplan/pages/WebCanvasPage';
 import { GroupsAdminPage } from '@/features/identity/pages/GroupsAdminPage';
 import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
 import { UsersAdminPage } from '@/features/identity/pages/UsersAdminPage';
+import { LazyMaquetacionPage } from '@/features/maquetacion/pages/LazyMaquetacionPage';
 import { PropertiesAdminPage } from '@/features/properties/pages/PropertiesAdminPage';
 import { LazyRedaccionEditor } from '@/features/redaccion/pages/LazyRedaccionEditor';
 import { RedaccionInboxPage } from '@/features/redaccion/pages/RedaccionInboxPage';
@@ -87,7 +87,7 @@ const flatplanRoute = createRoute({
     <FlatplanPage
       onOpenWebCanvas={(page, activeBrandId) =>
         void router.navigate({
-          to: '/flatplan/pages/$pageId/canvas',
+          to: '/maquetacion/paginas/$pageId',
           params: { pageId: String(page.id) },
           search: {
             issueId: page.issue_id,
@@ -123,6 +123,35 @@ const redaccionEditorRoute = createRoute({
   },
 });
 
+const maquetacionPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/maquetacion/paginas/$pageId',
+  beforeLoad: () => {
+    requireAuth();
+  },
+  validateSearch: (search: Record<string, unknown>) => {
+    const rawIssueId = Number(search.issueId);
+    const rawBrandId = Number(search.brandId);
+    return {
+      issueId: Number.isFinite(rawIssueId) && rawIssueId > 0 ? rawIssueId : undefined,
+      brandId: Number.isFinite(rawBrandId) && rawBrandId > 0 ? rawBrandId : undefined,
+    };
+  },
+  component: function MaquetacionPageRouteComponent() {
+    const { pageId } = maquetacionPageRoute.useParams();
+    const { issueId, brandId } = maquetacionPageRoute.useSearch();
+    return (
+      <LazyMaquetacionPage
+        pageId={Number(pageId)}
+        issueId={issueId ?? null}
+        brandId={brandId ?? null}
+        onBackToFlatplan={() => void router.navigate({ to: '/flatplan' })}
+        onOpenInRedaccion={openArticleInRedaccion}
+      />
+    );
+  },
+});
+
 const webCanvasRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/flatplan/pages/$pageId/canvas',
@@ -134,18 +163,18 @@ const webCanvasRoute = createRoute({
       brandId: Number.isFinite(rawBrandId) && rawBrandId > 0 ? rawBrandId : undefined,
     };
   },
-  component: function WebCanvasRouteComponent() {
-    const { pageId } = webCanvasRoute.useParams();
-    const { issueId, brandId } = webCanvasRoute.useSearch();
-    return (
-      <WebCanvasPage
-        pageId={Number(pageId)}
-        issueId={issueId ?? null}
-        brandId={brandId ?? null}
-        onBackToFlatplan={() => void router.navigate({ to: '/flatplan' })}
-      />
-    );
+  beforeLoad: ({ params, search }) => {
+    throw redirect({
+      to: '/maquetacion/paginas/$pageId',
+      params: { pageId: params.pageId },
+      search: {
+        issueId: search.issueId,
+        brandId: search.brandId,
+      },
+      replace: true,
+    });
   },
+  component: () => null,
 });
 
 const assetsRoute = createRoute({
@@ -265,6 +294,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   publicAdApprovalRoute,
   redaccionEditorRoute,
+  maquetacionPageRoute,
   appLayoutRoute.addChildren([
     flatplanRoute,
     webCanvasRoute,

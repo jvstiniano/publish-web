@@ -675,6 +675,13 @@ export function FlatplanCanvas({
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={() => handleDropOnPage(page.id)}
                     onKeyDown={(e) => handleCardKeyDown(e, page.id)}
+                    onDoubleClick={() => {
+                      if (page.layout_engine === 'web_canvas' && onOpenWebCanvas) {
+                        onOpenWebCanvas(page, brandId);
+                      } else {
+                        setEditingPageId(page.id);
+                      }
+                    }}
                     style={{
                       order: visualOrder,
                       width: `${cardWidth}px`,
