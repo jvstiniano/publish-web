@@ -184,6 +184,10 @@ describe('F24 PageLayoutCatalogSection & PageArtifactsSection', () => {
                   grid_row_start: 4,
                   columns_width: 3,
                   modules_height: 2,
+                  pos_left: 15,
+                  pos_top: 120,
+                  width_mm: 120,
+                  height_mm: 60,
                 },
               ]
             : [],

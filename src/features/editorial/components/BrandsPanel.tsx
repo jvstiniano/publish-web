@@ -75,6 +75,14 @@ function readGridConfig(raw: Record<string, unknown> | undefined): GridConfig {
     modules_per_col: typeof raw?.modules_per_col === 'number' ? raw.modules_per_col : 12,
     page_width_mm: typeof raw?.page_width_mm === 'number' ? raw.page_width_mm : 280,
     page_height_mm: typeof raw?.page_height_mm === 'number' ? raw.page_height_mm : 410,
+    margin_top_mm: typeof raw?.margin_top_mm === 'number' ? raw.margin_top_mm : 15,
+    margin_bottom_mm: typeof raw?.margin_bottom_mm === 'number' ? raw.margin_bottom_mm : 15,
+    margin_inside_mm: typeof raw?.margin_inside_mm === 'number' ? raw.margin_inside_mm : 15,
+    margin_outside_mm: typeof raw?.margin_outside_mm === 'number' ? raw.margin_outside_mm : 15,
+    gutter_mm: typeof raw?.gutter_mm === 'number' ? raw.gutter_mm : 4,
+    baseline_pt: typeof raw?.baseline_pt === 'number' ? raw.baseline_pt : 12,
+    module_lines: typeof raw?.module_lines === 'number' ? raw.module_lines : 6,
+    module_gap_lines: typeof raw?.module_gap_lines === 'number' ? raw.module_gap_lines : 1,
   };
 }
 
@@ -261,7 +269,10 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       reading_order_reversed: values.reading_order_reversed,
       auto_purge_trash_days: values.auto_purge_trash_days,
       sort_order: values.sort_order,
-      grid_config: values.grid_config,
+      grid_config: {
+        ...readGridConfig(editingBrand?.grid_config as Record<string, unknown> | undefined),
+        ...values.grid_config,
+      },
     };
 
     if (editingBrand) {

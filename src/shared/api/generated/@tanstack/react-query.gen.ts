@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { abortCheckout, addAssignment, addBrandAdmin, addMember, addUserToGroup, applyCanvasTemplate, approvalStatus, assignRange, attachArtwork, cancelBooking, changeAssetState, changeStatus, checkinAsset, checkoutAsset, cloneBrand, cloneIssue, content, createAnnotation, createAsset, createAuthorization, createBooking, createBrand, createBrandSection, createBrandState, createChannel, createCustomProperty, createDeadline, createGroup, createIssue, createIssueSection, createIssueState, createPlacement, createProfile, createRule, createSavedQuery, createTask, createTemplate, createTransition, createUser, decide, deleteAnnotation, deleteAsset, deleteAuthorization, deleteBrand, deleteChannel, deleteCustomProperty, deleteDeadline, deleteGroup, deleteIssue, deletePlacement, deleteProfile, deleteRule, deleteSavedQuery, deleteSection, deleteSpreads, deleteState, deleteTemplate, deleteTransition, deleteUser, deliverWebPdf, diffVersions, executeSavedQuery, generateFlatplan, health, heartbeatAsset, insertSpreads, listAnnotations, listAssets, listAssignments, listAuditLogs, listAuthorizations, listBookings, listBrandAdmins, listBrands, listBrandSections, listBrandStates, listChannels, listCustomProperties, listDeadlines, listGroups, listGroupUsers, listIssues, listIssueSections, listIssueStates, listMembers, listPlacements, listProfiles, listRenditions, listRules, listSavedQueries, listTemplates, listTransitions, listTrash, listUserGroups, listUsers, listVersions, listWebPdfs, login, logout, markCurrentIssue, type Options, placeBooking, placeCanvasAsset, purgeAsset, putArtifact, putGeometry, read, readAdSpace, readAnnotation, readArtifact, readArtwork, readAsset, readAssetFit, readAuthorization, readBooking, readBrand, readCanvas, readCanvasAds, readCanvasLinkedAssets, readChannel, readContent, readCurrentIssue, readCustomProperty, readDeadline, readEffectivePermissions, readFlatplan, readFlatplanAlerts, readGroup, readIssue, readLock, readMe, readPage, readPlacement, readProfile, readRenditionContent, readRule, readSavedQuery, readSection, readState, readTemplate, readTransition, readUser, readVersion, readWebPdf, refresh, registerDocument, releaseCanvas, removeAssignment, removeBrandAdmin, removeMember, removeUserFromGroup, reopenAnnotation, reorderFlatplan, reportWebPdfFailure, requestApproval, reserveCanvas, resolveAnnotation, restoreAsset, restoreVersion, saveCanvas, saveDocument, searchAssets, unplaceBooking, updateAnnotation, updateAsset, updateAuthorization, updateBooking, updateBrand, updateCanvasPlacement, updateChannel, updateCustomProperty, updateDeadline, updateGroup, updateIssue, updateMe, updatePage, updatePlacement, updateProfile, updateRule, updateSavedQuery, updateSection, updateState, updateTemplate, updateTransition, updateUser, uploadAssetFile, verify } from '../sdk.gen';
-import type { AbortCheckoutData, AbortCheckoutError, AbortCheckoutResponse, AddAssignmentData, AddAssignmentError, AddAssignmentResponse, AddBrandAdminData, AddBrandAdminError, AddBrandAdminResponse, AddMemberData, AddMemberError, AddMemberResponse, AddUserToGroupData, AddUserToGroupError, AddUserToGroupResponse, ApplyCanvasTemplateData, ApplyCanvasTemplateError, ApplyCanvasTemplateResponse, ApprovalStatusData, ApprovalStatusError, ApprovalStatusResponse, AssignRangeData, AssignRangeError, AssignRangeResponse, AttachArtworkData, AttachArtworkError, AttachArtworkResponse, CancelBookingData, CancelBookingError, CancelBookingResponse, ChangeAssetStateData, ChangeAssetStateError, ChangeAssetStateResponse, ChangeStatusData, ChangeStatusError, ChangeStatusResponse, CheckinAssetData, CheckinAssetError, CheckinAssetResponse, CheckoutAssetData, CheckoutAssetError, CheckoutAssetResponse, CloneBrandData, CloneBrandError, CloneBrandResponse, CloneIssueData, CloneIssueError, CloneIssueResponse, ContentData, ContentError, CreateAnnotationData, CreateAnnotationError, CreateAnnotationResponse, CreateAssetData, CreateAssetError, CreateAssetResponse, CreateAuthorizationData, CreateAuthorizationError, CreateAuthorizationResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateBrandData, CreateBrandError, CreateBrandResponse, CreateBrandSectionData, CreateBrandSectionError, CreateBrandSectionResponse, CreateBrandStateData, CreateBrandStateError, CreateBrandStateResponse, CreateChannelData, CreateChannelError, CreateChannelResponse, CreateCustomPropertyData, CreateCustomPropertyError, CreateCustomPropertyResponse, CreateDeadlineData, CreateDeadlineError, CreateDeadlineResponse, CreateGroupData, CreateGroupError, CreateGroupResponse, CreateIssueData, CreateIssueError, CreateIssueResponse, CreateIssueSectionData, CreateIssueSectionError, CreateIssueSectionResponse, CreateIssueStateData, CreateIssueStateError, CreateIssueStateResponse, CreatePlacementData, CreatePlacementError, CreatePlacementResponse, CreateProfileData, CreateProfileError, CreateProfileResponse, CreateRuleData, CreateRuleError, CreateRuleResponse, CreateSavedQueryData, CreateSavedQueryError, CreateSavedQueryResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTemplateData, CreateTemplateError, CreateTemplateResponse, CreateTransitionData, CreateTransitionError, CreateTransitionResponse, CreateUserData, CreateUserError, CreateUserResponse, DecideData, DecideError, DecideResponse, DeleteAnnotationData, DeleteAnnotationError, DeleteAnnotationResponse, DeleteAssetData, DeleteAssetError, DeleteAssetResponse, DeleteAuthorizationData, DeleteAuthorizationError, DeleteAuthorizationResponse, DeleteBrandData, DeleteBrandError, DeleteBrandResponse, DeleteChannelData, DeleteChannelError, DeleteChannelResponse, DeleteCustomPropertyData, DeleteCustomPropertyError, DeleteCustomPropertyResponse, DeleteDeadlineData, DeleteDeadlineError, DeleteDeadlineResponse, DeleteGroupData, DeleteGroupError, DeleteGroupResponse, DeleteIssueData, DeleteIssueError, DeleteIssueResponse, DeletePlacementData, DeletePlacementError, DeletePlacementResponse, DeleteProfileData, DeleteProfileError, DeleteProfileResponse, DeleteRuleData, DeleteRuleError, DeleteRuleResponse, DeleteSavedQueryData, DeleteSavedQueryError, DeleteSavedQueryResponse, DeleteSectionData, DeleteSectionError, DeleteSectionResponse, DeleteSpreadsData, DeleteSpreadsError, DeleteSpreadsResponse, DeleteStateData, DeleteStateError, DeleteStateResponse, DeleteTemplateData, DeleteTemplateError, DeleteTemplateResponse, DeleteTransitionData, DeleteTransitionError, DeleteTransitionResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DeliverWebPdfData, DeliverWebPdfError, DeliverWebPdfResponse, DiffVersionsData, DiffVersionsError, DiffVersionsResponse, ExecuteSavedQueryData, ExecuteSavedQueryError, ExecuteSavedQueryResponse, GenerateFlatplanData, GenerateFlatplanError, GenerateFlatplanResponse, HealthData, HealthResponse, HeartbeatAssetData, HeartbeatAssetError, HeartbeatAssetResponse, InsertSpreadsData, InsertSpreadsError, InsertSpreadsResponse, ListAnnotationsData, ListAnnotationsError, ListAnnotationsResponse, ListAssetsData, ListAssetsError, ListAssetsResponse, ListAssignmentsData, ListAssignmentsError, ListAssignmentsResponse, ListAuditLogsData, ListAuditLogsError, ListAuditLogsResponse, ListAuthorizationsData, ListAuthorizationsError, ListAuthorizationsResponse, ListBookingsData, ListBookingsError, ListBookingsResponse, ListBrandAdminsData, ListBrandAdminsError, ListBrandAdminsResponse, ListBrandsData, ListBrandSectionsData, ListBrandSectionsError, ListBrandSectionsResponse, ListBrandsError, ListBrandsResponse, ListBrandStatesData, ListBrandStatesError, ListBrandStatesResponse, ListChannelsData, ListChannelsError, ListChannelsResponse, ListCustomPropertiesData, ListCustomPropertiesError, ListCustomPropertiesResponse, ListDeadlinesData, ListDeadlinesError, ListDeadlinesResponse, ListGroupsData, ListGroupsError, ListGroupsResponse, ListGroupUsersData, ListGroupUsersError, ListGroupUsersResponse, ListIssuesData, ListIssueSectionsData, ListIssueSectionsError, ListIssueSectionsResponse, ListIssuesError, ListIssuesResponse, ListIssueStatesData, ListIssueStatesError, ListIssueStatesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListPlacementsData, ListPlacementsError, ListPlacementsResponse, ListProfilesData, ListProfilesError, ListProfilesResponse, ListRenditionsData, ListRenditionsError, ListRenditionsResponse, ListRulesData, ListRulesError, ListRulesResponse, ListSavedQueriesData, ListSavedQueriesError, ListSavedQueriesResponse, ListTemplatesData, ListTemplatesError, ListTemplatesResponse, ListTransitionsData, ListTransitionsError, ListTransitionsResponse, ListTrashData, ListTrashError, ListTrashResponse, ListUserGroupsData, ListUserGroupsError, ListUserGroupsResponse, ListUsersData, ListUsersError, ListUsersResponse, ListVersionsData, ListVersionsError, ListVersionsResponse, ListWebPdfsData, ListWebPdfsError, ListWebPdfsResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MarkCurrentIssueData, MarkCurrentIssueError, MarkCurrentIssueResponse, PlaceBookingData, PlaceBookingError, PlaceBookingResponse, PlaceCanvasAssetData, PlaceCanvasAssetError, PlaceCanvasAssetResponse, PurgeAssetData, PurgeAssetError, PurgeAssetResponse, PutArtifactData, PutArtifactError, PutArtifactResponse, PutGeometryData, PutGeometryError, PutGeometryResponse, ReadAdSpaceData, ReadAdSpaceError, ReadAdSpaceResponse, ReadAnnotationData, ReadAnnotationError, ReadAnnotationResponse, ReadArtifactData, ReadArtifactError, ReadArtifactResponse, ReadArtworkData, ReadArtworkError, ReadArtworkResponse, ReadAssetData, ReadAssetError, ReadAssetFitData, ReadAssetFitError, ReadAssetFitResponse, ReadAssetResponse, ReadAuthorizationData, ReadAuthorizationError, ReadAuthorizationResponse, ReadBookingData, ReadBookingError, ReadBookingResponse, ReadBrandData, ReadBrandError, ReadBrandResponse, ReadCanvasAdsData, ReadCanvasAdsError, ReadCanvasAdsResponse, ReadCanvasData, ReadCanvasError, ReadCanvasLinkedAssetsData, ReadCanvasLinkedAssetsError, ReadCanvasLinkedAssetsResponse, ReadCanvasResponse, ReadChannelData, ReadChannelError, ReadChannelResponse, ReadContentData, ReadContentError, ReadContentResponse, ReadCurrentIssueData, ReadCurrentIssueError, ReadCurrentIssueResponse, ReadCustomPropertyData, ReadCustomPropertyError, ReadCustomPropertyResponse, ReadData, ReadDeadlineData, ReadDeadlineError, ReadDeadlineResponse, ReadEffectivePermissionsData, ReadEffectivePermissionsError, ReadEffectivePermissionsResponse, ReadError, ReadFlatplanAlertsData, ReadFlatplanAlertsError, ReadFlatplanAlertsResponse, ReadFlatplanData, ReadFlatplanError, ReadFlatplanResponse, ReadGroupData, ReadGroupError, ReadGroupResponse, ReadIssueData, ReadIssueError, ReadIssueResponse, ReadLockData, ReadLockError, ReadLockResponse, ReadMeData, ReadMeError, ReadMeResponse, ReadPageData, ReadPageError, ReadPageResponse, ReadPlacementData, ReadPlacementError, ReadPlacementResponse, ReadProfileData, ReadProfileError, ReadProfileResponse, ReadRenditionContentData, ReadRenditionContentError, ReadRenditionContentResponse, ReadResponse, ReadRuleData, ReadRuleError, ReadRuleResponse, ReadSavedQueryData, ReadSavedQueryError, ReadSavedQueryResponse, ReadSectionData, ReadSectionError, ReadSectionResponse, ReadStateData, ReadStateError, ReadStateResponse, ReadTemplateData, ReadTemplateError, ReadTemplateResponse, ReadTransitionData, ReadTransitionError, ReadTransitionResponse, ReadUserData, ReadUserError, ReadUserResponse, ReadVersionData, ReadVersionError, ReadVersionResponse, ReadWebPdfData, ReadWebPdfError, ReadWebPdfResponse, RefreshData, RefreshError, RefreshResponse, RegisterDocumentData, RegisterDocumentError, RegisterDocumentResponse, ReleaseCanvasData, ReleaseCanvasError, ReleaseCanvasResponse, RemoveAssignmentData, RemoveAssignmentError, RemoveAssignmentResponse, RemoveBrandAdminData, RemoveBrandAdminError, RemoveBrandAdminResponse, RemoveMemberData, RemoveMemberError, RemoveMemberResponse, RemoveUserFromGroupData, RemoveUserFromGroupError, RemoveUserFromGroupResponse, ReopenAnnotationData, ReopenAnnotationError, ReopenAnnotationResponse, ReorderFlatplanData, ReorderFlatplanError, ReorderFlatplanResponse, ReportWebPdfFailureData, ReportWebPdfFailureError, ReportWebPdfFailureResponse, RequestApprovalData, RequestApprovalError, RequestApprovalResponse, ReserveCanvasData, ReserveCanvasError, ReserveCanvasResponse, ResolveAnnotationData, ResolveAnnotationError, ResolveAnnotationResponse, RestoreAssetData, RestoreAssetError, RestoreAssetResponse, RestoreVersionData, RestoreVersionError, RestoreVersionResponse, SaveCanvasData, SaveCanvasError, SaveCanvasResponse, SaveDocumentData, SaveDocumentError, SaveDocumentResponse, SearchAssetsData, SearchAssetsError, SearchAssetsResponse, UnplaceBookingData, UnplaceBookingError, UnplaceBookingResponse, UpdateAnnotationData, UpdateAnnotationError, UpdateAnnotationResponse, UpdateAssetData, UpdateAssetError, UpdateAssetResponse, UpdateAuthorizationData, UpdateAuthorizationError, UpdateAuthorizationResponse, UpdateBookingData, UpdateBookingError, UpdateBookingResponse, UpdateBrandData, UpdateBrandError, UpdateBrandResponse, UpdateCanvasPlacementData, UpdateCanvasPlacementError, UpdateCanvasPlacementResponse, UpdateChannelData, UpdateChannelError, UpdateChannelResponse, UpdateCustomPropertyData, UpdateCustomPropertyError, UpdateCustomPropertyResponse, UpdateDeadlineData, UpdateDeadlineError, UpdateDeadlineResponse, UpdateGroupData, UpdateGroupError, UpdateGroupResponse, UpdateIssueData, UpdateIssueError, UpdateIssueResponse, UpdateMeData, UpdateMeError, UpdateMeResponse, UpdatePageData, UpdatePageError, UpdatePageResponse, UpdatePlacementData, UpdatePlacementError, UpdatePlacementResponse, UpdateProfileData, UpdateProfileError, UpdateProfileResponse, UpdateRuleData, UpdateRuleError, UpdateRuleResponse, UpdateSavedQueryData, UpdateSavedQueryError, UpdateSavedQueryResponse, UpdateSectionData, UpdateSectionError, UpdateSectionResponse, UpdateStateData, UpdateStateError, UpdateStateResponse, UpdateTemplateData, UpdateTemplateError, UpdateTemplateResponse, UpdateTransitionData, UpdateTransitionError, UpdateTransitionResponse, UpdateUserData, UpdateUserError, UpdateUserResponse, UploadAssetFileData, UploadAssetFileError, UploadAssetFileResponse, VerifyData, VerifyError } from '../types.gen';
+import { abortCheckout, addAssignment, addBrandAdmin, addMember, addUserToGroup, applyCanvasTemplate, approvalStatus, assignRange, attachArtwork, cancelBooking, changeAssetState, changePageState, changeStatus, checkinAsset, checkoutAsset, cloneBrand, cloneIssue, composeFit, content, createAnnotation, createAsset, createAuthorization, createBooking, createBrand, createBrandSection, createBrandState, createChannel, createColor, createCustomProperty, createDeadline, createFont, createGroup, createIssue, createIssueSection, createIssueState, createPlacement, createProfile, createRule, createSavedQuery, createStyle, createTask, createTemplate, createTransition, createUser, decide, deleteAnnotation, deleteAsset, deleteAuthorization, deleteBrand, deleteChannel, deleteColor, deleteCustomProperty, deleteDeadline, deleteFont, deleteFontFile, deleteGroup, deleteIssue, deletePlacement, deleteProfile, deleteRule, deleteSavedQuery, deleteSection, deleteSpreads, deleteState, deleteStyle, deleteTemplate, deleteTransition, deleteUser, deliverWebPdf, diffVersions, downloadPrintOutput, downloadPrintSeparation, executeSavedQuery, generateFlatplan, health, heartbeatAsset, importDraft, insertSpreads, listAnnotations, listAssets, listAssignments, listAuditLogs, listAuthorizations, listBookings, listBrandAdmins, listBrands, listBrandSections, listBrandStates, listChannels, listColors, listCustomProperties, listDeadlines, listFonts, listGroups, listGroupUsers, listIssues, listIssueSections, listIssueStates, listMembers, listPlacements, listPrintOutputs, listProfiles, listRenditions, listRules, listSavedQueries, listStyles, listTemplates, listTransitions, listTrash, listUserGroups, listUsers, listVersions, listWebPdfs, login, logout, markCurrentIssue, type Options, placeBooking, placeCanvasAsset, previewFrame, previewPage, purgeAsset, putArtifact, putGeometry, read, readAdSpace, readAnnotation, readArtifact, readArtwork, readAsset, readAssetFit, readAuthorization, readBooking, readBrand, readCanvas, readCanvasAds, readCanvasLinkedAssets, readCatalog, readChannel, readColor, readContent, readCurrentIssue, readCustomProperty, readDeadline, readEffectivePermissions, readFlatplan, readFlatplanAlerts, readFont, readGroup, readIssue, readLock, readMe, readPage, readPageDocument, readPlacement, readProfile, readRenditionContent, readRule, readSavedQuery, readSection, readState, readStyle, readTemplate, readTransition, readUser, readVersion, readWebFont, readWebFontUrl, readWebPdf, refresh, registerDocument, releaseCanvas, removeAssignment, removeBrandAdmin, removeMember, removeUserFromGroup, reopenAnnotation, reorderFlatplan, reportWebPdfFailure, requestApproval, reserveCanvas, resolveAnnotation, restoreAsset, restoreVersion, retryPrintOutput, saveCanvas, saveDocument, searchAssets, unplaceBooking, updateAnnotation, updateAsset, updateAuthorization, updateBooking, updateBrand, updateCanvasPlacement, updateChannel, updateColor, updateCustomProperty, updateDeadline, updateFont, updateGroup, updateIssue, updateMe, updatePage, updatePlacement, updateProfile, updateRule, updateSavedQuery, updateSection, updateState, updateStyle, updateTemplate, updateTransition, updateUser, uploadAssetFile, uploadFontFile, verify } from '../sdk.gen';
+import type { AbortCheckoutData, AbortCheckoutError, AbortCheckoutResponse, AddAssignmentData, AddAssignmentError, AddAssignmentResponse, AddBrandAdminData, AddBrandAdminError, AddBrandAdminResponse, AddMemberData, AddMemberError, AddMemberResponse, AddUserToGroupData, AddUserToGroupError, AddUserToGroupResponse, ApplyCanvasTemplateData, ApplyCanvasTemplateError, ApplyCanvasTemplateResponse, ApprovalStatusData, ApprovalStatusError, ApprovalStatusResponse, AssignRangeData, AssignRangeError, AssignRangeResponse, AttachArtworkData, AttachArtworkError, AttachArtworkResponse, CancelBookingData, CancelBookingError, CancelBookingResponse, ChangeAssetStateData, ChangeAssetStateError, ChangeAssetStateResponse, ChangePageStateData, ChangePageStateError, ChangePageStateResponse, ChangeStatusData, ChangeStatusError, ChangeStatusResponse, CheckinAssetData, CheckinAssetError, CheckinAssetResponse, CheckoutAssetData, CheckoutAssetError, CheckoutAssetResponse, CloneBrandData, CloneBrandError, CloneBrandResponse, CloneIssueData, CloneIssueError, CloneIssueResponse, ComposeFitData, ComposeFitError, ComposeFitResponse, ContentData, ContentError, CreateAnnotationData, CreateAnnotationError, CreateAnnotationResponse, CreateAssetData, CreateAssetError, CreateAssetResponse, CreateAuthorizationData, CreateAuthorizationError, CreateAuthorizationResponse, CreateBookingData, CreateBookingError, CreateBookingResponse, CreateBrandData, CreateBrandError, CreateBrandResponse, CreateBrandSectionData, CreateBrandSectionError, CreateBrandSectionResponse, CreateBrandStateData, CreateBrandStateError, CreateBrandStateResponse, CreateChannelData, CreateChannelError, CreateChannelResponse, CreateColorData, CreateColorError, CreateColorResponse, CreateCustomPropertyData, CreateCustomPropertyError, CreateCustomPropertyResponse, CreateDeadlineData, CreateDeadlineError, CreateDeadlineResponse, CreateFontData, CreateFontError, CreateFontResponse, CreateGroupData, CreateGroupError, CreateGroupResponse, CreateIssueData, CreateIssueError, CreateIssueResponse, CreateIssueSectionData, CreateIssueSectionError, CreateIssueSectionResponse, CreateIssueStateData, CreateIssueStateError, CreateIssueStateResponse, CreatePlacementData, CreatePlacementError, CreatePlacementResponse, CreateProfileData, CreateProfileError, CreateProfileResponse, CreateRuleData, CreateRuleError, CreateRuleResponse, CreateSavedQueryData, CreateSavedQueryError, CreateSavedQueryResponse, CreateStyleData, CreateStyleError, CreateStyleResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTemplateData, CreateTemplateError, CreateTemplateResponse, CreateTransitionData, CreateTransitionError, CreateTransitionResponse, CreateUserData, CreateUserError, CreateUserResponse, DecideData, DecideError, DecideResponse, DeleteAnnotationData, DeleteAnnotationError, DeleteAnnotationResponse, DeleteAssetData, DeleteAssetError, DeleteAssetResponse, DeleteAuthorizationData, DeleteAuthorizationError, DeleteAuthorizationResponse, DeleteBrandData, DeleteBrandError, DeleteBrandResponse, DeleteChannelData, DeleteChannelError, DeleteChannelResponse, DeleteColorData, DeleteColorError, DeleteColorResponse, DeleteCustomPropertyData, DeleteCustomPropertyError, DeleteCustomPropertyResponse, DeleteDeadlineData, DeleteDeadlineError, DeleteDeadlineResponse, DeleteFontData, DeleteFontError, DeleteFontFileData, DeleteFontFileError, DeleteFontFileResponse, DeleteFontResponse, DeleteGroupData, DeleteGroupError, DeleteGroupResponse, DeleteIssueData, DeleteIssueError, DeleteIssueResponse, DeletePlacementData, DeletePlacementError, DeletePlacementResponse, DeleteProfileData, DeleteProfileError, DeleteProfileResponse, DeleteRuleData, DeleteRuleError, DeleteRuleResponse, DeleteSavedQueryData, DeleteSavedQueryError, DeleteSavedQueryResponse, DeleteSectionData, DeleteSectionError, DeleteSectionResponse, DeleteSpreadsData, DeleteSpreadsError, DeleteSpreadsResponse, DeleteStateData, DeleteStateError, DeleteStateResponse, DeleteStyleData, DeleteStyleError, DeleteStyleResponse, DeleteTemplateData, DeleteTemplateError, DeleteTemplateResponse, DeleteTransitionData, DeleteTransitionError, DeleteTransitionResponse, DeleteUserData, DeleteUserError, DeleteUserResponse, DeliverWebPdfData, DeliverWebPdfError, DeliverWebPdfResponse, DiffVersionsData, DiffVersionsError, DiffVersionsResponse, DownloadPrintOutputData, DownloadPrintOutputError, DownloadPrintOutputResponse, DownloadPrintSeparationData, DownloadPrintSeparationError, DownloadPrintSeparationResponse, ExecuteSavedQueryData, ExecuteSavedQueryError, ExecuteSavedQueryResponse, GenerateFlatplanData, GenerateFlatplanError, GenerateFlatplanResponse, HealthData, HealthResponse, HeartbeatAssetData, HeartbeatAssetError, HeartbeatAssetResponse, ImportDraftData, ImportDraftError, ImportDraftResponse, InsertSpreadsData, InsertSpreadsError, InsertSpreadsResponse, ListAnnotationsData, ListAnnotationsError, ListAnnotationsResponse, ListAssetsData, ListAssetsError, ListAssetsResponse, ListAssignmentsData, ListAssignmentsError, ListAssignmentsResponse, ListAuditLogsData, ListAuditLogsError, ListAuditLogsResponse, ListAuthorizationsData, ListAuthorizationsError, ListAuthorizationsResponse, ListBookingsData, ListBookingsError, ListBookingsResponse, ListBrandAdminsData, ListBrandAdminsError, ListBrandAdminsResponse, ListBrandsData, ListBrandSectionsData, ListBrandSectionsError, ListBrandSectionsResponse, ListBrandsError, ListBrandsResponse, ListBrandStatesData, ListBrandStatesError, ListBrandStatesResponse, ListChannelsData, ListChannelsError, ListChannelsResponse, ListColorsData, ListColorsError, ListColorsResponse, ListCustomPropertiesData, ListCustomPropertiesError, ListCustomPropertiesResponse, ListDeadlinesData, ListDeadlinesError, ListDeadlinesResponse, ListFontsData, ListFontsError, ListFontsResponse, ListGroupsData, ListGroupsError, ListGroupsResponse, ListGroupUsersData, ListGroupUsersError, ListGroupUsersResponse, ListIssuesData, ListIssueSectionsData, ListIssueSectionsError, ListIssueSectionsResponse, ListIssuesError, ListIssuesResponse, ListIssueStatesData, ListIssueStatesError, ListIssueStatesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListPlacementsData, ListPlacementsError, ListPlacementsResponse, ListPrintOutputsData, ListPrintOutputsError, ListPrintOutputsResponse, ListProfilesData, ListProfilesError, ListProfilesResponse, ListRenditionsData, ListRenditionsError, ListRenditionsResponse, ListRulesData, ListRulesError, ListRulesResponse, ListSavedQueriesData, ListSavedQueriesError, ListSavedQueriesResponse, ListStylesData, ListStylesError, ListStylesResponse, ListTemplatesData, ListTemplatesError, ListTemplatesResponse, ListTransitionsData, ListTransitionsError, ListTransitionsResponse, ListTrashData, ListTrashError, ListTrashResponse, ListUserGroupsData, ListUserGroupsError, ListUserGroupsResponse, ListUsersData, ListUsersError, ListUsersResponse, ListVersionsData, ListVersionsError, ListVersionsResponse, ListWebPdfsData, ListWebPdfsError, ListWebPdfsResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MarkCurrentIssueData, MarkCurrentIssueError, MarkCurrentIssueResponse, PlaceBookingData, PlaceBookingError, PlaceBookingResponse, PlaceCanvasAssetData, PlaceCanvasAssetError, PlaceCanvasAssetResponse, PreviewFrameData, PreviewFrameError, PreviewPageData, PreviewPageError, PurgeAssetData, PurgeAssetError, PurgeAssetResponse, PutArtifactData, PutArtifactError, PutArtifactResponse, PutGeometryData, PutGeometryError, PutGeometryResponse, ReadAdSpaceData, ReadAdSpaceError, ReadAdSpaceResponse, ReadAnnotationData, ReadAnnotationError, ReadAnnotationResponse, ReadArtifactData, ReadArtifactError, ReadArtifactResponse, ReadArtworkData, ReadArtworkError, ReadArtworkResponse, ReadAssetData, ReadAssetError, ReadAssetFitData, ReadAssetFitError, ReadAssetFitResponse, ReadAssetResponse, ReadAuthorizationData, ReadAuthorizationError, ReadAuthorizationResponse, ReadBookingData, ReadBookingError, ReadBookingResponse, ReadBrandData, ReadBrandError, ReadBrandResponse, ReadCanvasAdsData, ReadCanvasAdsError, ReadCanvasAdsResponse, ReadCanvasData, ReadCanvasError, ReadCanvasLinkedAssetsData, ReadCanvasLinkedAssetsError, ReadCanvasLinkedAssetsResponse, ReadCanvasResponse, ReadCatalogData, ReadCatalogError, ReadCatalogResponse, ReadChannelData, ReadChannelError, ReadChannelResponse, ReadColorData, ReadColorError, ReadColorResponse, ReadContentData, ReadContentError, ReadContentResponse, ReadCurrentIssueData, ReadCurrentIssueError, ReadCurrentIssueResponse, ReadCustomPropertyData, ReadCustomPropertyError, ReadCustomPropertyResponse, ReadData, ReadDeadlineData, ReadDeadlineError, ReadDeadlineResponse, ReadEffectivePermissionsData, ReadEffectivePermissionsError, ReadEffectivePermissionsResponse, ReadError, ReadFlatplanAlertsData, ReadFlatplanAlertsError, ReadFlatplanAlertsResponse, ReadFlatplanData, ReadFlatplanError, ReadFlatplanResponse, ReadFontData, ReadFontError, ReadFontResponse, ReadGroupData, ReadGroupError, ReadGroupResponse, ReadIssueData, ReadIssueError, ReadIssueResponse, ReadLockData, ReadLockError, ReadLockResponse, ReadMeData, ReadMeError, ReadMeResponse, ReadPageData, ReadPageDocumentData, ReadPageDocumentError, ReadPageDocumentResponse, ReadPageError, ReadPageResponse, ReadPlacementData, ReadPlacementError, ReadPlacementResponse, ReadProfileData, ReadProfileError, ReadProfileResponse, ReadRenditionContentData, ReadRenditionContentError, ReadRenditionContentResponse, ReadResponse, ReadRuleData, ReadRuleError, ReadRuleResponse, ReadSavedQueryData, ReadSavedQueryError, ReadSavedQueryResponse, ReadSectionData, ReadSectionError, ReadSectionResponse, ReadStateData, ReadStateError, ReadStateResponse, ReadStyleData, ReadStyleError, ReadStyleResponse, ReadTemplateData, ReadTemplateError, ReadTemplateResponse, ReadTransitionData, ReadTransitionError, ReadTransitionResponse, ReadUserData, ReadUserError, ReadUserResponse, ReadVersionData, ReadVersionError, ReadVersionResponse, ReadWebFontData, ReadWebFontError, ReadWebFontUrlData, ReadWebFontUrlError, ReadWebFontUrlResponse, ReadWebPdfData, ReadWebPdfError, ReadWebPdfResponse, RefreshData, RefreshError, RefreshResponse, RegisterDocumentData, RegisterDocumentError, RegisterDocumentResponse, ReleaseCanvasData, ReleaseCanvasError, ReleaseCanvasResponse, RemoveAssignmentData, RemoveAssignmentError, RemoveAssignmentResponse, RemoveBrandAdminData, RemoveBrandAdminError, RemoveBrandAdminResponse, RemoveMemberData, RemoveMemberError, RemoveMemberResponse, RemoveUserFromGroupData, RemoveUserFromGroupError, RemoveUserFromGroupResponse, ReopenAnnotationData, ReopenAnnotationError, ReopenAnnotationResponse, ReorderFlatplanData, ReorderFlatplanError, ReorderFlatplanResponse, ReportWebPdfFailureData, ReportWebPdfFailureError, ReportWebPdfFailureResponse, RequestApprovalData, RequestApprovalError, RequestApprovalResponse, ReserveCanvasData, ReserveCanvasError, ReserveCanvasResponse, ResolveAnnotationData, ResolveAnnotationError, ResolveAnnotationResponse, RestoreAssetData, RestoreAssetError, RestoreAssetResponse, RestoreVersionData, RestoreVersionError, RestoreVersionResponse, RetryPrintOutputData, RetryPrintOutputError, RetryPrintOutputResponse, SaveCanvasData, SaveCanvasError, SaveCanvasResponse, SaveDocumentData, SaveDocumentError, SaveDocumentResponse, SearchAssetsData, SearchAssetsError, SearchAssetsResponse, UnplaceBookingData, UnplaceBookingError, UnplaceBookingResponse, UpdateAnnotationData, UpdateAnnotationError, UpdateAnnotationResponse, UpdateAssetData, UpdateAssetError, UpdateAssetResponse, UpdateAuthorizationData, UpdateAuthorizationError, UpdateAuthorizationResponse, UpdateBookingData, UpdateBookingError, UpdateBookingResponse, UpdateBrandData, UpdateBrandError, UpdateBrandResponse, UpdateCanvasPlacementData, UpdateCanvasPlacementError, UpdateCanvasPlacementResponse, UpdateChannelData, UpdateChannelError, UpdateChannelResponse, UpdateColorData, UpdateColorError, UpdateColorResponse, UpdateCustomPropertyData, UpdateCustomPropertyError, UpdateCustomPropertyResponse, UpdateDeadlineData, UpdateDeadlineError, UpdateDeadlineResponse, UpdateFontData, UpdateFontError, UpdateFontResponse, UpdateGroupData, UpdateGroupError, UpdateGroupResponse, UpdateIssueData, UpdateIssueError, UpdateIssueResponse, UpdateMeData, UpdateMeError, UpdateMeResponse, UpdatePageData, UpdatePageError, UpdatePageResponse, UpdatePlacementData, UpdatePlacementError, UpdatePlacementResponse, UpdateProfileData, UpdateProfileError, UpdateProfileResponse, UpdateRuleData, UpdateRuleError, UpdateRuleResponse, UpdateSavedQueryData, UpdateSavedQueryError, UpdateSavedQueryResponse, UpdateSectionData, UpdateSectionError, UpdateSectionResponse, UpdateStateData, UpdateStateError, UpdateStateResponse, UpdateStyleData, UpdateStyleError, UpdateStyleResponse, UpdateTemplateData, UpdateTemplateError, UpdateTemplateResponse, UpdateTransitionData, UpdateTransitionError, UpdateTransitionResponse, UpdateUserData, UpdateUserError, UpdateUserResponse, UploadAssetFileData, UploadAssetFileError, UploadAssetFileResponse, UploadFontFileData, UploadFontFileError, UploadFontFileResponse, VerifyData, VerifyError } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1425,6 +1425,397 @@ export const updateDeadlineMutation = (options?: Partial<Options<UpdateDeadlineD
     return mutationOptions;
 };
 
+/**
+ * Import Draft
+ *
+ * Import a reviewed IDML draft in one transaction. Missing fonts and colors are created,
+ * existing ones (with their license uses) are kept; styles are created or updated by role and
+ * variant. One invalid style (422, named in `detail`) imports nothing.
+ */
+export const importDraftMutation = (options?: Partial<Options<ImportDraftData>>): UseMutationOptions<ImportDraftResponse, ImportDraftError, Options<ImportDraftData>> => {
+    const mutationOptions: UseMutationOptions<ImportDraftResponse, ImportDraftError, Options<ImportDraftData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await importDraft({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readCatalogQueryKey = (options: Options<ReadCatalogData>) => createQueryKey('readCatalog', options);
+
+/**
+ * Read Catalog
+ *
+ * The brand's fonts, CMYK palette and paragraph styles in one response.
+ */
+export const readCatalogOptions = (options: Options<ReadCatalogData>) => queryOptions<ReadCatalogResponse, ReadCatalogError, ReadCatalogResponse, ReturnType<typeof readCatalogQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readCatalog({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readCatalogQueryKey(options)
+});
+
+export const listFontsQueryKey = (options: Options<ListFontsData>) => createQueryKey('listFonts', options);
+
+/**
+ * List Fonts
+ */
+export const listFontsOptions = (options: Options<ListFontsData>) => queryOptions<ListFontsResponse, ListFontsError, ListFontsResponse, ReturnType<typeof listFontsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listFonts({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listFontsQueryKey(options)
+});
+
+/**
+ * Create Font
+ */
+export const createFontMutation = (options?: Partial<Options<CreateFontData>>): UseMutationOptions<CreateFontResponse, CreateFontError, Options<CreateFontData>> => {
+    const mutationOptions: UseMutationOptions<CreateFontResponse, CreateFontError, Options<CreateFontData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createFont({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Font
+ *
+ * 409 while a paragraph style or one of its rules uses the font. Deletes its file too.
+ */
+export const deleteFontMutation = (options?: Partial<Options<DeleteFontData>>): UseMutationOptions<DeleteFontResponse, DeleteFontError, Options<DeleteFontData>> => {
+    const mutationOptions: UseMutationOptions<DeleteFontResponse, DeleteFontError, Options<DeleteFontData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteFont({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readFontQueryKey = (options: Options<ReadFontData>) => createQueryKey('readFont', options);
+
+/**
+ * Read Font
+ */
+export const readFontOptions = (options: Options<ReadFontData>) => queryOptions<ReadFontResponse, ReadFontError, ReadFontResponse, ReturnType<typeof readFontQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readFont({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readFontQueryKey(options)
+});
+
+/**
+ * Update Font
+ */
+export const updateFontMutation = (options?: Partial<Options<UpdateFontData>>): UseMutationOptions<UpdateFontResponse, UpdateFontError, Options<UpdateFontData>> => {
+    const mutationOptions: UseMutationOptions<UpdateFontResponse, UpdateFontError, Options<UpdateFontData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateFont({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Font File
+ */
+export const deleteFontFileMutation = (options?: Partial<Options<DeleteFontFileData>>): UseMutationOptions<DeleteFontFileResponse, DeleteFontFileError, Options<DeleteFontFileData>> => {
+    const mutationOptions: UseMutationOptions<DeleteFontFileResponse, DeleteFontFileError, Options<DeleteFontFileData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteFontFile({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Upload Font File
+ *
+ * Store or replace the font file. 422 when its bytes do not match `file_format`; 413 above
+ * `MAX_FONT_BYTES`.
+ */
+export const uploadFontFileMutation = (options?: Partial<Options<UploadFontFileData>>): UseMutationOptions<UploadFontFileResponse, UploadFontFileError, Options<UploadFontFileData>> => {
+    const mutationOptions: UseMutationOptions<UploadFontFileResponse, UploadFontFileError, Options<UploadFontFileData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadFontFile({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readWebFontUrlQueryKey = (options: Options<ReadWebFontUrlData>) => createQueryKey('readWebFontUrl', options);
+
+/**
+ * Read Web Font Url
+ *
+ * A signed URL for @font-face, valid for one hour. 403 unless the license allows web use;
+ * 404 without a file; 422 for Type 1 fonts, which browsers do not load.
+ */
+export const readWebFontUrlOptions = (options: Options<ReadWebFontUrlData>) => queryOptions<ReadWebFontUrlResponse, ReadWebFontUrlError, ReadWebFontUrlResponse, ReturnType<typeof readWebFontUrlQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readWebFontUrl({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readWebFontUrlQueryKey(options)
+});
+
+export const listColorsQueryKey = (options: Options<ListColorsData>) => createQueryKey('listColors', options);
+
+/**
+ * List Colors
+ */
+export const listColorsOptions = (options: Options<ListColorsData>) => queryOptions<ListColorsResponse, ListColorsError, ListColorsResponse, ReturnType<typeof listColorsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listColors({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listColorsQueryKey(options)
+});
+
+/**
+ * Create Color
+ */
+export const createColorMutation = (options?: Partial<Options<CreateColorData>>): UseMutationOptions<CreateColorResponse, CreateColorError, Options<CreateColorData>> => {
+    const mutationOptions: UseMutationOptions<CreateColorResponse, CreateColorError, Options<CreateColorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createColor({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Color
+ *
+ * 409 while a paragraph style or one of its rules uses the color.
+ */
+export const deleteColorMutation = (options?: Partial<Options<DeleteColorData>>): UseMutationOptions<DeleteColorResponse, DeleteColorError, Options<DeleteColorData>> => {
+    const mutationOptions: UseMutationOptions<DeleteColorResponse, DeleteColorError, Options<DeleteColorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteColor({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readColorQueryKey = (options: Options<ReadColorData>) => createQueryKey('readColor', options);
+
+/**
+ * Read Color
+ */
+export const readColorOptions = (options: Options<ReadColorData>) => queryOptions<ReadColorResponse, ReadColorError, ReadColorResponse, ReturnType<typeof readColorQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readColor({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readColorQueryKey(options)
+});
+
+/**
+ * Update Color
+ */
+export const updateColorMutation = (options?: Partial<Options<UpdateColorData>>): UseMutationOptions<UpdateColorResponse, UpdateColorError, Options<UpdateColorData>> => {
+    const mutationOptions: UseMutationOptions<UpdateColorResponse, UpdateColorError, Options<UpdateColorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateColor({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listStylesQueryKey = (options: Options<ListStylesData>) => createQueryKey('listStyles', options);
+
+/**
+ * List Styles
+ *
+ * By role and variant, optionally of one role.
+ */
+export const listStylesOptions = (options: Options<ListStylesData>) => queryOptions<ListStylesResponse, ListStylesError, ListStylesResponse, ReturnType<typeof listStylesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listStyles({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listStylesQueryKey(options)
+});
+
+/**
+ * Create Style
+ *
+ * 422 when a nominal value lies outside its bounds or a reference is of another brand.
+ */
+export const createStyleMutation = (options?: Partial<Options<CreateStyleData>>): UseMutationOptions<CreateStyleResponse, CreateStyleError, Options<CreateStyleData>> => {
+    const mutationOptions: UseMutationOptions<CreateStyleResponse, CreateStyleError, Options<CreateStyleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createStyle({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Style
+ */
+export const deleteStyleMutation = (options?: Partial<Options<DeleteStyleData>>): UseMutationOptions<DeleteStyleResponse, DeleteStyleError, Options<DeleteStyleData>> => {
+    const mutationOptions: UseMutationOptions<DeleteStyleResponse, DeleteStyleError, Options<DeleteStyleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteStyle({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readStyleQueryKey = (options: Options<ReadStyleData>) => createQueryKey('readStyle', options);
+
+/**
+ * Read Style
+ */
+export const readStyleOptions = (options: Options<ReadStyleData>) => queryOptions<ReadStyleResponse, ReadStyleError, ReadStyleResponse, ReturnType<typeof readStyleQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readStyle({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readStyleQueryKey(options)
+});
+
+/**
+ * Update Style
+ *
+ * The merged style is validated again: values within bounds, references of the brand.
+ */
+export const updateStyleMutation = (options?: Partial<Options<UpdateStyleData>>): UseMutationOptions<UpdateStyleResponse, UpdateStyleError, Options<UpdateStyleData>> => {
+    const mutationOptions: UseMutationOptions<UpdateStyleResponse, UpdateStyleError, Options<UpdateStyleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateStyle({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const readWebFontQueryKey = (options?: Options<ReadWebFontData>) => createQueryKey('readWebFont', options);
+
+/**
+ * Read Web Font
+ *
+ * Serve a font through its signed URL, without authentication. 403 when the signature is
+ * invalid or expired, or when the font's web use is no longer allowed.
+ */
+export const readWebFontOptions = (options?: Options<ReadWebFontData>) => queryOptions<unknown, ReadWebFontError, unknown, ReturnType<typeof readWebFontQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readWebFont({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readWebFontQueryKey(options)
+});
+
 export const listTemplatesQueryKey = (options: Options<ListTemplatesData>) => createQueryKey('listTemplates', options);
 
 /**
@@ -1840,7 +2231,13 @@ export const readAssetFitQueryKey = (options: Options<ReadAssetFitData>) => crea
  * frames: `char_capacity` is the sum of their capacities and `difference` is `char_count` minus
  * it. `status` is `overset` when the text is longer than the capacity, `short` when it is under
  * `capacity * (1 - FIT_SHORT_RATIO)` and `fits` otherwise. An asset without an article frame
- * answers `null` for `char_capacity`, `difference` and `status`. Needs `read` on the asset.
+ * answers `null` for `char_capacity`, `difference`, `status` and `method`.
+ *
+ * When every article frame names a paragraph style the composer can use (M4, see
+ * `POST /compose/fit`), `method` is `engine`, `status` comes from the composed text (`overset`
+ * if any field overflows, else `short` if any field is short) and `overflow_chars` and
+ * `delta_lines` are the sums over the fields; `char_capacity` and `difference` stay the
+ * estimate. Otherwise `method` is `estimated`. Needs `read` on the asset.
  */
 export const readAssetFitOptions = (options: Options<ReadAssetFitData>) => queryOptions<ReadAssetFitResponse, ReadAssetFitError, ReadAssetFitResponse, ReturnType<typeof readAssetFitQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1853,6 +2250,83 @@ export const readAssetFitOptions = (options: Options<ReadAssetFitData>) => query
         return data;
     },
     queryKey: readAssetFitQueryKey(options)
+});
+
+/**
+ * Compose Fit
+ *
+ * Compose the article in its article frames and measure each field it receives.
+ *
+ * Frames are grouped by `article_field` in reading order. A field is composed by the engine
+ * (`method: "engine"`) when its frames name one paragraph style whose font file is stored and
+ * whose print license is not `denied`; the answer then carries the lines used and available,
+ * `delta_lines` (used minus available, positive is overset) and the characters no frame holds.
+ * Otherwise the field keeps the estimate (`method: "estimated"`, lines `null`) and `reason`
+ * says why. `status` is `overset`, `short` (under `1 - FIT_SHORT_RATIO` of the lines, or of the
+ * capacity when estimated) or `fits`. Send `content_blocks` to measure an unsaved draft. Needs
+ * `read` on the asset.
+ */
+export const composeFitMutation = (options?: Partial<Options<ComposeFitData>>): UseMutationOptions<ComposeFitResponse, ComposeFitError, Options<ComposeFitData>> => {
+    const mutationOptions: UseMutationOptions<ComposeFitResponse, ComposeFitError, Options<ComposeFitData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await composeFit({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Preview Frame
+ *
+ * The article frame `placement_id` with the text it receives, as a PNG at `ppi`: the same
+ * lines `POST /compose/fit` measures. Send `content_blocks` to preview an unsaved draft. A
+ * frame the engine cannot set is a 422 with the reason; 503 when the server cannot rasterize
+ * (Ghostscript missing). Needs `read` on the asset.
+ */
+export const previewFrameMutation = (options?: Partial<Options<PreviewFrameData>>): UseMutationOptions<unknown, PreviewFrameError, Options<PreviewFrameData>> => {
+    const mutationOptions: UseMutationOptions<unknown, PreviewFrameError, Options<PreviewFrameData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await previewFrame({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const previewPageQueryKey = (options: Options<PreviewPageData>) => createQueryKey('previewPage', options);
+
+/**
+ * Preview Page
+ *
+ * The composed web page as a PNG at `ppi`: the press PDF the composer makes, rasterized.
+ *
+ * Placements and canvas frames are drawn in z-order. Readable articles whose frames name a
+ * usable style are set exactly as `POST /compose/fit` measures them; images, ads, unreadable
+ * text and text the engine cannot set are grey placeholders; rules are black, boxes and pull
+ * quotes outlined; folios are not drawn yet. The image is cached by a hash of its inputs, sent
+ * as the `ETag` (`If-None-Match` answers 304). Needs page `read` on a web canvas page (409
+ * otherwise); 503 when the server cannot rasterize (Ghostscript missing).
+ */
+export const previewPageOptions = (options: Options<PreviewPageData>) => queryOptions<unknown, PreviewPageError, unknown, ReturnType<typeof previewPageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await previewPage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: previewPageQueryKey(options)
 });
 
 export const readCanvasQueryKey = (options: Options<ReadCanvasData>) => createQueryKey('readCanvas', options);
@@ -1897,6 +2371,29 @@ export const saveCanvasMutation = (options?: Partial<Options<SaveCanvasData>>): 
     };
     return mutationOptions;
 };
+
+export const readPageDocumentQueryKey = (options: Options<ReadPageDocumentData>) => createQueryKey('readPageDocument', options);
+
+/**
+ * Read Page Document
+ *
+ * Read the whole page: canvas v1 frames, exclusions and chains plus every placement, in
+ * z-order, with the asset version each placement shows and the problems found (off the page,
+ * asset outside the issue, off the brand grid). A legacy draft reads as `schema_version` 0.
+ * Requires page `read`; nothing is changed.
+ */
+export const readPageDocumentOptions = (options: Options<ReadPageDocumentData>) => queryOptions<ReadPageDocumentResponse, ReadPageDocumentError, ReadPageDocumentResponse, ReturnType<typeof readPageDocumentQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await readPageDocument({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: readPageDocumentQueryKey(options)
+});
 
 export const readCanvasLinkedAssetsQueryKey = (options: Options<ReadCanvasLinkedAssetsData>) => createQueryKey('readCanvasLinkedAssets', options);
 
@@ -2049,6 +2546,120 @@ export const releaseCanvasMutation = (options?: Partial<Options<ReleaseCanvasDat
     };
     return mutationOptions;
 };
+
+/**
+ * Change Page State
+ *
+ * Move a web canvas page through its issue's `layout` workflow, like an InDesign page.
+ *
+ * `state_id` omitted moves to the current state's next state; a page that never moved is in the
+ * initial `layout` state. A target outside the issue's `layout` states is 422; a move that is not
+ * a transition is 409 `invalid_transition`; it requires `change_state_forward` or
+ * `change_state_backward` (by the transition's direction) at the page's current state. An
+ * InDesign page (it follows its layout document) or another editor's active canvas reservation
+ * is 409. `auto_send_to_next` is followed once per state. Entering an output trigger queues
+ * one print output per request, even if multiple trigger states are entered.
+ */
+export const changePageStateMutation = (options?: Partial<Options<ChangePageStateData>>): UseMutationOptions<ChangePageStateResponse, ChangePageStateError, Options<ChangePageStateData>> => {
+    const mutationOptions: UseMutationOptions<ChangePageStateResponse, ChangePageStateError, Options<ChangePageStateData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await changePageState({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listPrintOutputsQueryKey = (options: Options<ListPrintOutputsData>) => createQueryKey('listPrintOutputs', options);
+
+/**
+ * List Print Outputs
+ *
+ * List this page's numbered print outputs, newest first, with preflight or failure details.
+ *
+ * Requires page `read`. Stale outputs stay listed, but only non-stale ready outputs have
+ * downloadable PDFs. Available separation previews are listed for ready and rejected outputs.
+ */
+export const listPrintOutputsOptions = (options: Options<ListPrintOutputsData>) => queryOptions<ListPrintOutputsResponse, ListPrintOutputsError, ListPrintOutputsResponse, ReturnType<typeof listPrintOutputsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listPrintOutputs({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listPrintOutputsQueryKey(options)
+});
+
+/**
+ * Retry Print Output
+ *
+ * Queue a new numbered attempt using the current folio, workflow state and canvas revision.
+ *
+ * Requires page `edit_geometry`. Returns 409 for a non-web-canvas page, a page outside an
+ * output-trigger state, or a page that already has a pending, non-stale attempt.
+ */
+export const retryPrintOutputMutation = (options?: Partial<Options<RetryPrintOutputData>>): UseMutationOptions<RetryPrintOutputResponse, RetryPrintOutputError, Options<RetryPrintOutputData>> => {
+    const mutationOptions: UseMutationOptions<RetryPrintOutputResponse, RetryPrintOutputError, Options<RetryPrintOutputData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await retryPrintOutput({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const downloadPrintOutputQueryKey = (options: Options<DownloadPrintOutputData>) => createQueryKey('downloadPrintOutput', options);
+
+/**
+ * Download Print Output
+ *
+ * Download a ready press PDF. Requires page `read`; a stale or non-ready output is 409.
+ */
+export const downloadPrintOutputOptions = (options: Options<DownloadPrintOutputData>) => queryOptions<DownloadPrintOutputResponse, DownloadPrintOutputError, DownloadPrintOutputResponse, ReturnType<typeof downloadPrintOutputQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await downloadPrintOutput({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: downloadPrintOutputQueryKey(options)
+});
+
+export const downloadPrintSeparationQueryKey = (options: Options<DownloadPrintSeparationData>) => createQueryKey('downloadPrintSeparation', options);
+
+/**
+ * Download Print Separation
+ *
+ * Download a stored C/M/Y/K preview, including for rejected outputs. Requires page `read`.
+ *
+ * Returns 404 when the separation was not stored (including when preflight skipped ink).
+ */
+export const downloadPrintSeparationOptions = (options: Options<DownloadPrintSeparationData>) => queryOptions<DownloadPrintSeparationResponse, DownloadPrintSeparationError, DownloadPrintSeparationResponse, ReturnType<typeof downloadPrintSeparationQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await downloadPrintSeparation({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: downloadPrintSeparationQueryKey(options)
+});
 
 export const readContentQueryKey = (options: Options<ReadContentData>) => createQueryKey('readContent', options);
 
@@ -3294,8 +3905,9 @@ export const readLockOptions = (options: Options<ReadLockData>) => queryOptions<
  * `invalid_transition` (or 403 `Missing permission: ...`) and nothing changes. An active
  * check-out of another user is a 409 `asset_locked`; the caller needs no check-out of their own.
  * Entering a state routes the asset (*Route To*), may consolidate a permanent version `N.0`
- * (removing the intermediate ones), may queue the output job and close the asset, and follows
- * `auto_send_to_next` to the next states as system steps. Answers the asset detail.
+ * with every tracked change accepted (removing the intermediate ones), may queue the output
+ * job and close the asset, and follows `auto_send_to_next` to the next states as system steps.
+ * Answers the asset detail.
  */
 export const changeAssetStateMutation = (options?: Partial<Options<ChangeAssetStateData>>): UseMutationOptions<ChangeAssetStateResponse, ChangeAssetStateError, Options<ChangeAssetStateData>> => {
     const mutationOptions: UseMutationOptions<ChangeAssetStateResponse, ChangeAssetStateError, Options<ChangeAssetStateData>> = {
@@ -3582,6 +4194,10 @@ export const unplaceBookingMutation = (options?: Partial<Options<UnplaceBookingD
  * 422 if the page is not of the issue or the area does not fit the brand grid; 409 if the area
  * overlaps an active booking of the page or the booking is cancelled. `reserved` becomes
  * `placed`; any other status is kept.
+ *
+ * `pos_left`, `pos_top`, `width_mm` and `height_mm` are set in millimetres from the brand's ad
+ * grid (`grid_config`): margins, gutter and baseline grid, with the inside margin on the left of
+ * odd pages and the outside margin on the left of even pages.
  */
 export const placeBookingMutation = (options?: Partial<Options<PlaceBookingData>>): UseMutationOptions<PlaceBookingResponse, PlaceBookingError, Options<PlaceBookingData>> => {
     const mutationOptions: UseMutationOptions<PlaceBookingResponse, PlaceBookingError, Options<PlaceBookingData>> = {

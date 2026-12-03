@@ -410,6 +410,22 @@ export type ApprovedAdRef = {
      * Modules Height
      */
     modules_height: number;
+    /**
+     * Pos Left
+     */
+    pos_left: number | null;
+    /**
+     * Pos Top
+     */
+    pos_top: number | null;
+    /**
+     * Width Mm
+     */
+    width_mm: number;
+    /**
+     * Height Mm
+     */
+    height_mm: number;
 };
 
 /**
@@ -1305,6 +1321,18 @@ export type BodyUploadAssetFile = {
 };
 
 /**
+ * Body_upload_font_file
+ */
+export type BodyUploadFontFile = {
+    /**
+     * File
+     *
+     * The font file of the declared format.
+     */
+    file: Blob | File;
+};
+
+/**
  * BookingCreate
  *
  * Commercial data of a native booking. Placement and status have their own endpoints.
@@ -1536,6 +1564,18 @@ export type BookingUpdate = {
      * Notes
      */
     notes?: string | null;
+};
+
+/**
+ * Bounds
+ *
+ * How far a page may override the nominal value of each property.
+ */
+export type Bounds = {
+    size_pt?: Range | null;
+    leading_pt?: Range | null;
+    tracking?: Range | null;
+    horizontal_scale?: Range | null;
 };
 
 /**
@@ -1783,9 +1823,77 @@ export type CanvasAdRead = {
 };
 
 /**
+ * CanvasFrame
+ */
+export type CanvasFrame = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Left
+     */
+    left: number;
+    /**
+     * Top
+     */
+    top: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Type
+     */
+    type: 'rule' | 'box' | 'pull_quote' | 'folio';
+    /**
+     * Z
+     */
+    z?: number;
+    /**
+     * Excludes Text
+     */
+    excludes_text?: boolean | null;
+    /**
+     * Properties
+     */
+    properties?: {
+        [key: string]: JsonValue;
+    };
+};
+
+/**
  * CanvasFrameUpdate
  */
 export type CanvasFrameUpdate = {
+    /**
+     * Gutter Mm
+     */
+    gutter_mm?: number | null;
+    /**
+     * Article Field
+     */
+    article_field?: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version?: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version?: number | null;
+    /**
+     * Style Role
+     */
+    style_role?: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant?: string | null;
     /**
      * Revision
      */
@@ -1842,12 +1950,42 @@ export type CanvasFrameUpdate = {
      * Char Capacity
      */
     char_capacity?: number | null;
+    /**
+     * Style Overrides
+     */
+    style_overrides?: {
+        [key: string]: unknown;
+    } | null;
 };
 
 /**
  * CanvasPlaceAsset
  */
 export type CanvasPlaceAsset = {
+    /**
+     * Gutter Mm
+     */
+    gutter_mm?: number | null;
+    /**
+     * Article Field
+     */
+    article_field?: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version?: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version?: number | null;
+    /**
+     * Style Role
+     */
+    style_role?: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant?: string | null;
     /**
      * Revision
      */
@@ -1875,11 +2013,11 @@ export type CanvasPlaceAsset = {
     /**
      * Width
      */
-    width: number;
+    width?: number | null;
     /**
      * Height
      */
-    height: number;
+    height?: number | null;
     /**
      * Frame Order
      */
@@ -1892,6 +2030,18 @@ export type CanvasPlaceAsset = {
      * Char Capacity
      */
     char_capacity?: number | null;
+    /**
+     * Style Overrides
+     */
+    style_overrides?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Slot Id
+     *
+     * Fill this canvas v1 slot: the placement takes the slot's geometry and composition, and the slot leaves the draft (its revision changes).
+     */
+    slot_id?: string | null;
 };
 
 /**
@@ -1962,6 +2112,30 @@ export type CanvasTemplateApply = {
      * Template Id
      */
     template_id: number;
+};
+
+/**
+ * CatalogRead
+ *
+ * Everything a client needs to render a brand's typography.
+ */
+export type CatalogRead = {
+    /**
+     * Brand Id
+     */
+    brand_id: number;
+    /**
+     * Fonts
+     */
+    fonts: Array<FontRead>;
+    /**
+     * Colors
+     */
+    colors: Array<ColorRead>;
+    /**
+     * Paragraph Styles
+     */
+    paragraph_styles: Array<StyleRead>;
 };
 
 /**
@@ -2111,9 +2285,167 @@ export type CodeVerify = {
 };
 
 /**
+ * ColorCreate
+ */
+export type ColorCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * C
+     */
+    c: number;
+    /**
+     * M
+     */
+    m: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * K
+     */
+    k: number;
+};
+
+/**
+ * ColorRead
+ */
+export type ColorRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Brand Id
+     */
+    brand_id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * C
+     */
+    c: number;
+    /**
+     * M
+     */
+    m: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * K
+     */
+    k: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * ColorUpdate
+ */
+export type ColorUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * C
+     */
+    c?: number | null;
+    /**
+     * M
+     */
+    m?: number | null;
+    /**
+     * Y
+     */
+    y?: number | null;
+    /**
+     * K
+     */
+    k?: number | null;
+};
+
+/**
+ * ComposeFitRead
+ */
+export type ComposeFitRead = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Source
+     */
+    source: 'draft' | 'saved';
+    /**
+     * Fields
+     */
+    fields: Array<FieldFitRead>;
+    /**
+     * Elapsed Ms
+     */
+    elapsed_ms: number;
+};
+
+/**
+ * ComposeFitRequest
+ */
+export type ComposeFitRequest = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Content Blocks
+     *
+     * An unsaved draft of the article's `content_blocks`; omitted, the saved content (the version the frames pin, else the current one) is composed.
+     */
+    content_blocks?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
  * ConnectorFrame
  */
 export type ConnectorFrame = {
+    /**
+     * Gutter Mm
+     */
+    gutter_mm?: number | null;
+    /**
+     * Article Field
+     */
+    article_field?: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version?: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version?: number | null;
+    /**
+     * Style Role
+     */
+    style_role?: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant?: string | null;
     /**
      * Placement Type
      */
@@ -2210,6 +2542,24 @@ export type ConnectorFrame = {
     geometry_snapshot?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * ContentVersion
+ */
+export type ContentVersion = {
+    /**
+     * Major
+     */
+    major: number;
+    /**
+     * Minor
+     */
+    minor: number;
+    /**
+     * Pinned
+     */
+    pinned: boolean;
 };
 
 /**
@@ -2480,6 +2830,167 @@ export type Decision = {
 };
 
 /**
+ * DocumentPlacement
+ */
+export type DocumentPlacement = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Issue Page Id
+     */
+    issue_page_id: number;
+    /**
+     * Layout Asset Id
+     */
+    layout_asset_id: number | null;
+    /**
+     * Placed Asset Id
+     */
+    placed_asset_id: number | null;
+    /**
+     * Ad Booking Id
+     */
+    ad_booking_id: number | null;
+    /**
+     * Placement Type
+     */
+    placement_type: string;
+    /**
+     * Element Guid
+     */
+    element_guid: string | null;
+    /**
+     * Element Name
+     */
+    element_name: string | null;
+    /**
+     * Frame Id
+     */
+    frame_id: string | null;
+    /**
+     * Frame Order
+     */
+    frame_order: number;
+    /**
+     * Layer Name
+     */
+    layer_name: string | null;
+    /**
+     * Pos Left
+     */
+    pos_left: number;
+    /**
+     * Pos Top
+     */
+    pos_top: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Columns Count
+     */
+    columns_count: number;
+    /**
+     * Content Dx
+     */
+    content_dx: number;
+    /**
+     * Content Dy
+     */
+    content_dy: number;
+    /**
+     * Scale X
+     */
+    scale_x: number;
+    /**
+     * Scale Y
+     */
+    scale_y: number;
+    /**
+     * Char Capacity
+     */
+    char_capacity: number;
+    /**
+     * Overset Height
+     */
+    overset_height: number;
+    /**
+     * Overset Chars
+     */
+    overset_chars: number;
+    /**
+     * Overset Lines
+     */
+    overset_lines: number;
+    /**
+     * Gutter Mm
+     */
+    gutter_mm: number | null;
+    /**
+     * Article Field
+     */
+    article_field: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version: number | null;
+    /**
+     * Style Role
+     */
+    style_role: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant: string | null;
+    /**
+     * Style Overrides
+     */
+    style_overrides: {
+        [key: string]: unknown;
+    };
+    /**
+     * Geometry Snapshot
+     */
+    geometry_snapshot: {
+        [key: string]: unknown;
+    };
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    content_version: ContentVersion | null;
+};
+
+/**
+ * DocumentProblem
+ */
+export type DocumentProblem = {
+    /**
+     * Code
+     */
+    code: 'placement_outside_page' | 'asset_outside_issue' | 'off_grid';
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
  * DocumentRead
  */
 export type DocumentRead = {
@@ -2530,6 +3041,78 @@ export type DossierRef = {
 };
 
 /**
+ * DraftImport
+ */
+export type DraftImport = {
+    /**
+     * Source
+     */
+    source?: string | null;
+    /**
+     * Fonts
+     */
+    fonts: Array<FontCreate>;
+    /**
+     * Colors
+     */
+    colors: Array<ColorCreate>;
+    /**
+     * Paragraph Styles
+     */
+    paragraph_styles: Array<DraftStyle>;
+    /**
+     * Losses
+     */
+    losses?: Array<string>;
+};
+
+/**
+ * DraftStyle
+ *
+ * A paragraph style of `python -m publish_api.typography.idml_seed`: fonts and colors are
+ * referenced by name, the next style by its source name. The remaining fields are those of
+ * `StyleCreate` and are validated as such. Styles without a role are skipped.
+ */
+export type DraftStyle = {
+    /**
+     * Source Name
+     */
+    source_name: string;
+    /**
+     * Role
+     */
+    role?: 'kicker' | 'headline' | 'standfirst' | 'body_first' | 'body' | 'subhead' | 'byline' | 'caption' | 'photo_credit' | 'highlight' | 'pull_quote' | 'box_title' | 'box_text' | 'box_bullet' | 'table' | 'section_label' | 'folio' | null;
+    font: FontRef;
+    /**
+     * Color
+     */
+    color?: string | null;
+    /**
+     * Next Style
+     */
+    next_style?: string | null;
+    /**
+     * Rules
+     */
+    rules?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Losses
+     */
+    losses?: Array<string>;
+    /**
+     * Evidence
+     *
+     * Page inference statistics; informative, not stored.
+     */
+    evidence?: {
+        [key: string]: unknown;
+    } | null;
+    [key: string]: unknown;
+};
+
+/**
  * EffectivePermissionsRead
  *
  * `permissions` lists the granted catalog keys in catalog order.
@@ -2562,6 +3145,100 @@ export type EffectivePermissionsRead = {
 };
 
 /**
+ * Exclusion
+ *
+ * An explicit region text must avoid, without a visible frame.
+ */
+export type Exclusion = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Left
+     */
+    left: number;
+    /**
+     * Top
+     */
+    top: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+};
+
+/**
+ * FieldFitRead
+ */
+export type FieldFitRead = {
+    /**
+     * Field
+     *
+     * The article field; `null` is the whole article.
+     */
+    field: string | null;
+    /**
+     * Placement Ids
+     */
+    placement_ids: Array<number>;
+    /**
+     * Method
+     */
+    method: 'engine' | 'estimated';
+    /**
+     * Reason
+     *
+     * Why the engine was not used, when it was not.
+     */
+    reason: string | null;
+    /**
+     * Char Count
+     */
+    char_count: number;
+    /**
+     * Char Capacity
+     *
+     * The estimated capacity of the frames.
+     */
+    char_capacity: number;
+    /**
+     * Overflow Chars
+     */
+    overflow_chars: number;
+    /**
+     * Status
+     */
+    status: 'fits' | 'overset' | 'short';
+    /**
+     * Lines Used
+     *
+     * Engine only.
+     */
+    lines_used: number | null;
+    /**
+     * Lines Available
+     *
+     * Engine only.
+     */
+    lines_available: number | null;
+    /**
+     * Delta Lines
+     *
+     * Engine only: used minus available.
+     */
+    delta_lines: number | null;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+};
+
+/**
  * FileUploadAccepted
  *
  * The save the upload made and the job that will make the renditions.
@@ -2581,6 +3258,34 @@ export type FileUploadAccepted = {
      * The queued `image_rendition` job.
      */
     job_id: number;
+};
+
+/**
+ * FirstWordsRule
+ *
+ * The first `count` words of the paragraph (InDesign nested style, `Words`).
+ */
+export type FirstWordsRule = {
+    /**
+     * Font Id
+     */
+    font_id?: number | null;
+    /**
+     * Color Id
+     */
+    color_id?: number | null;
+    /**
+     * Capitalization
+     */
+    capitalization?: 'normal' | 'all_caps' | 'small_caps' | null;
+    /**
+     * Kind
+     */
+    kind: 'first_words';
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -2654,6 +3359,24 @@ export type FitRead = {
      * Frames
      */
     frames: Array<FitFrame>;
+    /**
+     * Method
+     *
+     * `engine` when every article frame was composed with its style (M4); `estimated` otherwise; null without article frames.
+     */
+    method?: 'engine' | 'estimated' | null;
+    /**
+     * Overflow Chars
+     *
+     * Engine only: characters no frame holds.
+     */
+    overflow_chars?: number | null;
+    /**
+     * Delta Lines
+     *
+     * Engine only: lines used minus lines available.
+     */
+    delta_lines?: number | null;
 };
 
 /**
@@ -2709,9 +3432,223 @@ export type FlatplanRead = {
 };
 
 /**
+ * FontCreate
+ */
+export type FontCreate = {
+    /**
+     * Family
+     */
+    family: string;
+    /**
+     * Face
+     *
+     * The InDesign font style, e.g. `Black`.
+     */
+    face: string;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * File Format
+     */
+    file_format: 'otf' | 'ttf' | 'ttc' | 'type1';
+    /**
+     * License Print
+     */
+    license_print?: 'unknown' | 'allowed' | 'denied';
+    /**
+     * License Pdf Embedding
+     */
+    license_pdf_embedding?: 'unknown' | 'allowed' | 'denied';
+    /**
+     * License Web
+     *
+     * Only `allowed` lets clients load the font with @font-face.
+     */
+    license_web?: 'unknown' | 'allowed' | 'denied';
+    /**
+     * License Notes
+     */
+    license_notes?: string | null;
+};
+
+/**
+ * FontRead
+ */
+export type FontRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Brand Id
+     */
+    brand_id: number;
+    /**
+     * Family
+     */
+    family: string;
+    /**
+     * Face
+     */
+    face: string;
+    /**
+     * Version
+     */
+    version: string | null;
+    /**
+     * File Format
+     */
+    file_format: string;
+    /**
+     * License Print
+     */
+    license_print: string;
+    /**
+     * License Pdf Embedding
+     */
+    license_pdf_embedding: string;
+    /**
+     * License Web
+     */
+    license_web: string;
+    /**
+     * License Notes
+     */
+    license_notes: string | null;
+    /**
+     * File Size Bytes
+     *
+     * `null` while no font file is uploaded.
+     */
+    file_size_bytes: number | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * FontRef
+ */
+export type FontRef = {
+    /**
+     * Family
+     */
+    family: string;
+    /**
+     * Face
+     */
+    face: string;
+};
+
+/**
+ * FontUpdate
+ */
+export type FontUpdate = {
+    /**
+     * Family
+     */
+    family?: string | null;
+    /**
+     * Face
+     */
+    face?: string | null;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * File Format
+     */
+    file_format?: 'otf' | 'ttf' | 'ttc' | 'type1' | null;
+    /**
+     * License Print
+     */
+    license_print?: 'unknown' | 'allowed' | 'denied' | null;
+    /**
+     * License Pdf Embedding
+     */
+    license_pdf_embedding?: 'unknown' | 'allowed' | 'denied' | null;
+    /**
+     * License Web
+     */
+    license_web?: 'unknown' | 'allowed' | 'denied' | null;
+    /**
+     * License Notes
+     */
+    license_notes?: string | null;
+};
+
+/**
+ * FramePreviewRequest
+ */
+export type FramePreviewRequest = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Content Blocks
+     *
+     * An unsaved draft of the article's `content_blocks`; omitted, the saved content (the version the frames pin, else the current one) is composed.
+     */
+    content_blocks?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Placement Id
+     */
+    placement_id: number;
+    /**
+     * Ppi
+     *
+     * Pixels per inch of the PNG.
+     */
+    ppi?: number;
+};
+
+/**
+ * GrepRule
+ *
+ * Every match of a Python regular expression (InDesign GREP style).
+ */
+export type GrepRule = {
+    /**
+     * Font Id
+     */
+    font_id?: number | null;
+    /**
+     * Color Id
+     */
+    color_id?: number | null;
+    /**
+     * Capitalization
+     */
+    capitalization?: 'normal' | 'all_caps' | 'small_caps' | null;
+    /**
+     * Kind
+     */
+    kind: 'grep';
+    /**
+     * Pattern
+     */
+    pattern: string;
+};
+
+/**
  * GridConfig
  *
- * Base page grid of the publication, e.g. 5 columns x 6 modules. Extra keys are kept.
+ * Commercial ad grid of the brand, e.g. 6 columns x 18 modules (contract §6.7).
+ *
+ * Columns come from the page width, the inside/outside margins and the gutter; modules come from
+ * the baseline grid (`module_lines` baselines each, the last `module_gap_lines` left out of a
+ * box). The modules must fit between the top and bottom margins. Extra keys are kept.
  */
 export type GridConfig = {
     /**
@@ -2730,6 +3667,38 @@ export type GridConfig = {
      * Page Height Mm
      */
     page_height_mm: number;
+    /**
+     * Margin Top Mm
+     */
+    margin_top_mm: number;
+    /**
+     * Margin Bottom Mm
+     */
+    margin_bottom_mm: number;
+    /**
+     * Margin Inside Mm
+     */
+    margin_inside_mm: number;
+    /**
+     * Margin Outside Mm
+     */
+    margin_outside_mm: number;
+    /**
+     * Gutter Mm
+     */
+    gutter_mm: number;
+    /**
+     * Baseline Pt
+     */
+    baseline_pt: number;
+    /**
+     * Module Lines
+     */
+    module_lines: number;
+    /**
+     * Module Gap Lines
+     */
+    module_gap_lines: number;
     [key: string]: unknown;
 };
 
@@ -2817,6 +3786,34 @@ export type GroupUpdate = {
      * External Ldap Id
      */
     external_ldap_id?: string | null;
+};
+
+/**
+ * ImportReport
+ */
+export type ImportReport = {
+    /**
+     * Fonts Created
+     */
+    fonts_created: number;
+    /**
+     * Colors Created
+     */
+    colors_created: number;
+    /**
+     * Styles Created
+     */
+    styles_created: number;
+    /**
+     * Styles Updated
+     */
+    styles_updated: number;
+    /**
+     * Skipped
+     *
+     * Source names of the styles without a role.
+     */
+    skipped: Array<string>;
 };
 
 /**
@@ -3367,6 +4364,74 @@ export type PageContent = {
 };
 
 /**
+ * PageDocumentRead
+ */
+export type PageDocumentRead = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * Page Number
+     */
+    page_number: string;
+    /**
+     * Page Order
+     */
+    page_order: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Template Id
+     */
+    template_id: number | null;
+    /**
+     * Revision
+     */
+    revision: string;
+    /**
+     * Schema Version
+     */
+    schema_version: number;
+    /**
+     * Frames
+     */
+    frames: Array<CanvasFrame>;
+    /**
+     * Exclusions
+     */
+    exclusions: Array<Exclusion>;
+    /**
+     * Chains
+     */
+    chains: Array<Array<number>>;
+    /**
+     * Editor
+     */
+    editor: {
+        [key: string]: JsonValue;
+    };
+    /**
+     * Placements
+     */
+    placements: Array<DocumentPlacement>;
+    /**
+     * Z Order
+     */
+    z_order: Array<ZEntry>;
+    /**
+     * Problems
+     */
+    problems: Array<DocumentProblem>;
+};
+
+/**
  * PageRead
  */
 export type PageRead = {
@@ -3446,6 +4511,22 @@ export type PageRead = {
      * Updated At
      */
     updated_at: string;
+};
+
+/**
+ * PageStateChange
+ */
+export type PageStateChange = {
+    /**
+     * State Id
+     *
+     * State to enter; omitted, the current state's next state.
+     */
+    state_id?: number | null;
+    /**
+     * Comment
+     */
+    comment?: string | null;
 };
 
 /**
@@ -3910,6 +4991,30 @@ export type Permissions = {
  */
 export type PlacementCreate = {
     /**
+     * Gutter Mm
+     */
+    gutter_mm?: number | null;
+    /**
+     * Article Field
+     */
+    article_field?: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version?: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version?: number | null;
+    /**
+     * Style Role
+     */
+    style_role?: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant?: string | null;
+    /**
      * Placement Type
      */
     placement_type: 'article_frame' | 'image_frame' | 'ad_slot' | 'graphic_rule';
@@ -4108,6 +5213,30 @@ export type PlacementRead = {
      */
     overset_lines: number;
     /**
+     * Gutter Mm
+     */
+    gutter_mm: number | null;
+    /**
+     * Article Field
+     */
+    article_field: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version: number | null;
+    /**
+     * Style Role
+     */
+    style_role: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant: string | null;
+    /**
      * Style Overrides
      */
     style_overrides: {
@@ -4142,6 +5271,30 @@ export type PlacementSync = {
  * `null` clears the optional labels and is a 422 for every other field.
  */
 export type PlacementUpdate = {
+    /**
+     * Gutter Mm
+     */
+    gutter_mm?: number | null;
+    /**
+     * Article Field
+     */
+    article_field?: string | null;
+    /**
+     * Pinned Major Version
+     */
+    pinned_major_version?: number | null;
+    /**
+     * Pinned Minor Version
+     */
+    pinned_minor_version?: number | null;
+    /**
+     * Style Role
+     */
+    style_role?: string | null;
+    /**
+     * Style Variant
+     */
+    style_variant?: string | null;
     /**
      * Issue Page Id
      */
@@ -4274,6 +5427,80 @@ export type PreferencesUpdate = {
      * Notify Group Route
      */
     notify_group_route?: boolean | null;
+};
+
+/**
+ * PrintOutputRead
+ */
+export type PrintOutputRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Output Number
+     */
+    output_number: number;
+    /**
+     * Page Number
+     */
+    page_number: string;
+    /**
+     * State Id
+     */
+    state_id: number | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Stale
+     */
+    stale: boolean;
+    /**
+     * Report
+     */
+    report: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Separations
+     */
+    separations?: Array<SeparationInk>;
+    /**
+     * Failure Code
+     */
+    failure_code: string | null;
+    /**
+     * Failure Detail
+     */
+    failure_detail: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Completed At
+     */
+    completed_at: string | null;
+};
+
+/**
+ * Range
+ */
+export type Range = {
+    /**
+     * Min
+     */
+    min: number;
+    /**
+     * Max
+     */
+    max: number;
 };
 
 /**
@@ -4721,6 +5948,8 @@ export type SectionUpdate = {
     sort_order?: number | null;
 };
 
+export type SeparationInk = 'c' | 'm' | 'y' | 'k';
+
 /**
  * StateChange
  *
@@ -4928,6 +6157,304 @@ export type StatusChange = {
 };
 
 /**
+ * StyleCreate
+ */
+export type StyleCreate = {
+    /**
+     * Source Name
+     */
+    source_name?: string | null;
+    /**
+     * Leading Pt
+     *
+     * `null` is automatic leading.
+     */
+    leading_pt?: number | null;
+    /**
+     * Color Id
+     */
+    color_id?: number | null;
+    /**
+     * Next Style Id
+     */
+    next_style_id?: number | null;
+    /**
+     * Role
+     */
+    role: 'kicker' | 'headline' | 'standfirst' | 'body_first' | 'body' | 'subhead' | 'byline' | 'caption' | 'photo_credit' | 'highlight' | 'pull_quote' | 'box_title' | 'box_text' | 'box_bullet' | 'table' | 'section_label' | 'folio';
+    /**
+     * Variant
+     */
+    variant?: string;
+    /**
+     * Font Id
+     */
+    font_id: number;
+    /**
+     * Size Pt
+     */
+    size_pt: number;
+    /**
+     * Tracking
+     */
+    tracking?: number;
+    /**
+     * Horizontal Scale
+     */
+    horizontal_scale?: number;
+    /**
+     * Alignment
+     */
+    alignment?: 'left' | 'center' | 'right' | 'justify' | 'justify_all';
+    /**
+     * Capitalization
+     */
+    capitalization?: 'normal' | 'all_caps' | 'small_caps';
+    /**
+     * First Line Indent Pt
+     */
+    first_line_indent_pt?: number;
+    /**
+     * Left Indent Pt
+     */
+    left_indent_pt?: number;
+    /**
+     * Right Indent Pt
+     */
+    right_indent_pt?: number;
+    /**
+     * Space Before Pt
+     */
+    space_before_pt?: number;
+    /**
+     * Space After Pt
+     */
+    space_after_pt?: number;
+    /**
+     * Hyphenation
+     */
+    hyphenation?: boolean;
+    /**
+     * Orphans
+     */
+    orphans?: number;
+    /**
+     * Widows
+     */
+    widows?: number;
+    bounds?: Bounds;
+    /**
+     * Rules
+     */
+    rules?: Array<FirstWordsRule | ThroughDelimiterRule | GrepRule>;
+};
+
+/**
+ * StyleRead
+ */
+export type StyleRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Brand Id
+     */
+    brand_id: number;
+    /**
+     * Role
+     */
+    role: string;
+    /**
+     * Variant
+     */
+    variant: string;
+    /**
+     * Source Name
+     */
+    source_name: string | null;
+    /**
+     * Font Id
+     */
+    font_id: number;
+    /**
+     * Size Pt
+     */
+    size_pt: number;
+    /**
+     * Leading Pt
+     */
+    leading_pt: number | null;
+    /**
+     * Tracking
+     */
+    tracking: number;
+    /**
+     * Horizontal Scale
+     */
+    horizontal_scale: number;
+    /**
+     * Alignment
+     */
+    alignment: string;
+    /**
+     * Capitalization
+     */
+    capitalization: string;
+    /**
+     * First Line Indent Pt
+     */
+    first_line_indent_pt: number;
+    /**
+     * Left Indent Pt
+     */
+    left_indent_pt: number;
+    /**
+     * Right Indent Pt
+     */
+    right_indent_pt: number;
+    /**
+     * Space Before Pt
+     */
+    space_before_pt: number;
+    /**
+     * Space After Pt
+     */
+    space_after_pt: number;
+    /**
+     * Hyphenation
+     */
+    hyphenation: boolean;
+    /**
+     * Orphans
+     */
+    orphans: number;
+    /**
+     * Widows
+     */
+    widows: number;
+    /**
+     * Color Id
+     */
+    color_id: number | null;
+    /**
+     * Next Style Id
+     */
+    next_style_id: number | null;
+    /**
+     * Bounds
+     */
+    bounds: {
+        [key: string]: unknown;
+    };
+    /**
+     * Rules
+     */
+    rules: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * StyleUpdate
+ *
+ * `role` is fixed at creation; `variant` may be renamed.
+ */
+export type StyleUpdate = {
+    /**
+     * Source Name
+     */
+    source_name?: string | null;
+    /**
+     * Leading Pt
+     *
+     * `null` is automatic leading.
+     */
+    leading_pt?: number | null;
+    /**
+     * Color Id
+     */
+    color_id?: number | null;
+    /**
+     * Next Style Id
+     */
+    next_style_id?: number | null;
+    /**
+     * Variant
+     */
+    variant?: string | null;
+    /**
+     * Font Id
+     */
+    font_id?: number | null;
+    /**
+     * Size Pt
+     */
+    size_pt?: number | null;
+    /**
+     * Tracking
+     */
+    tracking?: number | null;
+    /**
+     * Horizontal Scale
+     */
+    horizontal_scale?: number | null;
+    /**
+     * Alignment
+     */
+    alignment?: 'left' | 'center' | 'right' | 'justify' | 'justify_all' | null;
+    /**
+     * Capitalization
+     */
+    capitalization?: 'normal' | 'all_caps' | 'small_caps' | null;
+    /**
+     * First Line Indent Pt
+     */
+    first_line_indent_pt?: number | null;
+    /**
+     * Left Indent Pt
+     */
+    left_indent_pt?: number | null;
+    /**
+     * Right Indent Pt
+     */
+    right_indent_pt?: number | null;
+    /**
+     * Space Before Pt
+     */
+    space_before_pt?: number | null;
+    /**
+     * Space After Pt
+     */
+    space_after_pt?: number | null;
+    /**
+     * Hyphenation
+     */
+    hyphenation?: boolean | null;
+    /**
+     * Orphans
+     */
+    orphans?: number | null;
+    /**
+     * Widows
+     */
+    widows?: number | null;
+    bounds?: Bounds | null;
+    /**
+     * Rules
+     */
+    rules?: Array<FirstWordsRule | ThroughDelimiterRule | GrepRule> | null;
+};
+
+/**
  * TaskCreate
  *
  * A task created inside a dossier: routed to exactly one user or one group.
@@ -4963,6 +6490,34 @@ export type TextFitRead = {
      * Overset Chars
      */
     overset_chars: number;
+};
+
+/**
+ * ThroughDelimiterRule
+ *
+ * From the start of the paragraph through the first `delimiter` (nested style).
+ */
+export type ThroughDelimiterRule = {
+    /**
+     * Font Id
+     */
+    font_id?: number | null;
+    /**
+     * Color Id
+     */
+    color_id?: number | null;
+    /**
+     * Capitalization
+     */
+    capitalization?: 'normal' | 'all_caps' | 'small_caps' | null;
+    /**
+     * Kind
+     */
+    kind: 'through_delimiter';
+    /**
+     * Delimiter
+     */
+    delimiter: string;
 };
 
 /**
@@ -5447,6 +7002,40 @@ export type VersionSummary = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * WebFontUrl
+ */
+export type WebFontUrl = {
+    /**
+     * Url
+     *
+     * Signed, needs no Authorization header; use it in @font-face.
+     */
+    url: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+};
+
+/**
+ * ZEntry
+ */
+export type ZEntry = {
+    /**
+     * Kind
+     */
+    kind: 'placement' | 'frame';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Z
+     */
+    z: number;
 };
 
 /**
@@ -8400,6 +9989,900 @@ export type UpdateDeadlineResponses = {
 
 export type UpdateDeadlineResponse = UpdateDeadlineResponses[keyof UpdateDeadlineResponses];
 
+export type ImportDraftData = {
+    body: DraftImport;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/typography/import';
+};
+
+export type ImportDraftErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ImportDraftError = ImportDraftErrors[keyof ImportDraftErrors];
+
+export type ImportDraftResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportReport;
+};
+
+export type ImportDraftResponse = ImportDraftResponses[keyof ImportDraftResponses];
+
+export type ReadCatalogData = {
+    body?: never;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/typography';
+};
+
+export type ReadCatalogErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadCatalogError = ReadCatalogErrors[keyof ReadCatalogErrors];
+
+export type ReadCatalogResponses = {
+    /**
+     * Successful Response
+     */
+    200: CatalogRead;
+};
+
+export type ReadCatalogResponse = ReadCatalogResponses[keyof ReadCatalogResponses];
+
+export type ListFontsData = {
+    body?: never;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/fonts';
+};
+
+export type ListFontsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListFontsError = ListFontsErrors[keyof ListFontsErrors];
+
+export type ListFontsResponses = {
+    /**
+     * Response List Fonts
+     *
+     * Successful Response
+     */
+    200: Array<FontRead>;
+};
+
+export type ListFontsResponse = ListFontsResponses[keyof ListFontsResponses];
+
+export type CreateFontData = {
+    body: FontCreate;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/fonts';
+};
+
+export type CreateFontErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreateFontError = CreateFontErrors[keyof CreateFontErrors];
+
+export type CreateFontResponses = {
+    /**
+     * Successful Response
+     */
+    201: FontRead;
+};
+
+export type CreateFontResponse = CreateFontResponses[keyof CreateFontResponses];
+
+export type DeleteFontData = {
+    body?: never;
+    path: {
+        /**
+         * Font Id
+         */
+        font_id: number;
+    };
+    query?: never;
+    url: '/fonts/{font_id}';
+};
+
+export type DeleteFontErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteFontError = DeleteFontErrors[keyof DeleteFontErrors];
+
+export type DeleteFontResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteFontResponse = DeleteFontResponses[keyof DeleteFontResponses];
+
+export type ReadFontData = {
+    body?: never;
+    path: {
+        /**
+         * Font Id
+         */
+        font_id: number;
+    };
+    query?: never;
+    url: '/fonts/{font_id}';
+};
+
+export type ReadFontErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadFontError = ReadFontErrors[keyof ReadFontErrors];
+
+export type ReadFontResponses = {
+    /**
+     * Successful Response
+     */
+    200: FontRead;
+};
+
+export type ReadFontResponse = ReadFontResponses[keyof ReadFontResponses];
+
+export type UpdateFontData = {
+    body: FontUpdate;
+    path: {
+        /**
+         * Font Id
+         */
+        font_id: number;
+    };
+    query?: never;
+    url: '/fonts/{font_id}';
+};
+
+export type UpdateFontErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UpdateFontError = UpdateFontErrors[keyof UpdateFontErrors];
+
+export type UpdateFontResponses = {
+    /**
+     * Successful Response
+     */
+    200: FontRead;
+};
+
+export type UpdateFontResponse = UpdateFontResponses[keyof UpdateFontResponses];
+
+export type DeleteFontFileData = {
+    body?: never;
+    path: {
+        /**
+         * Font Id
+         */
+        font_id: number;
+    };
+    query?: never;
+    url: '/fonts/{font_id}/file';
+};
+
+export type DeleteFontFileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteFontFileError = DeleteFontFileErrors[keyof DeleteFontFileErrors];
+
+export type DeleteFontFileResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteFontFileResponse = DeleteFontFileResponses[keyof DeleteFontFileResponses];
+
+export type UploadFontFileData = {
+    body: BodyUploadFontFile;
+    path: {
+        /**
+         * Font Id
+         */
+        font_id: number;
+    };
+    query?: never;
+    url: '/fonts/{font_id}/file';
+};
+
+export type UploadFontFileErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UploadFontFileError = UploadFontFileErrors[keyof UploadFontFileErrors];
+
+export type UploadFontFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: FontRead;
+};
+
+export type UploadFontFileResponse = UploadFontFileResponses[keyof UploadFontFileResponses];
+
+export type ReadWebFontUrlData = {
+    body?: never;
+    path: {
+        /**
+         * Font Id
+         */
+        font_id: number;
+    };
+    query?: never;
+    url: '/fonts/{font_id}/web-url';
+};
+
+export type ReadWebFontUrlErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadWebFontUrlError = ReadWebFontUrlErrors[keyof ReadWebFontUrlErrors];
+
+export type ReadWebFontUrlResponses = {
+    /**
+     * Successful Response
+     */
+    200: WebFontUrl;
+};
+
+export type ReadWebFontUrlResponse = ReadWebFontUrlResponses[keyof ReadWebFontUrlResponses];
+
+export type ListColorsData = {
+    body?: never;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/colors';
+};
+
+export type ListColorsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListColorsError = ListColorsErrors[keyof ListColorsErrors];
+
+export type ListColorsResponses = {
+    /**
+     * Response List Colors
+     *
+     * Successful Response
+     */
+    200: Array<ColorRead>;
+};
+
+export type ListColorsResponse = ListColorsResponses[keyof ListColorsResponses];
+
+export type CreateColorData = {
+    body: ColorCreate;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/colors';
+};
+
+export type CreateColorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreateColorError = CreateColorErrors[keyof CreateColorErrors];
+
+export type CreateColorResponses = {
+    /**
+     * Successful Response
+     */
+    201: ColorRead;
+};
+
+export type CreateColorResponse = CreateColorResponses[keyof CreateColorResponses];
+
+export type DeleteColorData = {
+    body?: never;
+    path: {
+        /**
+         * Color Id
+         */
+        color_id: number;
+    };
+    query?: never;
+    url: '/colors/{color_id}';
+};
+
+export type DeleteColorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteColorError = DeleteColorErrors[keyof DeleteColorErrors];
+
+export type DeleteColorResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteColorResponse = DeleteColorResponses[keyof DeleteColorResponses];
+
+export type ReadColorData = {
+    body?: never;
+    path: {
+        /**
+         * Color Id
+         */
+        color_id: number;
+    };
+    query?: never;
+    url: '/colors/{color_id}';
+};
+
+export type ReadColorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadColorError = ReadColorErrors[keyof ReadColorErrors];
+
+export type ReadColorResponses = {
+    /**
+     * Successful Response
+     */
+    200: ColorRead;
+};
+
+export type ReadColorResponse = ReadColorResponses[keyof ReadColorResponses];
+
+export type UpdateColorData = {
+    body: ColorUpdate;
+    path: {
+        /**
+         * Color Id
+         */
+        color_id: number;
+    };
+    query?: never;
+    url: '/colors/{color_id}';
+};
+
+export type UpdateColorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UpdateColorError = UpdateColorErrors[keyof UpdateColorErrors];
+
+export type UpdateColorResponses = {
+    /**
+     * Successful Response
+     */
+    200: ColorRead;
+};
+
+export type UpdateColorResponse = UpdateColorResponses[keyof UpdateColorResponses];
+
+export type ListStylesData = {
+    body?: never;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: {
+        /**
+         * Role
+         */
+        role?: 'kicker' | 'headline' | 'standfirst' | 'body_first' | 'body' | 'subhead' | 'byline' | 'caption' | 'photo_credit' | 'highlight' | 'pull_quote' | 'box_title' | 'box_text' | 'box_bullet' | 'table' | 'section_label' | 'folio' | null;
+    };
+    url: '/brands/{brand_id}/paragraph-styles';
+};
+
+export type ListStylesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListStylesError = ListStylesErrors[keyof ListStylesErrors];
+
+export type ListStylesResponses = {
+    /**
+     * Response List Styles
+     *
+     * Successful Response
+     */
+    200: Array<StyleRead>;
+};
+
+export type ListStylesResponse = ListStylesResponses[keyof ListStylesResponses];
+
+export type CreateStyleData = {
+    body: StyleCreate;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: number;
+    };
+    query?: never;
+    url: '/brands/{brand_id}/paragraph-styles';
+};
+
+export type CreateStyleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreateStyleError = CreateStyleErrors[keyof CreateStyleErrors];
+
+export type CreateStyleResponses = {
+    /**
+     * Successful Response
+     */
+    201: StyleRead;
+};
+
+export type CreateStyleResponse = CreateStyleResponses[keyof CreateStyleResponses];
+
+export type DeleteStyleData = {
+    body?: never;
+    path: {
+        /**
+         * Style Id
+         */
+        style_id: number;
+    };
+    query?: never;
+    url: '/paragraph-styles/{style_id}';
+};
+
+export type DeleteStyleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteStyleError = DeleteStyleErrors[keyof DeleteStyleErrors];
+
+export type DeleteStyleResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteStyleResponse = DeleteStyleResponses[keyof DeleteStyleResponses];
+
+export type ReadStyleData = {
+    body?: never;
+    path: {
+        /**
+         * Style Id
+         */
+        style_id: number;
+    };
+    query?: never;
+    url: '/paragraph-styles/{style_id}';
+};
+
+export type ReadStyleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadStyleError = ReadStyleErrors[keyof ReadStyleErrors];
+
+export type ReadStyleResponses = {
+    /**
+     * Successful Response
+     */
+    200: StyleRead;
+};
+
+export type ReadStyleResponse = ReadStyleResponses[keyof ReadStyleResponses];
+
+export type UpdateStyleData = {
+    body: StyleUpdate;
+    path: {
+        /**
+         * Style Id
+         */
+        style_id: number;
+    };
+    query?: never;
+    url: '/paragraph-styles/{style_id}';
+};
+
+export type UpdateStyleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type UpdateStyleError = UpdateStyleErrors[keyof UpdateStyleErrors];
+
+export type UpdateStyleResponses = {
+    /**
+     * Successful Response
+     */
+    200: StyleRead;
+};
+
+export type UpdateStyleResponse = UpdateStyleResponses[keyof UpdateStyleResponses];
+
+export type ReadWebFontData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/storage/fonts/{key}';
+};
+
+export type ReadWebFontErrors = {
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+};
+
+export type ReadWebFontError = ReadWebFontErrors[keyof ReadWebFontErrors];
+
+export type ReadWebFontResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type ListTemplatesData = {
     body?: never;
     path: {
@@ -9296,6 +11779,143 @@ export type ReadAssetFitResponses = {
 
 export type ReadAssetFitResponse = ReadAssetFitResponses[keyof ReadAssetFitResponses];
 
+export type ComposeFitData = {
+    body: ComposeFitRequest;
+    path?: never;
+    query?: never;
+    url: '/compose/fit';
+};
+
+export type ComposeFitErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ComposeFitError = ComposeFitErrors[keyof ComposeFitErrors];
+
+export type ComposeFitResponses = {
+    /**
+     * Successful Response
+     */
+    200: ComposeFitRead;
+};
+
+export type ComposeFitResponse = ComposeFitResponses[keyof ComposeFitResponses];
+
+export type PreviewFrameData = {
+    body: FramePreviewRequest;
+    path?: never;
+    query?: never;
+    url: '/compose/preview';
+};
+
+export type PreviewFrameErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: unknown;
+};
+
+export type PreviewFrameError = PreviewFrameErrors[keyof PreviewFrameErrors];
+
+export type PreviewFrameResponses = {
+    /**
+     * The preview as a PNG.
+     */
+    200: unknown;
+};
+
+export type PreviewPageData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: {
+        /**
+         * Ppi
+         */
+        ppi?: number;
+    };
+    url: '/issue-pages/{page_id}/preview';
+};
+
+export type PreviewPageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+    /**
+     * Service Unavailable
+     */
+    503: unknown;
+};
+
+export type PreviewPageError = PreviewPageErrors[keyof PreviewPageErrors];
+
+export type PreviewPageResponses = {
+    /**
+     * The preview as a PNG.
+     */
+    200: unknown;
+};
+
 export type ReadCanvasData = {
     body?: never;
     path: {
@@ -9387,6 +12007,52 @@ export type SaveCanvasResponses = {
 };
 
 export type SaveCanvasResponse = SaveCanvasResponses[keyof SaveCanvasResponses];
+
+export type ReadPageDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/document';
+};
+
+export type ReadPageDocumentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadPageDocumentError = ReadPageDocumentErrors[keyof ReadPageDocumentErrors];
+
+export type ReadPageDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageDocumentRead;
+};
+
+export type ReadPageDocumentResponse = ReadPageDocumentResponses[keyof ReadPageDocumentResponses];
 
 export type ReadCanvasLinkedAssetsData = {
     body?: never;
@@ -9721,6 +12387,242 @@ export type ReleaseCanvasResponses = {
 };
 
 export type ReleaseCanvasResponse = ReleaseCanvasResponses[keyof ReleaseCanvasResponses];
+
+export type ChangePageStateData = {
+    body: PageStateChange;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/state';
+};
+
+export type ChangePageStateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ChangePageStateError = ChangePageStateErrors[keyof ChangePageStateErrors];
+
+export type ChangePageStateResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageRead;
+};
+
+export type ChangePageStateResponse = ChangePageStateResponses[keyof ChangePageStateResponses];
+
+export type ListPrintOutputsData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/print-outputs';
+};
+
+export type ListPrintOutputsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ListPrintOutputsError = ListPrintOutputsErrors[keyof ListPrintOutputsErrors];
+
+export type ListPrintOutputsResponses = {
+    /**
+     * Response List Print Outputs
+     *
+     * Successful Response
+     */
+    200: Array<PrintOutputRead>;
+};
+
+export type ListPrintOutputsResponse = ListPrintOutputsResponses[keyof ListPrintOutputsResponses];
+
+export type RetryPrintOutputData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/print-outputs/retry';
+};
+
+export type RetryPrintOutputErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type RetryPrintOutputError = RetryPrintOutputErrors[keyof RetryPrintOutputErrors];
+
+export type RetryPrintOutputResponses = {
+    /**
+     * Successful Response
+     */
+    201: PrintOutputRead;
+};
+
+export type RetryPrintOutputResponse = RetryPrintOutputResponses[keyof RetryPrintOutputResponses];
+
+export type DownloadPrintOutputData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Output Id
+         */
+        output_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/print-outputs/{output_id}/pdf';
+};
+
+export type DownloadPrintOutputErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DownloadPrintOutputError = DownloadPrintOutputErrors[keyof DownloadPrintOutputErrors];
+
+export type DownloadPrintOutputResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type DownloadPrintOutputResponse = DownloadPrintOutputResponses[keyof DownloadPrintOutputResponses];
+
+export type DownloadPrintSeparationData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Output Id
+         */
+        output_id: number;
+        /**
+         * Ink
+         */
+        ink: 'c' | 'm' | 'y' | 'k';
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/print-outputs/{output_id}/separations/{ink}';
+};
+
+export type DownloadPrintSeparationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DownloadPrintSeparationError = DownloadPrintSeparationErrors[keyof DownloadPrintSeparationErrors];
+
+export type DownloadPrintSeparationResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type DownloadPrintSeparationResponse = DownloadPrintSeparationResponses[keyof DownloadPrintSeparationResponses];
 
 export type ReadContentData = {
     body?: never;
