@@ -220,6 +220,10 @@ beforeEach(() => {
     http.delete(`${API_BASE}/issue-pages/42/layout/canvas/reservation/:resId`, () =>
       new HttpResponse(null, { status: 204 }),
     ),
+    http.post(`${API_BASE}/compose/fit`, () =>
+      HttpResponse.json({ asset_id: 901, source: 'saved', elapsed_ms: 5, fields: [] }),
+    ),
+    http.post(`${API_BASE}/compose/preview`, () => new HttpResponse(null, { status: 204 })),
   );
 });
 

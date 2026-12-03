@@ -30,7 +30,12 @@ import {
   MaquetacionCanvas,
   type SelectedCanvasTarget,
 } from '@/features/maquetacion/components/MaquetacionCanvas';
+import {
+  MaquetacionContentPanel,
+  type PlaceAssetRequest,
+} from '@/features/maquetacion/components/MaquetacionContentPanel';
 import { MaquetacionInspectorPanel } from '@/features/maquetacion/components/MaquetacionInspectorPanel';
+import { MaquetacionLinksPanel } from '@/features/maquetacion/components/MaquetacionLinksPanel';
 import { MaquetacionTemplatesPanel } from '@/features/maquetacion/components/MaquetacionTemplatesPanel';
 import { MaquetacionToolbar } from '@/features/maquetacion/components/MaquetacionToolbar';
 import {
@@ -40,6 +45,7 @@ import {
   type MaquetacionPanelTab,
   type MaquetacionTool,
 } from '@/features/maquetacion/constants';
+import { useMaquetacionPreviewsAndFit } from '@/features/maquetacion/hooks/useMaquetacionPreviewsAndFit';
 import { useMaquetacionReservation } from '@/features/maquetacion/hooks/useMaquetacionReservation';
 import { useMaquetacionTabLock } from '@/features/maquetacion/hooks/useMaquetacionTabLock';
 import { useMaquetacionUndoRedo } from '@/features/maquetacion/hooks/useMaquetacionUndoRedo';
@@ -71,6 +77,7 @@ import {
 import {
   applyCanvasTemplate,
   deleteCanvasPlacement,
+  placeCanvasAsset,
   saveCanvas,
   updateCanvasPlacement,
 } from '@/shared/api/generated/sdk.gen';
@@ -196,6 +203,7 @@ export function MaquetacionPage({
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSavingDoc, setIsSavingDoc] = useState<boolean>(false);
   const [isApplyingTemplate, setIsApplyingTemplate] = useState<boolean>(false);
+  const [isPlacingAsset, setIsPlacingAsset] = useState<boolean>(false);
 
   // Local editable v1 document synced from server
   const serverDoc = useMemo(
@@ -390,6 +398,8 @@ export function MaquetacionPage({
         content_dy?: number;
         scale_x?: number;
         scale_y?: number;
+        pinned_major_version?: number | null;
+        pinned_minor_version?: number | null;
       },
       fromUndo = false,
     ): Promise<boolean> => {
@@ -563,6 +573,85 @@ export function MaquetacionPage({
       }
     },
     [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
+  );
+
+  // Place asset on canvas or into template slot (§4.4)
+  const handlePlaceAsset = useCallback(
+    async (req: PlaceAssetRequest) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      setIsPlacingAsset(true);
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const elementGuid =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `el-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+        const result = await placeCanvasAsset({
+          path: { page_id: pageId },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+            asset_id: req.assetId,
+            element_guid: elementGuid,
+            ...(req.slotId
+              ? { slot_id: req.slotId }
+              : {
+                  pos_left: req.leftMm ?? 16,
+                  pos_top: req.topMm ?? 24,
+                  width: 90,
+                  height: 70,
+                }),
+            ...(req.articleField ? { article_field: req.articleField } : {}),
+            ...(req.styleRole ? { style_role: req.styleRole } : {}),
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in result && result.error !== undefined) {
+          const problem = normalizeProblem(result.error, result.response?.status ?? 500);
+          // Surface 409 / 403 verbatim (§4.4, §5)
+          setActionError(problem.detail ?? problem.title);
+          if (problem.status === 409) {
+            await reloadPageQueries();
+          }
+          return;
+        }
+
+        setLiveStatusMessage(`Activo #${req.assetId} colocado en la página`);
+        await reloadPageQueries();
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        setActionError(problem.detail ?? problem.title);
+      } finally {
+        setIsPlacingAsset(false);
+      }
+    },
+    [pageId, reloadPageQueries, reservation],
+  );
+
+  const handleUpdateLink = useCallback(
+    async (placement: DocumentPlacement) => {
+      const ok = await persistPlacementPatch(placement, {
+        pinned_major_version: null,
+        pinned_minor_version: null,
+      });
+      if (ok) {
+        setLiveStatusMessage(`Vínculo de caja #${placement.id} actualizado a la versión vigente`);
+      }
+    },
+    [persistPlacementPatch],
+  );
+
+  const previewsAndFit = useMaquetacionPreviewsAndFit(
+    docQuery.data?.placements ?? [],
+    effectiveDocState.chains,
+    !isWrongEngine && Boolean(docQuery.data),
   );
 
   // Create frame (rule/box/folio) or exclusion on canvas click
@@ -1115,11 +1204,22 @@ export function MaquetacionPage({
             ads={adsQuery.data ?? []}
             selected={selected}
             canEdit={canInteractEdit}
+            placementPreviewUrls={previewsAndFit.previewUrls}
+            oversetPlacementIds={previewsAndFit.oversetPlacementIds}
             folioPreviewText={folioPreview.text}
             folioParity={folioPreview.parity}
             linkingFromPlacementId={linkingFromPlacementId}
             onSelect={setSelected}
             onMovePlacementCommit={(p, rect) => void handleMovePlacementCommit(p, rect)}
+            onDirectSelectDragCommit={(p, dxMm, dyMm) =>
+              void persistPlacementPatch(p, {
+                content_dx: Math.round(((p.content_dx ?? 0) + dxMm) * 100) / 100,
+                content_dy: Math.round(((p.content_dy ?? 0) + dyMm) * 100) / 100,
+              })
+            }
+            onDropAssetOnCanvas={(assetId, xMm, yMm, slotId) =>
+              void handlePlaceAsset({ assetId, leftMm: xMm, topMm: yMm, slotId: slotId ?? null })
+            }
             onMoveFrameCommit={(frame, rect) =>
               handleUpdateFrame({
                 ...frame,
@@ -1213,11 +1313,39 @@ export function MaquetacionPage({
               />
             )}
 
-            {activePanel !== 'inspector' && activePanel !== 'templates' && (
-              <Text size="xs" c="dimmed">
-                Panel {activePanel} disponible en la siguiente etapa.
-              </Text>
+            {activePanel === 'content' && (
+              <MaquetacionContentPanel
+                pageId={pageId}
+                issueId={effectiveIssueId}
+                canEdit={canInteractEdit}
+                slots={effectiveDocState.slots}
+                isPlacing={isPlacingAsset}
+                onPlaceAsset={(req) => void handlePlaceAsset(req)}
+              />
             )}
+
+            {activePanel === 'links' && (
+              <MaquetacionLinksPanel
+                pageId={pageId}
+                placements={docQuery.data?.placements ?? []}
+                fitByAssetId={previewsAndFit.fitByAssetId}
+                canEdit={canInteractEdit}
+                onUpdateLink={(p) => void handleUpdateLink(p)}
+                onSelectPlacement={(placementId) =>
+                  setSelected({ kind: 'placement', id: placementId })
+                }
+                onOpenInRedaccion={onOpenInRedaccion}
+              />
+            )}
+
+            {activePanel !== 'inspector' &&
+              activePanel !== 'templates' &&
+              activePanel !== 'content' &&
+              activePanel !== 'links' && (
+                <Text size="xs" c="dimmed">
+                  Panel {activePanel} disponible en la siguiente etapa.
+                </Text>
+              )}
           </div>
         </aside>
       </div>
