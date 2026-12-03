@@ -23,6 +23,7 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'readAsset',
     'listAssets',
     'readCanvasLinkedAssets',
+    'readPageDocument',
   ],
   'booking.changed': [
     'listBookings',
@@ -44,9 +45,11 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'readContent',
     'readArtifact',
     'readCanvas',
+    'readPageDocument',
     'readCanvasLinkedAssets',
     'readCanvasAds',
   ],
+  'print_output.stale': ['listPrintOutputs'],
   'deadline.alert_changed': ['listAnnotations'],
 };
 

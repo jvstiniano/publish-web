@@ -6,6 +6,7 @@ import {
   Center,
   Group,
   Loader,
+  Menu,
   Stack,
   Tabs,
   Text,
@@ -20,6 +21,7 @@ import {
   IconLockOpen,
   IconMagnet,
   IconMaximize,
+  IconSend,
   IconZoomIn,
   IconZoomOut,
 } from '@tabler/icons-react';
@@ -36,6 +38,8 @@ import {
 } from '@/features/maquetacion/components/MaquetacionContentPanel';
 import { MaquetacionInspectorPanel } from '@/features/maquetacion/components/MaquetacionInspectorPanel';
 import { MaquetacionLinksPanel } from '@/features/maquetacion/components/MaquetacionLinksPanel';
+import { MaquetacionOutputPanel } from '@/features/maquetacion/components/MaquetacionOutputPanel';
+import { MaquetacionPreflightPanel } from '@/features/maquetacion/components/MaquetacionPreflightPanel';
 import { MaquetacionTemplatesPanel } from '@/features/maquetacion/components/MaquetacionTemplatesPanel';
 import { MaquetacionToolbar } from '@/features/maquetacion/components/MaquetacionToolbar';
 import {
@@ -67,6 +71,8 @@ import {
 import '@/features/maquetacion/maquetacion.css';
 import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
 import {
+  listBrandStatesOptions,
+  listIssueStatesOptions,
   readBrandOptions,
   readCanvasAdsOptions,
   readCanvasOptions,
@@ -76,6 +82,7 @@ import {
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import {
   applyCanvasTemplate,
+  changePageState,
   deleteCanvasPlacement,
   placeCanvasAsset,
   saveCanvas,
@@ -98,6 +105,8 @@ export interface MaquetacionPageProps {
   renewIntervalMs?: number;
   /** Override 1 s document save debounce (ms) for tests. */
   draftDebounceMs?: number;
+  /** Override 5 s print output polling interval (ms) for tests. */
+  printPollIntervalMs?: number;
 }
 
 /**
@@ -112,6 +121,7 @@ export function MaquetacionPage({
   enableLiveEvents = true,
   renewIntervalMs,
   draftDebounceMs = MAQUETACION_DRAFT_DEBOUNCE_MS,
+  printPollIntervalMs,
 }: MaquetacionPageProps) {
   const queryClient = useQueryClient();
   const sharedCtx = useContext(EditorialContext);
@@ -157,6 +167,23 @@ export function MaquetacionPage({
     retry: false,
   });
 
+  const issueStatesQuery = useQuery({
+    ...listIssueStatesOptions({ path: { issue_id: effectiveIssueId ?? 0 } }),
+    enabled: Boolean(effectiveIssueId),
+    retry: false,
+  });
+
+  const brandStatesQuery = useQuery({
+    ...listBrandStatesOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
+    enabled: Boolean(effectiveBrandId) && !effectiveIssueId,
+    retry: false,
+  });
+
+  const layoutStates = useMemo(() => {
+    const raw = issueStatesQuery.data ?? brandStatesQuery.data ?? [];
+    return raw.filter((s) => s.asset_type === 'layout');
+  }, [brandStatesQuery.data, issueStatesQuery.data]);
+
   // Live SSE connection (full-screen route is outside AppShellLayout)
   useLiveEvents({
     brandId: effectiveBrandId,
@@ -174,6 +201,11 @@ export function MaquetacionPage({
 
   const canEditGeometry =
     isBrandAdmin || (permissions === undefined ? true : hasPermission('edit_geometry'));
+  const canChangePageState =
+    isBrandAdmin ||
+    (permissions === undefined
+      ? false
+      : hasPermission('change_state_forward') || hasPermission('change_state_backward'));
 
   // Single editor tab per page via BroadcastChannel (§4.1.4)
   const tabLock = useMaquetacionTabLock(pageId);
@@ -204,6 +236,7 @@ export function MaquetacionPage({
   const [isSavingDoc, setIsSavingDoc] = useState<boolean>(false);
   const [isApplyingTemplate, setIsApplyingTemplate] = useState<boolean>(false);
   const [isPlacingAsset, setIsPlacingAsset] = useState<boolean>(false);
+  const [isSendingState, setIsSendingState] = useState<boolean>(false);
 
   // Local editable v1 document synced from server
   const serverDoc = useMemo(
@@ -652,6 +685,37 @@ export function MaquetacionPage({
     docQuery.data?.placements ?? [],
     effectiveDocState.chains,
     !isWrongEngine && Boolean(docQuery.data),
+  );
+
+  const handleSendToState = useCallback(
+    async (targetStateId: number | null) => {
+      setIsSendingState(true);
+      setActionError(null);
+      try {
+        const res = await changePageState({
+          path: { page_id: pageId },
+          body: targetStateId != null ? { state_id: targetStateId } : {},
+          throwOnError: false,
+        });
+        if ('error' in res && res.error !== undefined) {
+          const problem = normalizeProblem(res.error, res.response?.status ?? 500);
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+        setLiveStatusMessage('Estado de página actualizado');
+        await Promise.all([
+          invalidateQueryById(queryClient, 'readPage'),
+          invalidateQueryById(queryClient, 'listPrintOutputs'),
+        ]);
+        setActivePanel('output');
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        setActionError(problem.detail ?? problem.title);
+      } finally {
+        setIsSendingState(false);
+      }
+    },
+    [pageId, queryClient],
   );
 
   // Create frame (rule/box/folio) or exclusion on canvas click
@@ -1120,6 +1184,42 @@ export function MaquetacionPage({
               <IconMaximize size={16} />
             </ActionIcon>
           </Tooltip>
+          {canChangePageState && (
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="conecta"
+                  leftSection={<IconSend size={14} />}
+                  loading={isSendingState}
+                  data-testid="mq-send-to-btn"
+                >
+                  Enviar a…
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  onClick={() => void handleSendToState(null)}
+                  data-testid="mq-send-next-state"
+                >
+                  Siguiente estado
+                </Menu.Item>
+                {layoutStates.length > 0 && <Menu.Divider />}
+                {layoutStates.map((st) => (
+                  <Menu.Item
+                    key={st.id}
+                    disabled={st.id === pageQuery.data?.state_id}
+                    onClick={() => void handleSendToState(st.id)}
+                    data-testid={`mq-send-state-${st.id}`}
+                  >
+                    {st.name}
+                    {st.is_output_trigger ? ' (Salida)' : ''}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          )}
         </Group>
       </header>
 
@@ -1338,14 +1438,24 @@ export function MaquetacionPage({
               />
             )}
 
-            {activePanel !== 'inspector' &&
-              activePanel !== 'templates' &&
-              activePanel !== 'content' &&
-              activePanel !== 'links' && (
-                <Text size="xs" c="dimmed">
-                  Panel {activePanel} disponible en la siguiente etapa.
-                </Text>
-              )}
+            {activePanel === 'preflight' && (
+              <MaquetacionPreflightPanel
+                problems={docQuery.data?.problems ?? []}
+                overflows={previewsAndFit.overflowSummaries}
+                onSelectPlacement={(placementId) =>
+                  setSelected({ kind: 'placement', id: placementId })
+                }
+              />
+            )}
+
+            {activePanel === 'output' && (
+              <MaquetacionOutputPanel
+                pageId={pageId}
+                pageNumber={pageNumberLabel}
+                canRetry={canEditGeometry}
+                pollIntervalMs={printPollIntervalMs}
+              />
+            )}
           </div>
         </aside>
       </div>
