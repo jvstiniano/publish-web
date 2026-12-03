@@ -20,6 +20,7 @@ import {
   Textarea,
   TextInput,
   Title,
+  Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
@@ -121,8 +122,12 @@ function parseSearchFiltersRecord(raw: Record<string, unknown>): SearchFilters {
   });
 }
 
+export interface SearchPageProps {
+  onOpenInRedaccion?: (assetId: number) => void;
+}
+
 /** F18 Search, relative inboxes (`mine` / `my_group`), and saved queries workspace. */
-export function SearchPage() {
+export function SearchPage({ onOpenInRedaccion }: SearchPageProps = {}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { claims } = useSession();
@@ -653,30 +658,70 @@ export function SearchPage() {
                       <Table.Th>{t('assets.assetType')}</Table.Th>
                       <Table.Th>{t('assets.slugline')}</Table.Th>
                       <Table.Th>{t('common.status')}</Table.Th>
+                      {onOpenInRedaccion ? <Table.Th>{t('redaccion.columns.actions')}</Table.Th> : null}
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {items.map((item) => (
-                      <Table.Tr key={item.id}>
-                        <Table.Td>
-                          <Group gap="xs" wrap="nowrap">
-                            <AssetTypeIcon assetType={item.asset_type} size={16} />
-                            <Text size="sm" fw={500}>
-                              {item.name}
-                            </Text>
-                          </Group>
-                        </Table.Td>
-                        <Table.Td>{t(`workflow.assetTypes.${item.asset_type}`)}</Table.Td>
-                        <Table.Td className="mp-mono">{item.slugline || item.public_uid}</Table.Td>
-                        <Table.Td className="mp-tabular">
-                          {t('assets.versionBadge', {
-                            major: item.major_version,
-                            minor: item.minor_version,
-                          })}
-                          {item.placed_page_range ? ` · P. ${item.placed_page_range}` : ''}
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
+                    {items.map((item) => {
+                      const canOpenRedaccion = item.asset_type === 'article' && Boolean(onOpenInRedaccion);
+                      return (
+                        <Table.Tr
+                          key={item.id}
+                          tabIndex={canOpenRedaccion ? 0 : undefined}
+                          style={canOpenRedaccion ? { cursor: 'pointer' } : undefined}
+                          onDoubleClick={() => {
+                            if (canOpenRedaccion) {
+                              onOpenInRedaccion?.(item.id);
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              canOpenRedaccion &&
+                              event.key === 'Enter' &&
+                              event.target === event.currentTarget
+                            ) {
+                              event.preventDefault();
+                              onOpenInRedaccion?.(item.id);
+                            }
+                          }}
+                        >
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap">
+                              <AssetTypeIcon assetType={item.asset_type} size={16} />
+                              <Text size="sm" fw={500}>
+                                {item.name}
+                              </Text>
+                            </Group>
+                          </Table.Td>
+                          <Table.Td>{t(`workflow.assetTypes.${item.asset_type}`)}</Table.Td>
+                          <Table.Td className="mp-mono">{item.slugline || item.public_uid}</Table.Td>
+                          <Table.Td className="mp-tabular">
+                            {t('assets.versionBadge', {
+                              major: item.major_version,
+                              minor: item.minor_version,
+                            })}
+                            {item.placed_page_range ? ` · P. ${item.placed_page_range}` : ''}
+                          </Table.Td>
+                          {onOpenInRedaccion ? (
+                            <Table.Td>
+                              {item.asset_type === 'article' ? (
+                                <Tooltip label={t('redaccion.openInRedaccion')}>
+                                  <ActionIcon
+                                    size="sm"
+                                    variant="light"
+                                    color="conecta"
+                                    aria-label={t('redaccion.openArticleLabel', { name: item.name })}
+                                    onClick={() => onOpenInRedaccion(item.id)}
+                                  >
+                                    <IconEdit size={14} />
+                                  </ActionIcon>
+                                </Tooltip>
+                              ) : null}
+                            </Table.Td>
+                          ) : null}
+                        </Table.Tr>
+                      );
+                    })}
                   </Table.Tbody>
                 </Table>
               )}

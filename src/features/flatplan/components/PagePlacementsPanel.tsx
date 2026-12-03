@@ -16,7 +16,7 @@ import {
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconLock, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconLock, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -71,6 +71,7 @@ interface PagePlacementsPanelProps {
   brandId: number | null;
   page: PageRead;
   allPages: Array<PageRead>;
+  onOpenInRedaccion?: (assetId: number) => void;
 }
 
 function getBoxTone(placementType: string): { border: string; background: string } {
@@ -104,6 +105,7 @@ export function PagePlacementsPanel({
   brandId,
   page,
   allPages,
+  onOpenInRedaccion,
 }: PagePlacementsPanelProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -648,6 +650,15 @@ export function PagePlacementsPanel({
                         component="button"
                         type="button"
                         onClick={() => setSelectedPlacementId(p.id)}
+                        onDoubleClick={() => {
+                          if (
+                            p.placement_type === 'article_frame' &&
+                            p.placed_asset_id !== null &&
+                            onOpenInRedaccion
+                          ) {
+                            onOpenInRedaccion(p.placed_asset_id);
+                          }
+                        }}
                         style={{
                           background: 'transparent',
                           border: 0,
@@ -675,20 +686,40 @@ export function PagePlacementsPanel({
                         </Group>
                       </Box>
 
-                      <Tooltip label={t('common.delete')}>
-                        <ActionIcon
-                          size="sm"
-                          variant="subtle"
-                          color="alerta"
-                          disabled={!canEditGeometry}
-                          aria-label={t('placements.deleteLabel', { id: p.id })}
-                          onClick={() =>
-                            deleteMut.mutate({ path: { placement_id: p.id } })
-                          }
-                        >
-                          <IconTrash size={14} />
-                        </ActionIcon>
-                      </Tooltip>
+                      <Group gap={4} wrap="nowrap">
+                        {p.placement_type === 'article_frame' &&
+                        p.placed_asset_id !== null &&
+                        onOpenInRedaccion ? (
+                          <Tooltip label={t('redaccion.openInRedaccion')}>
+                            <ActionIcon
+                              size="sm"
+                              variant="light"
+                              color="conecta"
+                              aria-label={t('redaccion.openArticleLabel', {
+                                name: p.element_name || `#${p.placed_asset_id}`,
+                              })}
+                              onClick={() => onOpenInRedaccion(p.placed_asset_id!)}
+                            >
+                              <IconEdit size={14} />
+                            </ActionIcon>
+                          </Tooltip>
+                        ) : null}
+
+                        <Tooltip label={t('common.delete')}>
+                          <ActionIcon
+                            size="sm"
+                            variant="subtle"
+                            color="alerta"
+                            disabled={!canEditGeometry}
+                            aria-label={t('placements.deleteLabel', { id: p.id })}
+                            onClick={() =>
+                              deleteMut.mutate({ path: { placement_id: p.id } })
+                            }
+                          >
+                            <IconTrash size={14} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
                     </Group>
                   ))}
                 </Stack>

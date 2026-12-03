@@ -20,12 +20,21 @@ import { LoginPage } from '@/features/identity/pages/LoginPage';
 import { ProfilePage } from '@/features/identity/pages/ProfilePage';
 import { UsersAdminPage } from '@/features/identity/pages/UsersAdminPage';
 import { PropertiesAdminPage } from '@/features/properties/pages/PropertiesAdminPage';
+import { LazyRedaccionEditor } from '@/features/redaccion/pages/LazyRedaccionEditor';
+import { RedaccionInboxPage } from '@/features/redaccion/pages/RedaccionInboxPage';
 import { SearchPage } from '@/features/search/pages/SearchPage';
 import { TrashPage } from '@/features/trash/pages/TrashPage';
 import { WorkflowAdminPage } from '@/features/workflow/pages/WorkflowAdminPage';
 import { AdminGuard } from '@/shared/auth/AdminGuard';
 import { requireAuth } from '@/shared/auth/requireAuth';
 import { sessionStore } from '@/shared/auth/sessionStore';
+
+function openArticleInRedaccion(assetId: number) {
+  void router.navigate({
+    to: '/redaccion/articulos/$assetId',
+    params: { assetId: String(assetId) },
+  });
+}
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -86,8 +95,32 @@ const flatplanRoute = createRoute({
           },
         })
       }
+      onOpenInRedaccion={openArticleInRedaccion}
     />
   ),
+});
+
+const redaccionRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/redaccion',
+  component: () => <RedaccionInboxPage onOpenArticle={openArticleInRedaccion} />,
+});
+
+const redaccionEditorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/redaccion/articulos/$assetId',
+  beforeLoad: () => {
+    requireAuth();
+  },
+  component: function RedaccionEditorRouteComponent() {
+    const { assetId } = redaccionEditorRoute.useParams();
+    return (
+      <LazyRedaccionEditor
+        assetId={Number(assetId)}
+        onBackToInbox={() => void router.navigate({ to: '/redaccion' })}
+      />
+    );
+  },
 });
 
 const webCanvasRoute = createRoute({
@@ -118,7 +151,7 @@ const webCanvasRoute = createRoute({
 const assetsRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/assets',
-  component: () => <AssetsPage />,
+  component: () => <AssetsPage onOpenInRedaccion={openArticleInRedaccion} />,
 });
 
 const dossiersRoute = createRoute({
@@ -142,7 +175,7 @@ const annotationsRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: '/search',
-  component: () => <SearchPage />,
+  component: () => <SearchPage onOpenInRedaccion={openArticleInRedaccion} />,
 });
 
 const trashRoute = createRoute({
@@ -231,9 +264,11 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   publicAdApprovalRoute,
+  redaccionEditorRoute,
   appLayoutRoute.addChildren([
     flatplanRoute,
     webCanvasRoute,
+    redaccionRoute,
     assetsRoute,
     dossiersRoute,
     advertisingRoute,

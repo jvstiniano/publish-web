@@ -254,6 +254,7 @@ interface PageDetailDrawerProps {
   templates: Array<LayoutTemplateRead>;
   commercialAlerts?: ReadonlyArray<FlatplanAlertRead>;
   onOpenWebCanvas?: (page: PageRead) => void;
+  onOpenInRedaccion?: (assetId: number) => void;
 }
 
 /** Side drawer for updating individual flatplan page properties and F13 placements. */
@@ -267,6 +268,7 @@ export function PageDetailDrawer({
   templates,
   commercialAlerts = [],
   onOpenWebCanvas,
+  onOpenInRedaccion,
 }: PageDetailDrawerProps) {
   const { t } = useTranslation();
 
@@ -356,6 +358,7 @@ export function PageDetailDrawer({
               brandId={brandId}
               page={page}
               allPages={allPages}
+              onOpenInRedaccion={onOpenInRedaccion}
             />
           </Tabs.Panel>
 

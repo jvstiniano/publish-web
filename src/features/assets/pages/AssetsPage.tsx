@@ -23,6 +23,7 @@ import {
   IconClock,
   IconDeviceFloppy,
   IconDownload,
+  IconEdit,
   IconPlus,
   IconTrash,
 } from '@tabler/icons-react';
@@ -89,10 +90,11 @@ type EditAssetFormValues = z.infer<typeof editAssetSchema>;
 
 interface AssetsPageProps {
   defaultAssetType?: AssetType;
+  onOpenInRedaccion?: (assetId: number) => void;
 }
 
 /** Editorial assets and dossiers workspace with structured blocks, metadata, versions, and effective permissions (F08). */
-export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
+export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPageProps = {}) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const {
@@ -535,6 +537,11 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                         setActionError(null);
                         setSelectedAssetId(item.id);
                       }}
+                      onDoubleClick={() => {
+                        if (item.asset_type === 'article' && onOpenInRedaccion) {
+                          onOpenInRedaccion(item.id);
+                        }
+                      }}
                       p="xs"
                       style={{
                         width: '100%',
@@ -652,6 +659,18 @@ export function AssetsPage({ defaultAssetType }: AssetsPageProps) {
                     </Group>
 
                     <Group gap="xs" wrap="wrap">
+                      {detail.asset_type === 'article' && onOpenInRedaccion ? (
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="conecta"
+                          leftSection={<IconEdit size={14} />}
+                          onClick={() => onOpenInRedaccion(detail.id)}
+                        >
+                          {t('redaccion.openInRedaccion')}
+                        </Button>
+                      ) : null}
+
                       <Tooltip label={t('assets.noPermDownload')} disabled={canDownload}>
                         <span>
                           <Button

@@ -20,6 +20,7 @@ import {
   IconArticle,
   IconBuilding,
   IconClock,
+  IconEdit,
   IconFolders,
   IconGitBranch,
   IconHistory,
@@ -193,6 +194,7 @@ export function AppShellLayout() {
 
   const mainNav: NavItem[] = [
     { to: '/flatplan', label: t('nav.flatplan'), icon: IconNotebook },
+    { to: '/redaccion', label: t('nav.redaccion'), icon: IconEdit },
     { to: '/assets', label: t('nav.assets'), icon: IconArticle },
     { to: '/dossiers', label: t('nav.dossiers'), icon: IconFolders },
     { to: '/advertising', label: t('nav.advertising'), icon: IconAd2 },

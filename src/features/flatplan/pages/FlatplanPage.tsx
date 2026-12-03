@@ -14,10 +14,11 @@ import {
 
 interface FlatplanPageProps {
   onOpenWebCanvas?: (page: PageRead, brandId: number | null) => void;
+  onOpenInRedaccion?: (assetId: number) => void;
 }
 
 /** Flagship visual flatplan and layout templates workspace synchronized with EditorialContext. */
-export function FlatplanPage({ onOpenWebCanvas }: FlatplanPageProps = {}) {
+export function FlatplanPage({ onOpenWebCanvas, onOpenInRedaccion }: FlatplanPageProps = {}) {
   const { t } = useTranslation();
   const sharedCtx = useContext(EditorialContext);
   const [localBrandId, setLocalBrandId] = useState<number | null>(null);
@@ -134,6 +135,7 @@ export function FlatplanPage({ onOpenWebCanvas }: FlatplanPageProps = {}) {
             brandId={effectiveBrandId}
             issue={activeIssue}
             onOpenWebCanvas={onOpenWebCanvas}
+            onOpenInRedaccion={onOpenInRedaccion}
           />
         </Tabs.Panel>
 
