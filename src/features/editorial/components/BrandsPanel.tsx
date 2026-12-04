@@ -8,6 +8,7 @@ import {
   Group,
   NumberInput,
   Paper,
+  SimpleGrid,
   Skeleton,
   Stack,
   Switch,
@@ -57,6 +58,14 @@ const brandSchema = z.object({
     modules_per_col: z.number().int().min(1),
     page_width_mm: z.number().positive(),
     page_height_mm: z.number().positive(),
+    margin_top_mm: z.number().min(0),
+    margin_bottom_mm: z.number().min(0),
+    margin_inside_mm: z.number().min(0),
+    margin_outside_mm: z.number().min(0),
+    gutter_mm: z.number().min(0),
+    baseline_pt: z.number().positive(),
+    module_lines: z.number().int().min(1),
+    module_gap_lines: z.number().int().min(0),
   }),
 });
 
@@ -121,12 +130,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       reading_order_reversed: false,
       auto_purge_trash_days: 30,
       sort_order: 0,
-      grid_config: {
-        columns: 6,
-        modules_per_col: 12,
-        page_width_mm: 280,
-        page_height_mm: 410,
-      },
+      grid_config: readGridConfig(undefined),
     },
   });
 
@@ -213,12 +217,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       reading_order_reversed: false,
       auto_purge_trash_days: 30,
       sort_order: 0,
-      grid_config: {
-        columns: 6,
-        modules_per_col: 12,
-        page_width_mm: 280,
-        page_height_mm: 410,
-      },
+      grid_config: readGridConfig(undefined),
     });
     openDrawer();
   };
@@ -238,12 +237,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
       reading_order_reversed: brand.reading_order_reversed,
       auto_purge_trash_days: brand.auto_purge_trash_days,
       sort_order: brand.sort_order,
-      grid_config: {
-        columns: grid.columns,
-        modules_per_col: grid.modules_per_col,
-        page_width_mm: grid.page_width_mm,
-        page_height_mm: grid.page_height_mm,
-      },
+      grid_config: grid,
     });
     openDrawer();
   };
@@ -527,6 +521,38 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
                   )}
                 />
               </Group>
+              <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+                {(
+                  [
+                    ['margin_top_mm', t('editorial.marginTopMm'), 0],
+                    ['margin_bottom_mm', t('editorial.marginBottomMm'), 0],
+                    ['margin_inside_mm', t('editorial.marginInsideMm'), 0],
+                    ['margin_outside_mm', t('editorial.marginOutsideMm'), 0],
+                    ['gutter_mm', t('editorial.gutterMm'), 0],
+                    ['baseline_pt', t('editorial.baselinePt'), 1],
+                    ['module_lines', t('editorial.moduleLines'), 1],
+                    ['module_gap_lines', t('editorial.moduleGapLines'), 0],
+                  ] as const
+                ).map(([fieldKey, label, minVal]) => (
+                  <Controller
+                    key={fieldKey}
+                    name={`grid_config.${fieldKey}`}
+                    control={control}
+                    render={({ field }) => (
+                      <NumberInput
+                        label={label}
+                        size="xs"
+                        min={minVal}
+                        value={field.value}
+                        onChange={(value) =>
+                          field.onChange(value === '' ? minVal : Number(value))
+                        }
+                        error={errors.grid_config?.[fieldKey]?.message}
+                      />
+                    )}
+                  />
+                ))}
+              </SimpleGrid>
               <Controller
                 name="auto_purge_trash_days"
                 control={control}

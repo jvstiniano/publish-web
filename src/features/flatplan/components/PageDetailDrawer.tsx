@@ -26,6 +26,7 @@ import { PagePlacementsPanel } from '@/features/flatplan/components/PagePlacemen
 import { buildWebCanvasPath } from '@/features/flatplan/utils/webCanvas';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
+  BrandRead,
   FlatplanAlertRead,
   FlatplanRead,
   LayoutTemplateRead,
@@ -54,15 +55,31 @@ type PageDetailFormValues = z.infer<typeof pageDetailSchema>;
 
 interface PageDetailFormProps {
   issueId: number;
+  brand?: BrandRead | null;
   page: PageRead;
   templates: Array<LayoutTemplateRead>;
   onClose: () => void;
 }
 
-function PageDetailForm({ issueId, page, templates, onClose }: PageDetailFormProps) {
+function PageDetailForm({
+  issueId,
+  brand = null,
+  page,
+  templates,
+  onClose,
+}: PageDetailFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<unknown>(null);
+  const rawGrid = brand?.grid_config as Record<string, unknown> | undefined;
+  const brandWidthMm =
+    typeof rawGrid?.page_width_mm === 'number' && rawGrid.page_width_mm > 0
+      ? rawGrid.page_width_mm
+      : null;
+  const brandHeightMm =
+    typeof rawGrid?.page_height_mm === 'number' && rawGrid.page_height_mm > 0
+      ? rawGrid.page_height_mm
+      : null;
 
   const initialEngine =
     page.layout_engine === 'indesign' ||
@@ -211,6 +228,11 @@ function PageDetailForm({ issueId, page, templates, onClose }: PageDetailFormPro
             render={({ field }) => (
               <NumberInput
                 label={t('flatplan.width')}
+                placeholder={
+                  brandWidthMm
+                    ? t('flatplan.inheritedSizeHint', { value: brandWidthMm })
+                    : undefined
+                }
                 value={field.value ?? ''}
                 onChange={(val) => field.onChange(val === '' ? null : Number(val))}
                 error={errors.width?.message}
@@ -223,6 +245,11 @@ function PageDetailForm({ issueId, page, templates, onClose }: PageDetailFormPro
             render={({ field }) => (
               <NumberInput
                 label={t('flatplan.height')}
+                placeholder={
+                  brandHeightMm
+                    ? t('flatplan.inheritedSizeHint', { value: brandHeightMm })
+                    : undefined
+                }
                 value={field.value ?? ''}
                 onChange={(val) => field.onChange(val === '' ? null : Number(val))}
                 error={errors.height?.message}
@@ -249,6 +276,7 @@ interface PageDetailDrawerProps {
   onClose: () => void;
   issueId: number;
   brandId?: number | null;
+  brand?: BrandRead | null;
   page: PageRead | null;
   allPages?: Array<PageRead>;
   templates: Array<LayoutTemplateRead>;
@@ -263,6 +291,7 @@ export function PageDetailDrawer({
   onClose,
   issueId,
   brandId = null,
+  brand = null,
   page,
   allPages = [],
   templates,
@@ -346,6 +375,7 @@ export function PageDetailDrawer({
           <Tabs.Panel value="properties">
             <PageDetailForm
               issueId={issueId}
+              brand={brand}
               page={page}
               templates={templates}
               onClose={onClose}

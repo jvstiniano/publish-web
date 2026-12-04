@@ -4,11 +4,13 @@ import {
   Badge,
   Box,
   Button,
+  Divider,
   Drawer,
   Group,
   NumberInput,
   Paper,
   Select,
+  SimpleGrid,
   Skeleton,
   Stack,
   Switch,
@@ -23,11 +25,16 @@ import { notifications } from '@mantine/notifications';
 import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { applyProblemToForm } from '@/shared/api/formErrors';
-import type { LayoutTemplateRead } from '@/shared/api/generated';
+import type {
+  BrandRead,
+  LayoutTemplateCreate,
+  LayoutTemplateRead,
+  LayoutTemplateUpdate,
+} from '@/shared/api/generated';
 import {
   createTemplateMutation,
   deleteTemplateMutation,
@@ -39,8 +46,25 @@ import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { DEFAULT_SECTION_COLOR, ensureVisible } from '@/shared/ui/theme/color';
+import { ARTICLE_BLOCK_KEYS } from '@/shared/utils/tiptapArticleBlocks';
+import { PARAGRAPH_STYLE_ROLES } from '@/shared/utils/typographyRoles';
 
 const PAGE_LIMIT = 20;
+
+const templateSlotSchema = z.object({
+  id: z.string().trim().min(1, 'Campo obligatorio'),
+  kind: z.enum(['text', 'image']),
+  left: z.number().min(0),
+  top: z.number().min(0),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  z: z.number().int(),
+  columns_count: z.number().int().min(1),
+  gutter_mm: z.number().min(0).nullable().optional(),
+  article_field: z.string().nullable().optional(),
+  style_role: z.string().nullable().optional(),
+  style_variant: z.string().nullable().optional(),
+});
 
 const templateSchema = z.object({
   name: z.string().min(1, 'Campo obligatorio'),
@@ -50,18 +74,94 @@ const templateSchema = z.object({
   columns_span: z.number().int().min(1),
   modules_span: z.number().int().min(1),
   is_active: z.boolean(),
+  use_v1_schema: z.boolean(),
+  slots: z.array(templateSlotSchema),
 });
 
 type TemplateFormValues = z.infer<typeof templateSchema>;
-
+type TemplateSlotFormValue = z.infer<typeof templateSlotSchema>;
 type TemplateType = 'full_page' | 'spread' | 'article_module';
 
 interface LayoutTemplatesPanelProps {
   brandId: number | null;
+  brand?: BrandRead | null;
 }
 
-/** Server-paginated catalog and CRUD panel for brand layout templates (F06). */
-export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
+function parseSlotsFromWebSchema(rawSchema: Record<string, unknown> | undefined): {
+  useV1: boolean;
+  slots: Array<TemplateSlotFormValue>;
+} {
+  if (!rawSchema || rawSchema.schema_version !== 1) {
+    return { useV1: false, slots: [] };
+  }
+  const rawSlots = Array.isArray(rawSchema.slots) ? rawSchema.slots : [];
+  const slots: Array<TemplateSlotFormValue> = rawSlots
+    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .map((item, idx) => ({
+      id: typeof item.id === 'string' && item.id ? item.id : `slot-${idx + 1}`,
+      kind: item.kind === 'image' ? 'image' : 'text',
+      left: typeof item.left === 'number' ? item.left : 0,
+      top: typeof item.top === 'number' ? item.top : 0,
+      width: typeof item.width === 'number' && item.width > 0 ? item.width : 100,
+      height: typeof item.height === 'number' && item.height > 0 ? item.height : 80,
+      z: typeof item.z === 'number' ? item.z : idx + 1,
+      columns_count:
+        typeof item.columns_count === 'number' && item.columns_count >= 1 ? item.columns_count : 1,
+      gutter_mm: typeof item.gutter_mm === 'number' ? item.gutter_mm : null,
+      article_field: typeof item.article_field === 'string' ? item.article_field : null,
+      style_role: typeof item.style_role === 'string' ? item.style_role : null,
+      style_variant: typeof item.style_variant === 'string' ? item.style_variant : null,
+    }));
+  return { useV1: true, slots };
+}
+
+function buildTemplateWebSchema(
+  values: TemplateFormValues,
+  existingSchema: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!values.use_v1_schema) {
+    return existingSchema;
+  }
+
+  const base: Record<string, unknown> = {};
+  if (existingSchema) {
+    for (const key of ['frames', 'exclusions', 'editor'] as const) {
+      if (existingSchema[key] !== undefined) {
+        base[key] = existingSchema[key];
+      }
+    }
+  }
+
+  return {
+    ...base,
+    schema_version: 1,
+    slots: values.slots.map((slot) => ({
+      id: slot.id.trim(),
+      kind: slot.kind,
+      left: slot.left,
+      top: slot.top,
+      width: slot.width,
+      height: slot.height,
+      z: slot.z,
+      columns_count: slot.columns_count,
+      ...(slot.kind === 'text'
+        ? {
+            ...(slot.gutter_mm !== null && slot.gutter_mm !== undefined
+              ? { gutter_mm: slot.gutter_mm }
+              : {}),
+            ...(slot.article_field ? { article_field: slot.article_field } : {}),
+            ...(slot.style_role ? { style_role: slot.style_role } : {}),
+            ...(slot.style_role && slot.style_variant?.trim()
+              ? { style_variant: slot.style_variant.trim() }
+              : {}),
+          }
+        : {}),
+    })),
+  };
+}
+
+/** Server-paginated catalog and CRUD panel for brand layout templates (F06 & M3 modular slots). */
+export function LayoutTemplatesPanel({ brandId, brand = null }: LayoutTemplatesPanelProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const colorScheme = useComputedColorScheme('light');
@@ -110,8 +210,22 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
       columns_span: 5,
       modules_span: 6,
       is_active: true,
+      use_v1_schema: false,
+      slots: [],
     },
   });
+
+  const {
+    fields: slotFields,
+    append: appendSlot,
+    remove: removeSlot,
+  } = useFieldArray({
+    control,
+    name: 'slots',
+  });
+
+  const useV1Schema = useWatch({ control, name: 'use_v1_schema' }) ?? false;
+  const watchedSlots = useWatch({ control, name: 'slots' }) ?? [];
 
   const invalidateTemplates = () => invalidateQueryById(queryClient, 'listTemplates');
 
@@ -160,14 +274,23 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
   const handleOpenCreate = () => {
     setActionError(null);
     setEditingTemplate(null);
+    const rawGrid = brand?.grid_config as Record<string, unknown> | undefined;
+    const defaultCols =
+      typeof rawGrid?.columns === 'number' && rawGrid.columns >= 1 ? rawGrid.columns : 5;
+    const defaultModules =
+      typeof rawGrid?.modules_per_col === 'number' && rawGrid.modules_per_col >= 1
+        ? rawGrid.modules_per_col
+        : 6;
     reset({
       name: '',
       section_id: null,
       template_type: 'full_page',
       engine_type: 'web_canvas',
-      columns_span: 5,
-      modules_span: 6,
+      columns_span: defaultCols,
+      modules_span: defaultModules,
       is_active: true,
+      use_v1_schema: false,
+      slots: [],
     });
     openDrawer();
   };
@@ -185,6 +308,7 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
       tpl.engine_type === 'hybrid'
         ? tpl.engine_type
         : 'web_canvas';
+    const parsedSchema = parseSlotsFromWebSchema(tpl.web_schema);
 
     reset({
       name: tpl.name,
@@ -194,27 +318,41 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
       columns_span: tpl.columns_span,
       modules_span: tpl.modules_span,
       is_active: tpl.is_active,
+      use_v1_schema: parsedSchema.useV1,
+      slots: parsedSchema.slots,
     });
     openDrawer();
   };
 
   const onSubmit = handleSubmit((values) => {
-    const body = {
-      name: values.name,
-      section_id: values.section_id ? Number(values.section_id) : null,
-      template_type: values.template_type,
-      engine_type: values.engine_type,
-      columns_span: values.columns_span,
-      modules_span: values.modules_span,
-      is_active: values.is_active,
-    };
+    const webSchema = buildTemplateWebSchema(values, editingTemplate?.web_schema);
 
     if (editingTemplate) {
+      const body: LayoutTemplateUpdate = {
+        name: values.name,
+        section_id: values.section_id ? Number(values.section_id) : null,
+        template_type: values.template_type,
+        engine_type: values.engine_type,
+        columns_span: values.columns_span,
+        modules_span: values.modules_span,
+        is_active: values.is_active,
+        ...(webSchema !== undefined ? { web_schema: webSchema } : {}),
+      };
       updateMut.mutate({ path: { template_id: editingTemplate.id }, body });
       return;
     }
 
     if (brandId) {
+      const body: LayoutTemplateCreate = {
+        name: values.name,
+        section_id: values.section_id ? Number(values.section_id) : null,
+        template_type: values.template_type,
+        engine_type: values.engine_type,
+        columns_span: values.columns_span,
+        modules_span: values.modules_span,
+        is_active: values.is_active,
+        ...(webSchema !== undefined ? { web_schema: webSchema } : {}),
+      };
       createMut.mutate({ path: { brand_id: brandId }, body });
     }
   });
@@ -297,10 +435,25 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
                 {items.map((tpl) => {
                   const section = tpl.section_id ? sectionById.get(tpl.section_id) : null;
                   const sectionColor = section?.color || DEFAULT_SECTION_COLOR;
+                  const slotCount =
+                    tpl.web_schema?.schema_version === 1 && Array.isArray(tpl.web_schema.slots)
+                      ? tpl.web_schema.slots.length
+                      : null;
 
                   return (
                     <Table.Tr key={tpl.id}>
-                      <Table.Td fw={500}>{tpl.name}</Table.Td>
+                      <Table.Td fw={500}>
+                        <Group gap="xs" wrap="wrap">
+                          <Text size="sm" fw={500}>
+                            {tpl.name}
+                          </Text>
+                          {slotCount !== null ? (
+                            <Badge size="xs" variant="light" color="conecta" className="mp-tabular">
+                              {t('flatplan.slotsCount', { count: slotCount })}
+                            </Badge>
+                          ) : null}
+                        </Group>
+                      </Table.Td>
                       <Table.Td className="mp-mono">{tpl.template_type}</Table.Td>
                       <Table.Td className="mp-mono">{tpl.engine_type}</Table.Td>
                       <Table.Td>
@@ -379,7 +532,7 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
         opened={drawerOpened}
         onClose={closeDrawer}
         position="right"
-        size="md"
+        size="lg"
         title={editingTemplate ? t('flatplan.editTemplate') : t('flatplan.newTemplate')}
       >
         <form onSubmit={onSubmit} noValidate>
@@ -405,51 +558,53 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
                 />
               )}
             />
-            <Controller
-              name="template_type"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  label={t('flatplan.templateType')}
-                  value={field.value}
-                  onChange={(val) =>
-                    field.onChange(
-                      val === 'spread' || val === 'article_module' ? val : 'full_page',
-                    )
-                  }
-                  data={[
-                    { value: 'full_page', label: 'full_page' },
-                    { value: 'spread', label: 'spread' },
-                    { value: 'article_module', label: 'article_module' },
-                  ]}
-                  error={errors.template_type?.message}
-                />
-              )}
-            />
-            <Controller
-              name="engine_type"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  label={t('flatplan.engineType')}
-                  value={field.value}
-                  onChange={(val) =>
-                    field.onChange(
-                      val === 'indesign' || val === 'designcraft' || val === 'hybrid'
-                        ? val
-                        : 'web_canvas',
-                    )
-                  }
-                  data={[
-                    { value: 'web_canvas', label: 'web_canvas' },
-                    { value: 'indesign', label: 'indesign' },
-                    { value: 'designcraft', label: 'designcraft' },
-                    { value: 'hybrid', label: 'hybrid' },
-                  ]}
-                  error={errors.engine_type?.message}
-                />
-              )}
-            />
+            <Group grow>
+              <Controller
+                name="template_type"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    label={t('flatplan.templateType')}
+                    value={field.value}
+                    onChange={(val) =>
+                      field.onChange(
+                        val === 'spread' || val === 'article_module' ? val : 'full_page',
+                      )
+                    }
+                    data={[
+                      { value: 'full_page', label: 'full_page' },
+                      { value: 'spread', label: 'spread' },
+                      { value: 'article_module', label: 'article_module' },
+                    ]}
+                    error={errors.template_type?.message}
+                  />
+                )}
+              />
+              <Controller
+                name="engine_type"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    label={t('flatplan.engineType')}
+                    value={field.value}
+                    onChange={(val) =>
+                      field.onChange(
+                        val === 'indesign' || val === 'designcraft' || val === 'hybrid'
+                          ? val
+                          : 'web_canvas',
+                      )
+                    }
+                    data={[
+                      { value: 'web_canvas', label: 'web_canvas' },
+                      { value: 'indesign', label: 'indesign' },
+                      { value: 'designcraft', label: 'designcraft' },
+                      { value: 'hybrid', label: 'hybrid' },
+                    ]}
+                    error={errors.engine_type?.message}
+                  />
+                )}
+              />
+            </Group>
             <Group grow>
               <Controller
                 name="columns_span"
@@ -489,6 +644,252 @@ export function LayoutTemplatesPanel({ brandId }: LayoutTemplatesPanelProps) {
                 />
               )}
             />
+
+            <Divider label={t('flatplan.slotsTitle')} labelPosition="left" />
+
+            <Controller
+              name="use_v1_schema"
+              control={control}
+              render={({ field }) => (
+                <Switch
+                  label={t('flatplan.modularSchemaV1')}
+                  checked={field.value}
+                  onChange={(e) => field.onChange(e.currentTarget.checked)}
+                />
+              )}
+            />
+
+            {useV1Schema ? (
+              <Stack gap="xs">
+                <Group justify="flex-end">
+                  <Button
+                    size="xs"
+                    variant="light"
+                    leftSection={<IconPlus size={12} />}
+                    onClick={() =>
+                      appendSlot({
+                        id: `slot-${slotFields.length + 1}`,
+                        kind: 'text',
+                        left: 15,
+                        top: 15,
+                        width: 100,
+                        height: 80,
+                        z: slotFields.length + 1,
+                        columns_count: 1,
+                        gutter_mm: null,
+                        article_field: null,
+                        style_role: null,
+                        style_variant: null,
+                      })
+                    }
+                  >
+                    {t('flatplan.addSlot')}
+                  </Button>
+                </Group>
+
+                {slotFields.map((slotField, idx) => {
+                  const slotKind = watchedSlots[idx]?.kind ?? 'text';
+                  return (
+                    <Paper
+                      key={slotField.id}
+                      p="xs"
+                      withBorder
+                      style={{ borderColor: 'var(--mp-border)' }}
+                    >
+                      <Stack gap="xs">
+                        <Group justify="space-between" align="flex-end" wrap="wrap">
+                          <Controller
+                            name={`slots.${idx}.id`}
+                            control={control}
+                            render={({ field }) => (
+                              <TextInput
+                                label={t('flatplan.slotId')}
+                                size="xs"
+                                style={{ flex: 1 }}
+                                value={field.value}
+                                onChange={field.onChange}
+                                error={errors.slots?.[idx]?.id?.message}
+                              />
+                            )}
+                          />
+                          <Controller
+                            name={`slots.${idx}.kind`}
+                            control={control}
+                            render={({ field }) => (
+                              <Select
+                                label={t('flatplan.slotKind')}
+                                size="xs"
+                                w={160}
+                                allowDeselect={false}
+                                data={[
+                                  { value: 'text', label: t('flatplan.slotText') },
+                                  { value: 'image', label: t('flatplan.slotImage') },
+                                ]}
+                                value={field.value}
+                                onChange={(val) =>
+                                  field.onChange(val === 'image' ? 'image' : 'text')
+                                }
+                              />
+                            )}
+                          />
+                          <ActionIcon
+                            variant="subtle"
+                            color="alerta"
+                            aria-label={`${t('common.delete')} ${t('flatplan.slotId')} ${idx + 1}`}
+                            onClick={() => removeSlot(idx)}
+                          >
+                            <IconTrash size={14} />
+                          </ActionIcon>
+                        </Group>
+
+                        <SimpleGrid cols={{ base: 3, sm: 6 }} spacing="xs">
+                          <Controller
+                            name={`slots.${idx}.left`}
+                            control={control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('flatplan.slotLeft')}
+                                size="xs"
+                                min={0}
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === '' ? 0 : Number(v))}
+                              />
+                            )}
+                          />
+                          <Controller
+                            name={`slots.${idx}.top`}
+                            control={control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('flatplan.slotTop')}
+                                size="xs"
+                                min={0}
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === '' ? 0 : Number(v))}
+                              />
+                            )}
+                          />
+                          <Controller
+                            name={`slots.${idx}.width`}
+                            control={control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('flatplan.slotWidth')}
+                                size="xs"
+                                min={1}
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === '' ? 1 : Number(v))}
+                              />
+                            )}
+                          />
+                          <Controller
+                            name={`slots.${idx}.height`}
+                            control={control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('flatplan.slotHeight')}
+                                size="xs"
+                                min={1}
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === '' ? 1 : Number(v))}
+                              />
+                            )}
+                          />
+                          <Controller
+                            name={`slots.${idx}.z`}
+                            control={control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('flatplan.slotZ')}
+                                size="xs"
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === '' ? 0 : Number(v))}
+                              />
+                            )}
+                          />
+                          <Controller
+                            name={`slots.${idx}.columns_count`}
+                            control={control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('flatplan.slotColumns')}
+                                size="xs"
+                                min={1}
+                                value={field.value}
+                                onChange={(v) => field.onChange(v === '' ? 1 : Number(v))}
+                              />
+                            )}
+                          />
+                        </SimpleGrid>
+
+                        {slotKind === 'text' ? (
+                          <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+                            <Controller
+                              name={`slots.${idx}.gutter_mm`}
+                              control={control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('flatplan.slotGutter')}
+                                  size="xs"
+                                  min={0}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                            <Controller
+                              name={`slots.${idx}.article_field`}
+                              control={control}
+                              render={({ field }) => (
+                                <Select
+                                  label={t('flatplan.slotArticleField')}
+                                  size="xs"
+                                  clearable
+                                  data={ARTICLE_BLOCK_KEYS.map((k) => ({ value: k, label: k }))}
+                                  value={field.value ?? null}
+                                  onChange={field.onChange}
+                                />
+                              )}
+                            />
+                            <Controller
+                              name={`slots.${idx}.style_role`}
+                              control={control}
+                              render={({ field }) => (
+                                <Select
+                                  label={t('flatplan.slotStyleRole')}
+                                  size="xs"
+                                  clearable
+                                  data={PARAGRAPH_STYLE_ROLES.map((r) => ({ value: r, label: r }))}
+                                  value={field.value ?? null}
+                                  onChange={field.onChange}
+                                />
+                              )}
+                            />
+                            <Controller
+                              name={`slots.${idx}.style_variant`}
+                              control={control}
+                              render={({ field }) => (
+                                <TextInput
+                                  label={t('flatplan.slotStyleVariant')}
+                                  size="xs"
+                                  placeholder="default"
+                                  value={field.value ?? ''}
+                                  onChange={(e) =>
+                                    field.onChange(
+                                      e.currentTarget.value ? e.currentTarget.value : null,
+                                    )
+                                  }
+                                />
+                              )}
+                            />
+                          </SimpleGrid>
+                        ) : null}
+                      </Stack>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            ) : null}
 
             <Group justify="flex-end" mt="md">
               <Button variant="default" onClick={closeDrawer}>

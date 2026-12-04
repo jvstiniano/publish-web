@@ -22,6 +22,7 @@ import {
   approvalStatusOptions,
   attachArtworkMutation,
   listAssetsOptions,
+  listRenditionsOptions,
   readArtworkOptions,
   requestApprovalMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
@@ -44,6 +45,22 @@ function formatVersionLabel(record: Record<string, unknown>): string | null {
     return `v${record.major_version}.${record.minor_version}`;
   }
   return null;
+}
+
+function parseArtworkVersion(
+  record: Record<string, unknown> | null,
+): { major: number; minor: number } | undefined {
+  if (!record) return undefined;
+  if (typeof record.major_version === 'number' && typeof record.minor_version === 'number') {
+    return { major: record.major_version, minor: record.minor_version };
+  }
+  if (typeof record.version === 'string') {
+    const match = /^v?(\d+)\.(\d+)$/.exec(record.version.trim());
+    if (match) {
+      return { major: Number(match[1]), minor: Number(match[2]) };
+    }
+  }
+  return undefined;
 }
 
 function extractValidationErrorNote(record: Record<string, unknown>): string | null {
@@ -169,6 +186,25 @@ export function BookingArtworkModal({
       ? (approvalQuery.data as Record<string, unknown>)
       : null;
 
+  const resolvedAssetId =
+    booking?.ad_asset_id ??
+    (typeof artworkRecord?.ad_asset_id === 'number' ? artworkRecord.ad_asset_id : null);
+  const isApprovedBooking =
+    booking?.status === 'approved' || artworkRecord?.status === 'approved';
+  const parsedArtworkVersion = parseArtworkVersion(artworkRecord);
+
+  const renditionsQuery = useQuery({
+    ...listRenditionsOptions({
+      path: { asset_id: resolvedAssetId ?? 0 },
+      query: parsedArtworkVersion,
+    }),
+    enabled: opened && Boolean(resolvedAssetId) && isApprovedBooking,
+    retry: false,
+  });
+
+  const printRendition =
+    (renditionsQuery.data ?? []).find((r) => r.rendition_type === 'print') ?? null;
+
   const artworkVersion = artworkRecord ? formatVersionLabel(artworkRecord) : null;
   const artworkNote = artworkRecord ? extractValidationErrorNote(artworkRecord) : null;
   const artworkIsValid = artworkRecord
@@ -288,6 +324,40 @@ export function BookingArtworkModal({
                     <Alert color="alerta" icon={<IconAlertTriangle size={16} />}>
                       <Text size="sm">{artworkNote}</Text>
                     </Alert>
+                  ) : null}
+
+                  {isApprovedBooking && resolvedAssetId ? (
+                    renditionsQuery.isPending ? (
+                      <Skeleton height={22} />
+                    ) : renditionsQuery.isSuccess ? (
+                      printRendition ? (
+                        <Group>
+                          <Badge
+                            color="globo"
+                            variant="light"
+                            leftSection={<IconCheck size={12} />}
+                          >
+                            {t('advertising.artwork.printRenditionReady', {
+                              format: printRendition.file_format,
+                            })}
+                          </Badge>
+                        </Group>
+                      ) : (
+                        <Alert
+                          color="sol"
+                          variant="light"
+                          icon={<IconAlertTriangle size={16} />}
+                          py="xs"
+                        >
+                          <Text size="xs" fw={600}>
+                            {t('advertising.artwork.printRenditionMissingTitle')}
+                          </Text>
+                          <Text size="xs">
+                            {t('advertising.artwork.printRenditionMissingDetail')}
+                          </Text>
+                        </Alert>
+                      )
+                    ) : null
                   ) : null}
                 </Stack>
               </Box>

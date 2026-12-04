@@ -7,6 +7,7 @@ import { BrandsPanel } from '@/features/editorial/components/BrandsPanel';
 import { ChannelsPanel } from '@/features/editorial/components/ChannelsPanel';
 import { IssuesPanel } from '@/features/editorial/components/IssuesPanel';
 import { SectionsPanel } from '@/features/editorial/components/SectionsPanel';
+import { TypographyPanel } from '@/features/editorial/components/typography/TypographyPanel';
 import {
   listBrandsOptions,
   listChannelsOptions,
@@ -23,6 +24,7 @@ export function EditorialAdminPage() {
   const brandsQuery = useQuery(listBrandsOptions({ query: { limit: 100, offset: 0 } }));
   const brands = brandsQuery.data?.items ?? [];
   const effectiveBrandId = sharedCtx?.brandId ?? localBrandId ?? brands[0]?.id ?? null;
+  const activeBrand = brands.find((brand) => brand.id === effectiveBrandId) ?? null;
 
   const channelsQuery = useQuery({
     ...listChannelsOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
@@ -121,6 +123,7 @@ export function EditorialAdminPage() {
           <Tabs.Tab value="channels">{t('editorial.channelsTab')}</Tabs.Tab>
           <Tabs.Tab value="issues">{t('editorial.issuesTab')}</Tabs.Tab>
           <Tabs.Tab value="sections">{t('editorial.sectionsTab')}</Tabs.Tab>
+          <Tabs.Tab value="typography">{t('editorial.typographyTab')}</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="brands">
@@ -138,6 +141,7 @@ export function EditorialAdminPage() {
         <Tabs.Panel value="issues">
           <IssuesPanel
             channelId={effectiveChannelId}
+            brand={activeBrand}
             selectedIssueId={effectiveIssueId}
             onSelectIssue={handleSelectIssue}
           />
@@ -145,6 +149,10 @@ export function EditorialAdminPage() {
 
         <Tabs.Panel value="sections">
           <SectionsPanel brandId={effectiveBrandId} issueId={effectiveIssueId} />
+        </Tabs.Panel>
+
+        <Tabs.Panel value="typography">
+          <TypographyPanel brandId={effectiveBrandId} />
         </Tabs.Panel>
       </Tabs>
     </Stack>

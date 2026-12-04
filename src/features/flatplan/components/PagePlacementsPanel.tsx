@@ -5,6 +5,7 @@ import {
   Badge,
   Box,
   Button,
+  Divider,
   Grid,
   Group,
   NumberInput,
@@ -13,6 +14,7 @@ import {
   Skeleton,
   Stack,
   Text,
+  TextInput,
   Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -35,34 +37,70 @@ import {
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { usePermissions } from '@/shared/permissions/usePermissions';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
+import { ARTICLE_BLOCK_KEYS } from '@/shared/utils/tiptapArticleBlocks';
+import { PARAGRAPH_STYLE_ROLES } from '@/shared/utils/typographyRoles';
 
 type PlacementType = 'article_frame' | 'image_frame' | 'ad_slot' | 'graphic_rule';
 
-const createPlacementSchema = z.object({
-  placement_type: z.enum(['article_frame', 'image_frame', 'ad_slot', 'graphic_rule']),
-  placed_asset_id: z.string().nullable().optional(),
-  ad_booking_id: z.string().nullable().optional(),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  pos_left: z.number().min(0),
-  pos_top: z.number().min(0),
-  columns_count: z.number().int().min(1),
-  frame_order: z.number().int().min(0),
-  char_capacity: z.number().int().min(0).nullable().optional(),
-});
+const compositionFieldsShape = {
+  gutter_mm: z.number().min(0).nullable().optional(),
+  article_field: z.string().nullable().optional(),
+  style_role: z.string().nullable().optional(),
+  style_variant: z.string().nullable().optional(),
+  pinned_major_version: z.number().int().min(0).nullable().optional(),
+  pinned_minor_version: z.number().int().min(0).nullable().optional(),
+  override_size_pt: z.number().positive().nullable().optional(),
+  override_leading_pt: z.number().positive().nullable().optional(),
+  override_tracking: z.number().nullable().optional(),
+  override_horizontal_scale: z.number().positive().nullable().optional(),
+};
+
+function hasValidPinnedPair(data: {
+  pinned_major_version?: number | null;
+  pinned_minor_version?: number | null;
+}): boolean {
+  const hasMajor = data.pinned_major_version !== null && data.pinned_major_version !== undefined;
+  const hasMinor = data.pinned_minor_version !== null && data.pinned_minor_version !== undefined;
+  return hasMajor === hasMinor;
+}
+
+const createPlacementSchema = z
+  .object({
+    placement_type: z.enum(['article_frame', 'image_frame', 'ad_slot', 'graphic_rule']),
+    placed_asset_id: z.string().nullable().optional(),
+    ad_booking_id: z.string().nullable().optional(),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    pos_left: z.number().min(0),
+    pos_top: z.number().min(0),
+    columns_count: z.number().int().min(1),
+    frame_order: z.number().int().min(0),
+    char_capacity: z.number().int().min(0).nullable().optional(),
+    ...compositionFieldsShape,
+  })
+  .refine(hasValidPinnedPair, {
+    message: 'Fija versión mayor y menor juntas, o deja ambas vacías.',
+    path: ['pinned_minor_version'],
+  });
 
 type CreatePlacementValues = z.infer<typeof createPlacementSchema>;
 
-const editPlacementSchema = z.object({
-  issue_page_id: z.string().min(1),
-  width: z.number().positive(),
-  height: z.number().positive(),
-  pos_left: z.number().min(0),
-  pos_top: z.number().min(0),
-  columns_count: z.number().int().min(1),
-  frame_order: z.number().int().min(0),
-  char_capacity: z.number().int().min(0).nullable().optional(),
-});
+const editPlacementSchema = z
+  .object({
+    issue_page_id: z.string().min(1),
+    width: z.number().positive(),
+    height: z.number().positive(),
+    pos_left: z.number().min(0),
+    pos_top: z.number().min(0),
+    columns_count: z.number().int().min(1),
+    frame_order: z.number().int().min(0),
+    char_capacity: z.number().int().min(0).nullable().optional(),
+    ...compositionFieldsShape,
+  })
+  .refine(hasValidPinnedPair, {
+    message: 'Fija versión mayor y menor juntas, o deja ambas vacías.',
+    path: ['pinned_minor_version'],
+  });
 
 type EditPlacementValues = z.infer<typeof editPlacementSchema>;
 
@@ -72,6 +110,36 @@ interface PagePlacementsPanelProps {
   page: PageRead;
   allPages: Array<PageRead>;
   onOpenInRedaccion?: (assetId: number) => void;
+}
+
+function readNumericOverride(overrides: unknown, key: string): number | null {
+  if (!overrides || typeof overrides !== 'object') {
+    return null;
+  }
+  const val = (overrides as Record<string, unknown>)[key];
+  return typeof val === 'number' && Number.isFinite(val) ? val : null;
+}
+
+function buildStyleOverrides(values: {
+  override_size_pt?: number | null;
+  override_leading_pt?: number | null;
+  override_tracking?: number | null;
+  override_horizontal_scale?: number | null;
+}): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (values.override_size_pt !== null && values.override_size_pt !== undefined) {
+    out.size_pt = values.override_size_pt;
+  }
+  if (values.override_leading_pt !== null && values.override_leading_pt !== undefined) {
+    out.leading_pt = values.override_leading_pt;
+  }
+  if (values.override_tracking !== null && values.override_tracking !== undefined) {
+    out.tracking = values.override_tracking;
+  }
+  if (values.override_horizontal_scale !== null && values.override_horizontal_scale !== undefined) {
+    out.horizontal_scale = values.override_horizontal_scale;
+  }
+  return out;
 }
 
 function getBoxTone(placementType: string): { border: string; background: string } {
@@ -99,7 +167,7 @@ function getBoxTone(placementType: string): { border: string; background: string
   };
 }
 
-/** Manages F13 geometric placements on a flatplan page with proportional paper canvas. */
+/** Manages F13 geometric placements and M3 composition attributes on a flatplan page. */
 export function PagePlacementsPanel({
   issueId,
   brandId,
@@ -121,9 +189,7 @@ export function PagePlacementsPanel({
   });
   const canEditGeometry = permissions.has('edit_geometry');
 
-  const placementsQuery = useQuery(
-    listPlacementsOptions({ path: { page_id: page.id } }),
-  );
+  const placementsQuery = useQuery(listPlacementsOptions({ path: { page_id: page.id } }));
 
   const assetsQuery = useQuery({
     ...listAssetsOptions({
@@ -175,6 +241,16 @@ export function PagePlacementsPanel({
       columns_count: 1,
       frame_order: 0,
       char_capacity: null,
+      gutter_mm: null,
+      article_field: null,
+      style_role: null,
+      style_variant: null,
+      pinned_major_version: null,
+      pinned_minor_version: null,
+      override_size_pt: null,
+      override_leading_pt: null,
+      override_tracking: null,
+      override_horizontal_scale: null,
     },
   });
 
@@ -190,6 +266,22 @@ export function PagePlacementsPanel({
             columns_count: selectedPlacement.columns_count,
             frame_order: selectedPlacement.frame_order,
             char_capacity: selectedPlacement.char_capacity,
+            gutter_mm: selectedPlacement.gutter_mm ?? null,
+            article_field: selectedPlacement.article_field ?? null,
+            style_role: selectedPlacement.style_role ?? null,
+            style_variant: selectedPlacement.style_variant ?? null,
+            pinned_major_version: selectedPlacement.pinned_major_version ?? null,
+            pinned_minor_version: selectedPlacement.pinned_minor_version ?? null,
+            override_size_pt: readNumericOverride(selectedPlacement.style_overrides, 'size_pt'),
+            override_leading_pt: readNumericOverride(
+              selectedPlacement.style_overrides,
+              'leading_pt',
+            ),
+            override_tracking: readNumericOverride(selectedPlacement.style_overrides, 'tracking'),
+            override_horizontal_scale: readNumericOverride(
+              selectedPlacement.style_overrides,
+              'horizontal_scale',
+            ),
           }
         : {
             issue_page_id: String(page.id),
@@ -200,6 +292,16 @@ export function PagePlacementsPanel({
             columns_count: 1,
             frame_order: 0,
             char_capacity: null,
+            gutter_mm: null,
+            article_field: null,
+            style_role: null,
+            style_variant: null,
+            pinned_major_version: null,
+            pinned_minor_version: null,
+            override_size_pt: null,
+            override_leading_pt: null,
+            override_tracking: null,
+            override_horizontal_scale: null,
           },
     [page.id, selectedPlacement],
   );
@@ -219,6 +321,15 @@ export function PagePlacementsPanel({
         ...createForm.getValues(),
         placed_asset_id: null,
         ad_booking_id: null,
+        article_field: null,
+        style_role: null,
+        style_variant: null,
+        pinned_major_version: null,
+        pinned_minor_version: null,
+        override_size_pt: null,
+        override_leading_pt: null,
+        override_tracking: null,
+        override_horizontal_scale: null,
       });
       await invalidateRelated();
       notifications.show({ color: 'globo', message: t('placements.created') });
@@ -292,6 +403,9 @@ export function PagePlacementsPanel({
   );
 
   const onCreateSubmit = createForm.handleSubmit((values) => {
+    const isArticle = values.placement_type === 'article_frame';
+    const overrides = buildStyleOverrides(values);
+    const hasOverrides = Object.keys(overrides).length > 0;
     const body: PlacementCreate = {
       placement_type: values.placement_type,
       width: values.width,
@@ -311,6 +425,24 @@ export function PagePlacementsPanel({
         values.placement_type === 'ad_slot' && values.ad_booking_id
           ? Number(values.ad_booking_id)
           : null,
+      ...(values.gutter_mm !== null && values.gutter_mm !== undefined
+        ? { gutter_mm: values.gutter_mm }
+        : {}),
+      ...(values.pinned_major_version !== null &&
+      values.pinned_major_version !== undefined &&
+      values.pinned_minor_version !== null &&
+      values.pinned_minor_version !== undefined
+        ? {
+            pinned_major_version: values.pinned_major_version,
+            pinned_minor_version: values.pinned_minor_version,
+          }
+        : {}),
+      ...(isArticle && values.article_field ? { article_field: values.article_field } : {}),
+      ...(isArticle && values.style_role ? { style_role: values.style_role } : {}),
+      ...(isArticle && values.style_role && values.style_variant?.trim()
+        ? { style_variant: values.style_variant.trim() }
+        : {}),
+      ...(isArticle && values.style_role && hasOverrides ? { style_overrides: overrides } : {}),
     };
 
     createMut.mutate({
@@ -321,6 +453,8 @@ export function PagePlacementsPanel({
 
   const onEditSubmit = editForm.handleSubmit((values) => {
     if (!selectedPlacement) return;
+    const isArticle = selectedPlacement.placement_type === 'article_frame';
+    const overrides = buildStyleOverrides(values);
     const body: PlacementUpdate = {
       issue_page_id:
         Number(values.issue_page_id) !== selectedPlacement.issue_page_id
@@ -333,6 +467,20 @@ export function PagePlacementsPanel({
       columns_count: values.columns_count,
       frame_order: values.frame_order,
       char_capacity: values.char_capacity ?? null,
+      gutter_mm: values.gutter_mm ?? null,
+      pinned_major_version: values.pinned_major_version ?? null,
+      pinned_minor_version: values.pinned_minor_version ?? null,
+      ...(isArticle
+        ? {
+            article_field: values.article_field ?? null,
+            style_role: values.style_role ?? null,
+            style_variant:
+              values.style_role && values.style_variant?.trim()
+                ? values.style_variant.trim()
+                : null,
+            ...(values.style_role ? { style_overrides: overrides } : {}),
+          }
+        : {}),
     };
     updateMut.mutate({
       path: { placement_id: selectedPlacement.id },
@@ -355,7 +503,11 @@ export function PagePlacementsPanel({
 
       <Grid gap="md" align="flex-start">
         <Grid.Col span={{ base: 12, md: 5 }}>
-          <Paper p="sm" withBorder style={{ borderColor: 'var(--mp-border)', background: 'var(--mp-surface-sunken)' }}>
+          <Paper
+            p="sm"
+            withBorder
+            style={{ borderColor: 'var(--mp-border)', background: 'var(--mp-surface-sunken)' }}
+          >
             <Stack gap="xs">
               <Text size="xs" fw={600} className="mp-tabular">
                 {t('placements.canvasTitle', { width: pageWidth, height: pageHeight })}
@@ -398,7 +550,10 @@ export function PagePlacementsPanel({
                       }}
                     >
                       <Text size="10px" fw={700} truncate="end">
-                        #{p.id} · {t(`placements.types.${p.placement_type}`, { defaultValue: p.placement_type })}
+                        #{p.id} ·{' '}
+                        {t(`placements.types.${p.placement_type}`, {
+                          defaultValue: p.placement_type,
+                        })}
                       </Text>
                       <Text size="9px" className="mp-tabular">
                         {p.width}×{p.height}
@@ -604,6 +759,182 @@ export function PagePlacementsPanel({
                     </Grid.Col>
                   </Grid>
 
+                  {activePlacementType === 'article_frame' ? (
+                    <>
+                      <Divider label={t('placements.compositionTitle')} labelPosition="left" />
+                      <Grid gap="xs">
+                        <Grid.Col span={4}>
+                          <Controller
+                            name="article_field"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <Select
+                                label={t('placements.articleField')}
+                                size="xs"
+                                clearable
+                                disabled={!canEditGeometry}
+                                data={ARTICLE_BLOCK_KEYS.map((k) => ({ value: k, label: k }))}
+                                value={field.value ?? null}
+                                onChange={field.onChange}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={4}>
+                          <Controller
+                            name="style_role"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <Select
+                                label={t('placements.styleRole')}
+                                size="xs"
+                                clearable
+                                disabled={!canEditGeometry}
+                                data={PARAGRAPH_STYLE_ROLES.map((r) => ({ value: r, label: r }))}
+                                value={field.value ?? null}
+                                onChange={field.onChange}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={4}>
+                          <Controller
+                            name="style_variant"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <TextInput
+                                label={t('placements.styleVariant')}
+                                size="xs"
+                                placeholder="default"
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(e) =>
+                                  field.onChange(
+                                    e.currentTarget.value ? e.currentTarget.value : null,
+                                  )
+                                }
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={4}>
+                          <Controller
+                            name="gutter_mm"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.gutterMm')}
+                                size="xs"
+                                min={0}
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={4}>
+                          <Controller
+                            name="pinned_major_version"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.pinnedMajor')}
+                                size="xs"
+                                min={0}
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={4}>
+                          <Controller
+                            name="pinned_minor_version"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.pinnedMinor')}
+                                size="xs"
+                                min={0}
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                error={createForm.formState.errors.pinned_minor_version?.message}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={3}>
+                          <Controller
+                            name="override_size_pt"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.overrideSizePt')}
+                                size="xs"
+                                min={1}
+                                step={0.5}
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={3}>
+                          <Controller
+                            name="override_leading_pt"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.overrideLeadingPt')}
+                                size="xs"
+                                min={1}
+                                step={0.5}
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={3}>
+                          <Controller
+                            name="override_tracking"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.overrideTracking')}
+                                size="xs"
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={3}>
+                          <Controller
+                            name="override_horizontal_scale"
+                            control={createForm.control}
+                            render={({ field }) => (
+                              <NumberInput
+                                label={t('placements.overrideHorizontalScale')}
+                                size="xs"
+                                min={1}
+                                disabled={!canEditGeometry}
+                                value={field.value ?? ''}
+                                onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                              />
+                            )}
+                          />
+                        </Grid.Col>
+                      </Grid>
+                    </>
+                  ) : null}
+
                   <Group justify="flex-end">
                     <Button
                       type="submit"
@@ -674,6 +1005,17 @@ export function PagePlacementsPanel({
                               defaultValue: p.placement_type,
                             })}
                           </Badge>
+                          {p.article_field ? (
+                            <Badge size="xs" variant="outline" color="gray" className="mp-mono">
+                              {p.article_field}
+                            </Badge>
+                          ) : null}
+                          {p.style_role ? (
+                            <Badge size="xs" variant="outline" color="conecta" className="mp-mono">
+                              {p.style_role}
+                              {p.style_variant ? `:${p.style_variant}` : ''}
+                            </Badge>
+                          ) : null}
                           <Text size="xs" fw={600} className="mp-tabular">
                             #{p.id} · ({p.pos_left}, {p.pos_top}) {p.width}×{p.height} mm
                           </Text>
@@ -712,9 +1054,7 @@ export function PagePlacementsPanel({
                             color="alerta"
                             disabled={!canEditGeometry}
                             aria-label={t('placements.deleteLabel', { id: p.id })}
-                            onClick={() =>
-                              deleteMut.mutate({ path: { placement_id: p.id } })
-                            }
+                            onClick={() => deleteMut.mutate({ path: { placement_id: p.id } })}
                           >
                             <IconTrash size={14} />
                           </ActionIcon>
@@ -820,6 +1160,182 @@ export function PagePlacementsPanel({
                         />
                       </Grid.Col>
                     </Grid>
+
+                    {selectedPlacement.placement_type === 'article_frame' ? (
+                      <>
+                        <Divider label={t('placements.compositionTitle')} labelPosition="left" />
+                        <Grid gap="xs">
+                          <Grid.Col span={4}>
+                            <Controller
+                              name="article_field"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <Select
+                                  label={t('placements.articleField')}
+                                  size="xs"
+                                  clearable
+                                  disabled={!canEditGeometry}
+                                  data={ARTICLE_BLOCK_KEYS.map((k) => ({ value: k, label: k }))}
+                                  value={field.value ?? null}
+                                  onChange={field.onChange}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={4}>
+                            <Controller
+                              name="style_role"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <Select
+                                  label={t('placements.styleRole')}
+                                  size="xs"
+                                  clearable
+                                  disabled={!canEditGeometry}
+                                  data={PARAGRAPH_STYLE_ROLES.map((r) => ({ value: r, label: r }))}
+                                  value={field.value ?? null}
+                                  onChange={field.onChange}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={4}>
+                            <Controller
+                              name="style_variant"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <TextInput
+                                  label={t('placements.styleVariant')}
+                                  size="xs"
+                                  placeholder="default"
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(e) =>
+                                    field.onChange(
+                                      e.currentTarget.value ? e.currentTarget.value : null,
+                                    )
+                                  }
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={4}>
+                            <Controller
+                              name="gutter_mm"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.gutterMm')}
+                                  size="xs"
+                                  min={0}
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={4}>
+                            <Controller
+                              name="pinned_major_version"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.pinnedMajor')}
+                                  size="xs"
+                                  min={0}
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={4}>
+                            <Controller
+                              name="pinned_minor_version"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.pinnedMinor')}
+                                  size="xs"
+                                  min={0}
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                  error={editForm.formState.errors.pinned_minor_version?.message}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={3}>
+                            <Controller
+                              name="override_size_pt"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.overrideSizePt')}
+                                  size="xs"
+                                  min={1}
+                                  step={0.5}
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={3}>
+                            <Controller
+                              name="override_leading_pt"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.overrideLeadingPt')}
+                                  size="xs"
+                                  min={1}
+                                  step={0.5}
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={3}>
+                            <Controller
+                              name="override_tracking"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.overrideTracking')}
+                                  size="xs"
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                          <Grid.Col span={3}>
+                            <Controller
+                              name="override_horizontal_scale"
+                              control={editForm.control}
+                              render={({ field }) => (
+                                <NumberInput
+                                  label={t('placements.overrideHorizontalScale')}
+                                  size="xs"
+                                  min={1}
+                                  disabled={!canEditGeometry}
+                                  value={field.value ?? ''}
+                                  onChange={(v) => field.onChange(v === '' ? null : Number(v))}
+                                />
+                              )}
+                            />
+                          </Grid.Col>
+                        </Grid>
+                      </>
+                    ) : null}
 
                     <Group justify="flex-end">
                       <Button

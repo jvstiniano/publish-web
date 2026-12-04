@@ -28,6 +28,7 @@ export function FlatplanPage({ onOpenWebCanvas, onOpenInRedaccion }: FlatplanPag
   const brandsQuery = useQuery(listBrandsOptions({ query: { limit: 100, offset: 0 } }));
   const brands = brandsQuery.data?.items ?? [];
   const effectiveBrandId = sharedCtx?.brandId ?? localBrandId ?? brands[0]?.id ?? null;
+  const activeBrand = brands.find((brand) => brand.id === effectiveBrandId) ?? null;
 
   const channelsQuery = useQuery({
     ...listChannelsOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
@@ -133,6 +134,7 @@ export function FlatplanPage({ onOpenWebCanvas, onOpenInRedaccion }: FlatplanPag
         <Tabs.Panel value="flatplan">
           <FlatplanCanvas
             brandId={effectiveBrandId}
+            brand={activeBrand}
             issue={activeIssue}
             onOpenWebCanvas={onOpenWebCanvas}
             onOpenInRedaccion={onOpenInRedaccion}
@@ -140,7 +142,7 @@ export function FlatplanPage({ onOpenWebCanvas, onOpenInRedaccion }: FlatplanPag
         </Tabs.Panel>
 
         <Tabs.Panel value="templates">
-          <LayoutTemplatesPanel brandId={effectiveBrandId} />
+          <LayoutTemplatesPanel brandId={effectiveBrandId} brand={activeBrand} />
         </Tabs.Panel>
       </Tabs>
     </Stack>

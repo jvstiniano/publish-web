@@ -454,7 +454,8 @@ export function AssetRenditionsPanel({
                     const typeLabel =
                       r.rendition_type === 'native' ||
                       r.rendition_type === 'thumb' ||
-                      r.rendition_type === 'preview'
+                      r.rendition_type === 'preview' ||
+                      r.rendition_type === 'print'
                         ? t(`assets.renditions.types.${r.rendition_type}`)
                         : r.rendition_type;
                     return (

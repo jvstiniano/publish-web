@@ -476,4 +476,102 @@ describe('F02 Editorial Structure (Brands, Channels, Issues, Sections)', () => {
     const whiteDot = screen.getByTestId('section-color-dot-502');
     expect(whiteDot.style.border).toContain('var(--mp-border-strong)');
   });
+
+  it('submits all 12 GridConfig fields in BrandsPanel and inherits brand reading_order_reversed in IssuesPanel', async () => {
+    const createdBrandBodies: Array<Record<string, unknown>> = [];
+    const createdIssueBodies: Array<Record<string, unknown>> = [];
+    let brandsList = [{ ...sampleBrand, reading_order_reversed: true }];
+
+    server.use(
+      http.get(`${API_BASE}/brands`, () =>
+        HttpResponse.json({
+          items: brandsList,
+          total: brandsList.length,
+          limit: 100,
+          offset: 0,
+        }),
+      ),
+      http.get(`${API_BASE}/brands/2/channels`, () => HttpResponse.json([sampleChannel])),
+      http.post(`${API_BASE}/brands`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        createdBrandBodies.push(body);
+        const created = {
+          ...sampleBrand,
+          id: 2,
+          name: String(body.name),
+          code: String(body.code),
+          reading_order_reversed: Boolean(body.reading_order_reversed),
+          grid_config: body.grid_config as typeof sampleBrand.grid_config,
+        };
+        brandsList = [...brandsList, created];
+        return HttpResponse.json(created, { status: 201 });
+      }),
+      http.post(`${API_BASE}/channels/10/issues`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        createdIssueBodies.push(body);
+        return HttpResponse.json(
+          {
+            ...currentIssue,
+            id: 103,
+            name: String(body.name),
+            reading_order_reversed: Boolean(body.reading_order_reversed),
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    renderEditorialApp(<EditorialAdminPage />);
+    expect((await screen.findAllByText('El País')).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Nueva marca/i }));
+    fireEvent.change(await screen.findByLabelText(/^Nombre/i), {
+      target: { value: 'Revista Sur' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Código/i), {
+      target: { value: 'RSUR' },
+    });
+    fireEvent.change(screen.getByLabelText(/Margen sup\. \(mm\)/i), {
+      target: { value: '20' },
+    });
+    fireEvent.change(screen.getByLabelText(/Medianil \(mm\)/i), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByLabelText(/Base tipográfica \(pt\)/i), {
+      target: { value: '11' },
+    });
+    fireEvent.click(screen.getByLabelText(/Orden de lectura invertido/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => {
+      expect(createdBrandBodies).toHaveLength(1);
+    });
+    expect(createdBrandBodies[0].grid_config).toEqual({
+      columns: 6,
+      modules_per_col: 12,
+      page_width_mm: 280,
+      page_height_mm: 410,
+      margin_top_mm: 20,
+      margin_bottom_mm: 15,
+      margin_inside_mm: 15,
+      margin_outside_mm: 15,
+      gutter_mm: 5,
+      baseline_pt: 11,
+      module_lines: 6,
+      module_gap_lines: 1,
+    });
+
+    // Switch to Issues tab and create an issue: should inherit reading_order_reversed = true from brand
+    fireEvent.click(screen.getByRole('tab', { name: 'Ejemplares' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Nuevo ejemplar/i }));
+    fireEvent.change(await screen.findByLabelText(/^Nombre/i), {
+      target: { value: 'Edición Heredada' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => {
+      expect(createdIssueBodies).toHaveLength(1);
+    });
+    expect(createdIssueBodies[0].reading_order_reversed).toBe(true);
+  });
 });

@@ -3,60 +3,29 @@ import {
   Badge,
   Box,
   Button,
-  Grid,
   Group,
-  NumberInput,
   Paper,
-  Select,
   Stack,
   Text,
   Textarea,
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconCheck, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getAuthorTrackChangesColor } from '@/shared/ui/theme/color';
-
-export type TrackedChangeBlock =
-  | 'kicker'
-  | 'headline'
-  | 'standfirst'
-  | 'body'
-  | 'highlights'
-  | 'byline'
-  | 'captions';
-
-export interface TrackedChangeMark {
-  id?: string;
-  kind: 'insert' | 'delete';
-  block: TrackedChangeBlock;
-  paragraph?: number | null;
-  offset: number;
-  text: string;
-  user_id?: number;
-  created_at?: string;
-}
-
-const ARTICLE_LIST_BLOCKS: ReadonlySet<TrackedChangeBlock> = new Set([
-  'body',
-  'highlights',
-  'captions',
-]);
-
-function asTrackedChanges(val: unknown): Array<TrackedChangeMark> {
-  if (!Array.isArray(val)) return [];
-  return val.filter(
-    (item): item is TrackedChangeMark =>
-      typeof item === 'object' &&
-      item !== null &&
-      ((item as TrackedChangeMark).kind === 'insert' ||
-        (item as TrackedChangeMark).kind === 'delete') &&
-      typeof (item as TrackedChangeMark).block === 'string' &&
-      typeof (item as TrackedChangeMark).text === 'string',
-  );
-}
+import {
+  ARTICLE_BLOCK_KEYS,
+  applyTrackedChangeDecision,
+  extractTipTapParagraphs,
+  extractTipTapPlainText,
+  extractTipTapTrackedChanges,
+  normalizeArticleBlocksToTipTap,
+  paragraphsToTipTapDoc,
+  textToTipTapDoc,
+  type ArticleBlockKey,
+} from '@/shared/utils/tiptapArticleBlocks';
 
 interface StructuredBlockEditorProps {
   assetType: string;
@@ -85,14 +54,26 @@ function StringListBlockEditor({
   onChange,
 }: StringListEditorProps) {
   const { t } = useTranslation();
+  const [pendingEmpty, setPendingEmpty] = useState(false);
+
+  const displayItems = pendingEmpty && items.length === 0 && !readOnly ? [''] : items;
 
   const updateItem = (idx: number, nextValue: string) => {
+    if (pendingEmpty && items.length === 0) {
+      setPendingEmpty(false);
+      onChange([nextValue]);
+      return;
+    }
     const copy = [...items];
     copy[idx] = nextValue;
     onChange(copy);
   };
 
   const removeItem = (idx: number) => {
+    if (pendingEmpty && items.length === 0) {
+      setPendingEmpty(false);
+      return;
+    }
     onChange(items.filter((_, i) => i !== idx));
   };
 
@@ -105,6 +86,15 @@ function StringListBlockEditor({
     const [moved] = copy.splice(idx, 1);
     copy.splice(target, 0, moved);
     onChange(copy);
+  };
+
+  const handleAdd = () => {
+    if (items.length === 0) {
+      setPendingEmpty(true);
+      return;
+    }
+    setPendingEmpty(false);
+    onChange([...items, '']);
   };
 
   const inputStyle = editorial
@@ -128,13 +118,13 @@ function StringListBlockEditor({
           variant="light"
           leftSection={<IconPlus size={14} />}
           disabled={readOnly}
-          onClick={() => onChange([...items, ''])}
+          onClick={handleAdd}
         >
           {addLabel}
         </Button>
       </Group>
 
-      {items.map((item, idx) => (
+      {displayItems.map((item, idx) => (
         <Group key={`${label}-${idx}`} align="flex-start" gap="xs" wrap="nowrap">
           <Box style={{ flex: 1 }}>
             {multiline ? (
@@ -175,7 +165,7 @@ function StringListBlockEditor({
                   color="gray"
                   size="sm"
                   aria-label={`${t('assets.blocks.moveDown')} ${idx + 1}`}
-                  disabled={idx === items.length - 1}
+                  disabled={idx === displayItems.length - 1}
                   onClick={() => moveItem(idx, 1)}
                 >
                   <IconArrowDown size={14} />
@@ -204,11 +194,7 @@ function asString(val: unknown): string {
   return typeof val === 'string' ? val : '';
 }
 
-function asStringArray(val: unknown): Array<string> {
-  return Array.isArray(val) ? val.map((item) => (typeof item === 'string' ? item : String(item))) : [];
-}
-
-/** Structured block editor tailored per `asset_type` (F08 §5). */
+/** Structured block editor tailored per `asset_type` (F08 §5, M1 TipTap JSON & F14 marks). */
 export function StructuredBlockEditor({
   assetType,
   value,
@@ -216,22 +202,23 @@ export function StructuredBlockEditor({
   readOnly = false,
 }: StructuredBlockEditorProps) {
   const { t } = useTranslation();
-  const [markKind, setMarkKind] = useState<'insert' | 'delete'>('insert');
-  const [markBlock, setMarkBlock] = useState<TrackedChangeBlock>('body');
-  const [markParagraph, setMarkParagraph] = useState<number>(0);
-  const [markOffset, setMarkOffset] = useState<number>(0);
-  const [markText, setMarkText] = useState('');
 
   const localStats = useMemo(() => {
+    if (assetType === 'article') {
+      const pieces = ARTICLE_BLOCK_KEYS.map((key) => extractTipTapPlainText(value[key]).trim()).filter(
+        Boolean,
+      );
+      const combined = pieces.join(' ');
+      const words = combined ? combined.split(/\s+/).filter(Boolean).length : 0;
+      return { words, chars: combined.length };
+    }
+
     const pieces: Array<string> = [];
-    for (const [key, v] of Object.entries(value)) {
-      if (key === 'tracked_changes') {
-        continue;
-      }
-      if (typeof v === 'string' && v.trim()) {
-        pieces.push(v.trim());
-      } else if (Array.isArray(v)) {
-        for (const item of v) {
+    for (const val of Object.values(value)) {
+      if (typeof val === 'string' && val.trim()) {
+        pieces.push(val.trim());
+      } else if (Array.isArray(val)) {
+        for (const item of val) {
           if (typeof item === 'string' && item.trim()) {
             pieces.push(item.trim());
           }
@@ -241,51 +228,36 @@ export function StructuredBlockEditor({
     const combined = pieces.join(' ');
     const words = combined ? combined.split(/\s+/).filter(Boolean).length : 0;
     return { words, chars: combined.length };
-  }, [value]);
+  }, [assetType, value]);
 
   if (assetType === 'article') {
-    const trackedChanges = asTrackedChanges(value.tracked_changes);
+    const trackedChanges = extractTipTapTrackedChanges(value);
 
-    const buildBaseArticle = () => ({
-      kicker: asString(value.kicker),
-      headline: asString(value.headline),
-      standfirst: asString(value.standfirst),
-      byline: asString(value.byline),
-      body: asStringArray(value.body),
-      highlights: asStringArray(value.highlights),
-      captions: asStringArray(value.captions),
-      ...(Array.isArray(value.tracked_changes) ? { tracked_changes: trackedChanges } : {}),
-    });
-
-    const setArticleField = (key: string, nextVal: unknown) => {
+    const setSingleField = (key: ArticleBlockKey, nextText: string) => {
       onChange({
-        ...buildBaseArticle(),
-        [key]: nextVal,
+        ...normalizeArticleBlocksToTipTap(value),
+        [key]: textToTipTapDoc(nextText),
       });
     };
 
-    const handleAddMark = () => {
-      const trimmed = markText.trim();
-      if (!trimmed) return;
-      const newMark: TrackedChangeMark = {
-        kind: markKind,
-        block: markBlock,
-        paragraph: ARTICLE_LIST_BLOCKS.has(markBlock) ? markParagraph : null,
-        offset: markOffset,
-        text: trimmed,
-      };
+    const setListField = (key: ArticleBlockKey, nextItems: string[]) => {
       onChange({
-        ...buildBaseArticle(),
-        tracked_changes: [...trackedChanges, newMark],
+        ...normalizeArticleBlocksToTipTap(value),
+        [key]: paragraphsToTipTapDoc(nextItems),
       });
-      setMarkText('');
     };
 
-    const handleRemoveMark = (index: number) => {
-      onChange({
-        ...buildBaseArticle(),
-        tracked_changes: trackedChanges.filter((_, i) => i !== index),
-      });
+    const handleMarkDecision = (
+      mark: (typeof trackedChanges)[number],
+      action: 'accept' | 'reject',
+    ) => {
+      onChange(
+        applyTrackedChangeDecision(
+          value,
+          { block: mark.block, id: mark.id, kind: mark.kind, text: mark.text },
+          action,
+        ),
+      );
     };
 
     return (
@@ -293,8 +265,8 @@ export function StructuredBlockEditor({
         <TextInput
           label={t('assets.blocks.kicker')}
           readOnly={readOnly}
-          value={asString(value.kicker)}
-          onChange={(e) => setArticleField('kicker', e.currentTarget.value)}
+          value={extractTipTapPlainText(value.kicker)}
+          onChange={(e) => setSingleField('kicker', e.currentTarget.value)}
         />
         <TextInput
           label={t('assets.blocks.headline')}
@@ -306,8 +278,8 @@ export function StructuredBlockEditor({
               fontWeight: 600,
             },
           }}
-          value={asString(value.headline)}
-          onChange={(e) => setArticleField('headline', e.currentTarget.value)}
+          value={extractTipTapPlainText(value.headline)}
+          onChange={(e) => setSingleField('headline', e.currentTarget.value)}
         />
         <Textarea
           label={t('assets.blocks.standfirst')}
@@ -320,40 +292,40 @@ export function StructuredBlockEditor({
               lineHeight: 1.5,
             },
           }}
-          value={asString(value.standfirst)}
-          onChange={(e) => setArticleField('standfirst', e.currentTarget.value)}
+          value={extractTipTapPlainText(value.standfirst)}
+          onChange={(e) => setSingleField('standfirst', e.currentTarget.value)}
         />
         <TextInput
           label={t('assets.blocks.byline')}
           readOnly={readOnly}
-          value={asString(value.byline)}
-          onChange={(e) => setArticleField('byline', e.currentTarget.value)}
+          value={extractTipTapPlainText(value.byline)}
+          onChange={(e) => setSingleField('byline', e.currentTarget.value)}
         />
 
         <StringListBlockEditor
           label={t('assets.blocks.bodyParagraphs')}
-          items={asStringArray(value.body)}
+          items={extractTipTapParagraphs(value.body)}
           addLabel={t('assets.blocks.addParagraph')}
           multiline
           editorial
           readOnly={readOnly}
-          onChange={(next) => setArticleField('body', next)}
+          onChange={(next) => setListField('body', next)}
         />
 
         <StringListBlockEditor
           label={t('assets.blocks.highlights')}
-          items={asStringArray(value.highlights)}
+          items={extractTipTapParagraphs(value.highlights)}
           addLabel={t('assets.blocks.addHighlight')}
           readOnly={readOnly}
-          onChange={(next) => setArticleField('highlights', next)}
+          onChange={(next) => setListField('highlights', next)}
         />
 
         <StringListBlockEditor
           label={t('assets.blocks.captions')}
-          items={asStringArray(value.captions)}
+          items={extractTipTapParagraphs(value.captions)}
           addLabel={t('assets.blocks.addCaption')}
           readOnly={readOnly}
-          onChange={(next) => setArticleField('captions', next)}
+          onChange={(next) => setListField('captions', next)}
         />
 
         <Text size="xs" c="dimmed" className="mp-tabular">
@@ -372,11 +344,11 @@ export function StructuredBlockEditor({
               </Text>
             ) : (
               <Stack gap={6}>
-                {trackedChanges.map((mark, idx) => {
+                {trackedChanges.map((mark) => {
                   const authorColor = getAuthorTrackChangesColor(mark.user_id ?? 1);
                   return (
                     <Group
-                      key={mark.id ?? `${mark.block}-${mark.offset}-${idx}`}
+                      key={mark.key}
                       justify="space-between"
                       align="center"
                       p={6}
@@ -387,22 +359,18 @@ export function StructuredBlockEditor({
                     >
                       <Group gap="xs" wrap="wrap">
                         <Badge size="xs" variant="light" color="gray">
-                          {mark.kind === 'insert'
+                          {mark.kind === 'insertion'
                             ? t('assets.trackedChanges.insert')
                             : t('assets.trackedChanges.delete')}
                         </Badge>
                         <Text size="xs" c="dimmed" className="mp-mono">
                           {mark.block}
-                          {mark.paragraph !== null && mark.paragraph !== undefined
-                            ? `[${mark.paragraph}]`
-                            : ''}
-                          @{mark.offset}
                         </Text>
                         <Box
                           component="span"
                           px={4}
                           style={
-                            mark.kind === 'insert'
+                            mark.kind === 'insertion'
                               ? {
                                   background: `color-mix(in oklab, ${authorColor} 18%, transparent)`,
                                   borderBottom: `2px solid ${authorColor}`,
@@ -428,97 +396,32 @@ export function StructuredBlockEditor({
                       </Group>
 
                       {!readOnly ? (
-                        <Button
-                          size="xs"
-                          variant="subtle"
-                          color="gray"
-                          onClick={() => handleRemoveMark(idx)}
-                        >
-                          {t('assets.trackedChanges.acceptOrReject')}
-                        </Button>
+                        <Group gap={4} wrap="nowrap">
+                          <Button
+                            size="xs"
+                            variant="light"
+                            color="globo"
+                            leftSection={<IconCheck size={12} />}
+                            onClick={() => handleMarkDecision(mark, 'accept')}
+                          >
+                            {t('assets.trackedChanges.accept')}
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="subtle"
+                            color="alerta"
+                            leftSection={<IconX size={12} />}
+                            onClick={() => handleMarkDecision(mark, 'reject')}
+                          >
+                            {t('assets.trackedChanges.reject')}
+                          </Button>
+                        </Group>
                       ) : null}
                     </Group>
                   );
                 })}
               </Stack>
             )}
-
-            {!readOnly ? (
-              <Grid gap="xs" align="flex-end">
-                <Grid.Col span={{ base: 6, sm: 2 }}>
-                  <Select
-                    label={t('assets.trackedChanges.kind')}
-                    size="xs"
-                    allowDeselect={false}
-                    data={[
-                      { value: 'insert', label: t('assets.trackedChanges.insert') },
-                      { value: 'delete', label: t('assets.trackedChanges.delete') },
-                    ]}
-                    value={markKind}
-                    onChange={(v) => setMarkKind(v === 'delete' ? 'delete' : 'insert')}
-                  />
-                </Grid.Col>
-                <Grid.Col span={{ base: 6, sm: 2 }}>
-                  <Select
-                    label={t('assets.trackedChanges.block')}
-                    size="xs"
-                    allowDeselect={false}
-                    data={[
-                      { value: 'kicker', label: 'kicker' },
-                      { value: 'headline', label: 'headline' },
-                      { value: 'standfirst', label: 'standfirst' },
-                      { value: 'body', label: 'body' },
-                      { value: 'highlights', label: 'highlights' },
-                      { value: 'byline', label: 'byline' },
-                      { value: 'captions', label: 'captions' },
-                    ]}
-                    value={markBlock}
-                    onChange={(v) =>
-                      setMarkBlock((v as TrackedChangeBlock | null) ?? 'body')
-                    }
-                  />
-                </Grid.Col>
-                {ARTICLE_LIST_BLOCKS.has(markBlock) ? (
-                  <Grid.Col span={{ base: 6, sm: 2 }}>
-                    <NumberInput
-                      label={t('assets.trackedChanges.paragraphIndex')}
-                      size="xs"
-                      min={0}
-                      value={markParagraph}
-                      onChange={(v) => setMarkParagraph(v === '' ? 0 : Number(v))}
-                    />
-                  </Grid.Col>
-                ) : null}
-                <Grid.Col span={{ base: 6, sm: 2 }}>
-                  <NumberInput
-                    label={t('assets.trackedChanges.offset')}
-                    size="xs"
-                    min={0}
-                    value={markOffset}
-                    onChange={(v) => setMarkOffset(v === '' ? 0 : Number(v))}
-                  />
-                </Grid.Col>
-                <Grid.Col span={{ base: 12, sm: ARTICLE_LIST_BLOCKS.has(markBlock) ? 2 : 4 }}>
-                  <TextInput
-                    label={t('assets.trackedChanges.text')}
-                    size="xs"
-                    value={markText}
-                    onChange={(e) => setMarkText(e.currentTarget.value)}
-                  />
-                </Grid.Col>
-                <Grid.Col span={{ base: 12, sm: 2 }}>
-                  <Button
-                    size="xs"
-                    variant="light"
-                    leftSection={<IconPlus size={14} />}
-                    disabled={!markText.trim()}
-                    onClick={handleAddMark}
-                  >
-                    {t('assets.trackedChanges.addMark')}
-                  </Button>
-                </Grid.Col>
-              </Grid>
-            ) : null}
           </Stack>
         </Paper>
       </Stack>

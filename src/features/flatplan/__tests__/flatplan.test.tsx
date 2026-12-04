@@ -473,4 +473,69 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
       expect(templateCreateBody.body?.name).toBe('Doble central');
     });
   });
+
+  it('inherits brand page aspect ratio, reading_order_reversed, and template grid spans', async () => {
+    const inheritedBrand = {
+      ...sampleBrand,
+      reading_order_reversed: true,
+      grid_config: {
+        columns: 7,
+        modules_per_col: 10,
+        page_width_mm: 280,
+        page_height_mm: 410,
+      },
+    };
+    const templateCreateBodies: Array<Record<string, unknown>> = [];
+
+    server.use(
+      http.get(`${API_BASE}/brands`, () =>
+        HttpResponse.json({ items: [inheritedBrand], total: 1, limit: 100, offset: 0 }),
+      ),
+      http.get(`${API_BASE}/issues/101/flatplan`, () =>
+        HttpResponse.json({
+          issue_id: 101,
+          expected_pages: 2,
+          page_count: 2,
+          pages: [
+            makePage(1, { width: 0, height: 0 }),
+            makePage(2, { width: 280, height: 410 }),
+          ],
+        }),
+      ),
+      http.post(`${API_BASE}/brands/1/layout-templates`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        templateCreateBodies.push(body);
+        return HttpResponse.json(
+          {
+            ...sampleTemplate,
+            id: 803,
+            name: String(body.name),
+            columns_span: Number(body.columns_span),
+            modules_span: Number(body.modules_span),
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    renderFlatplanApp(<FlatplanPage />);
+
+    const pageOne = await screen.findByTestId('flatplan-page-1001');
+    expect(pageOne.style.aspectRatio).toBe('280 / 410');
+    expect(screen.getByText(/Lectura invertida/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Plantillas de maquetación' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Nueva plantilla/i }));
+    const tplDialog = await screen.findByRole('dialog');
+    fireEvent.change(within(tplDialog).getByLabelText(/^Nombre/i), {
+      target: { value: 'Retícula Heredada' },
+    });
+    fireEvent.click(within(tplDialog).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => {
+      expect(templateCreateBodies).toHaveLength(1);
+    });
+    expect(templateCreateBodies[0].columns_span).toBe(7);
+    expect(templateCreateBodies[0].modules_span).toBe(10);
+  });
 });

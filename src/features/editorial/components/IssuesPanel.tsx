@@ -26,7 +26,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { applyProblemToForm } from '@/shared/api/formErrors';
-import type { IssueRead } from '@/shared/api/generated';
+import type { BrandRead, IssueRead } from '@/shared/api/generated';
 import {
   cloneIssueMutation,
   createIssueMutation,
@@ -82,11 +82,17 @@ function formatLocalToday(): string {
 
 interface IssuesPanelProps {
   channelId: number | null;
+  brand?: BrandRead | null;
   selectedIssueId: number | null;
   onSelectIssue: (issueId: number) => void;
 }
 
-export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: IssuesPanelProps) {
+export function IssuesPanel({
+  channelId,
+  brand = null,
+  selectedIssueId,
+  onSelectIssue,
+}: IssuesPanelProps) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
@@ -122,7 +128,7 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
       expected_pages: 32,
       is_active: true,
       overrule_brand_config: false,
-      reading_order_reversed: false,
+      reading_order_reversed: brand?.reading_order_reversed ?? false,
       description: '',
     },
   });
@@ -230,7 +236,7 @@ export function IssuesPanel({ channelId, selectedIssueId, onSelectIssue }: Issue
       expected_pages: 32,
       is_active: true,
       overrule_brand_config: false,
-      reading_order_reversed: false,
+      reading_order_reversed: brand?.reading_order_reversed ?? false,
       description: '',
     });
     openDrawer();

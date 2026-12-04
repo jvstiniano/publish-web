@@ -36,6 +36,7 @@ import { z } from 'zod';
 import { PageDetailDrawer } from '@/features/flatplan/components/PageDetailDrawer';
 import { applyProblemToForm } from '@/shared/api/formErrors';
 import type {
+  BrandRead,
   FlatplanAlertRead,
   FlatplanRead,
   IssueRead,
@@ -90,6 +91,7 @@ type AssignRangeValues = z.infer<typeof assignRangeSchema>;
 
 interface FlatplanCanvasProps {
   brandId: number | null;
+  brand?: BrandRead | null;
   issue: IssueRead | null;
   alertsPollIntervalMs?: number;
   onOpenWebCanvas?: (page: PageRead, brandId: number | null) => void;
@@ -99,6 +101,7 @@ interface FlatplanCanvasProps {
 /** Interactive flagship flatplan canvas with paper spreads, zoom levels, DnD/keyboard reorder, and range tools. */
 export function FlatplanCanvas({
   brandId,
+  brand = null,
   issue,
   alertsPollIntervalMs = FLATPLAN_ALERTS_POLL_INTERVAL_MS,
   onOpenWebCanvas,
@@ -474,6 +477,18 @@ export function FlatplanCanvas({
     grabbedPageId !== null ? (displayedPages.find((p) => p.id === grabbedPageId) ?? null) : null;
 
   const cardWidth = zoom === 'summary' ? 104 : zoom === 'normal' ? 148 : 196;
+  const effectiveReadingOrderReversed = issue.overrule_brand_config
+    ? issue.reading_order_reversed
+    : issue.reading_order_reversed || Boolean(brand?.reading_order_reversed);
+  const rawGrid = brand?.grid_config as Record<string, unknown> | undefined;
+  const brandPageWidth =
+    typeof rawGrid?.page_width_mm === 'number' && rawGrid.page_width_mm > 0
+      ? rawGrid.page_width_mm
+      : null;
+  const brandPageHeight =
+    typeof rawGrid?.page_height_mm === 'number' && rawGrid.page_height_mm > 0
+      ? rawGrid.page_height_mm
+      : null;
 
   return (
     <Stack gap="md">
@@ -483,7 +498,7 @@ export function FlatplanCanvas({
           <Badge variant="light" color="gray" size="md" className="mp-tabular">
             {t('flatplan.pagesCount', { count: pageCount, expected: expectedPages })}
           </Badge>
-          {issue.reading_order_reversed && (
+          {effectiveReadingOrderReversed && (
             <Badge
               variant="light"
               color="sol"
@@ -647,19 +662,25 @@ export function FlatplanCanvas({
                 const isSpreadRight = index > 0 && index % 2 === 0;
                 const hasRightPartner = isSpreadLeft && index + 1 < displayedPages.length;
                 const visualOrder =
-                  !isCover && issue.reading_order_reversed
+                  !isCover && effectiveReadingOrderReversed
                     ? isSpreadLeft && hasRightPartner
                       ? index + 1
                       : isSpreadRight
                         ? index - 1
                         : index
                     : index;
-                const isVisualLeftHalf = issue.reading_order_reversed
+                const isVisualLeftHalf = effectiveReadingOrderReversed
                   ? isSpreadRight
                   : isSpreadLeft && hasRightPartner;
-                const isVisualRightHalf = issue.reading_order_reversed
+                const isVisualRightHalf = effectiveReadingOrderReversed
                   ? isSpreadLeft && hasRightPartner
                   : isSpreadRight;
+                const effectivePageWidth = page.width > 0 ? page.width : brandPageWidth;
+                const effectivePageHeight = page.height > 0 ? page.height : brandPageHeight;
+                const pageAspectRatio =
+                  effectivePageWidth && effectivePageHeight
+                    ? `${effectivePageWidth} / ${effectivePageHeight}`
+                    : '1 / 1.414';
 
                 return (
                   <Box
@@ -685,7 +706,7 @@ export function FlatplanCanvas({
                     style={{
                       order: visualOrder,
                       width: `${cardWidth}px`,
-                      aspectRatio: '1 / 1.414',
+                      aspectRatio: pageAspectRatio,
                       backgroundColor: 'var(--mp-paper)',
                       color: 'var(--mp-paper-ink)',
                       boxShadow: 'var(--mp-shadow-paper)',
@@ -1037,6 +1058,7 @@ export function FlatplanCanvas({
         onClose={() => setEditingPageId(null)}
         issueId={issueId}
         brandId={brandId}
+        brand={brand}
         page={selectedPage}
         allPages={serverPages}
         templates={templates}

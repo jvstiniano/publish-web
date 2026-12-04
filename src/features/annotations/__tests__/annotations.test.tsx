@@ -140,39 +140,60 @@ describe('F14 Sticky Notes, Messages & Article Tracked Changes', () => {
     expect(getAuthorTrackChangesColor(13)).toBe(TRACK_CHANGES_AUTHOR_PALETTE[0]);
   });
 
-  it('preserves tracked_changes on block edits, excludes them from word count, and adds/clears marks', async () => {
+  it('preserves TipTap track-change marks on block edits, excludes deletions from word count, and accepts/rejects marks', async () => {
     renderApp(
       <ControlledArticleEditor
         initial={{
-          kicker: 'Análisis',
-          headline: 'Titular original',
-          standfirst: '',
-          byline: '',
-          body: ['Primer párrafo'],
-          highlights: [],
-          captions: [],
-          tracked_changes: [
-            {
-              id: 'm1',
-              kind: 'insert',
-              block: 'headline',
-              paragraph: null,
-              offset: 8,
-              text: 'extra',
-              user_id: 2,
-              created_at: '2026-11-18T08:00:00Z',
-            },
-            {
-              id: 'm2',
-              kind: 'delete',
-              block: 'body',
-              paragraph: 0,
-              offset: 0,
-              text: 'viejo',
-              user_id: 5,
-              created_at: '2026-11-18T08:01:00Z',
-            },
-          ],
+          kicker: {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Análisis' }] }],
+          },
+          headline: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'Titular ' },
+                  {
+                    type: 'text',
+                    text: 'extra',
+                    marks: [
+                      {
+                        type: 'insertion',
+                        attrs: { id: 'm1', user_id: 2, created_at: '2026-11-18T08:00:00Z' },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          standfirst: { type: 'doc', content: [{ type: 'paragraph' }] },
+          byline: { type: 'doc', content: [{ type: 'paragraph' }] },
+          body: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'Primer párrafo ' },
+                  {
+                    type: 'text',
+                    text: 'viejo',
+                    marks: [
+                      {
+                        type: 'deletion',
+                        attrs: { id: 'm2', user_id: 5, created_at: '2026-11-18T08:01:00Z' },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          highlights: { type: 'doc', content: [{ type: 'paragraph' }] },
+          captions: { type: 'doc', content: [{ type: 'paragraph' }] },
         }}
       />,
     );
@@ -180,33 +201,104 @@ describe('F14 Sticky Notes, Messages & Article Tracked Changes', () => {
     expect(screen.getByText('extra')).toBeInTheDocument();
     expect(screen.getByText('viejo')).toBeInTheDocument();
 
-    // Edit headline and confirm existing tracked_changes stay preserved
-    fireEvent.change(screen.getByLabelText(/Titular \(headline\)/i), {
-      target: { value: 'Titular editado' },
+    // Local word count includes insertion ("extra") and excludes deletion ("viejo"):
+    // "Análisis Titular extra Primer párrafo" = 5 words
+    expect(screen.getByText(/Conteo local: 5 palabras/i)).toBeInTheDocument();
+
+    // Edit kicker and confirm TipTap marks in headline & body stay preserved without legacy tracked_changes
+    fireEvent.change(screen.getByLabelText(/Volanta \(kicker\)/i), {
+      target: { value: 'Opinión' },
     });
 
     const parsedAfterEdit = JSON.parse(
       screen.getByTestId('serialized-blocks').textContent ?? '{}',
-    ) as { tracked_changes?: unknown[]; headline?: string };
-    expect(parsedAfterEdit.headline).toBe('Titular editado');
-    expect(parsedAfterEdit.tracked_changes).toHaveLength(2);
+    ) as Record<string, unknown>;
+    expect(parsedAfterEdit).not.toHaveProperty('tracked_changes');
+    expect(JSON.stringify(parsedAfterEdit.headline)).toContain('"insertion"');
+    expect(JSON.stringify(parsedAfterEdit.body)).toContain('"deletion"');
 
-    // Local word count ignores tracked_changes text ("Análisis Titular editado Primer párrafo" = 5 words)
-    expect(screen.getByText(/Conteo local: 5 palabras/i)).toBeInTheDocument();
+    // Accept the insertion in headline -> keeps text "extra", removes mark
+    const acceptButtons = screen.getAllByRole('button', { name: /Aceptar/i });
+    fireEvent.click(acceptButtons[0]);
 
-    // Register a new mark
-    fireEvent.change(screen.getByLabelText(/Texto marcado/i), {
-      target: { value: 'nuevo cambio' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Registrar marca/i }));
+    const parsedAfterAcceptInsertion = JSON.parse(
+      screen.getByTestId('serialized-blocks').textContent ?? '{}',
+    ) as Record<string, unknown>;
+    expect(JSON.stringify(parsedAfterAcceptInsertion.headline)).toContain('extra');
+    expect(JSON.stringify(parsedAfterAcceptInsertion.headline)).not.toContain('"insertion"');
 
-    expect(await screen.findByText('nuevo cambio')).toBeInTheDocument();
+    // Accept the deletion in body -> removes deleted text "viejo" and its mark
+    fireEvent.click(screen.getByRole('button', { name: /Aceptar/i }));
 
-    // Remove the first mark
-    const removeButtons = screen.getAllByRole('button', { name: /Quitar marca/i });
-    fireEvent.click(removeButtons[0]);
+    const parsedAfterAcceptDeletion = JSON.parse(
+      screen.getByTestId('serialized-blocks').textContent ?? '{}',
+    ) as Record<string, unknown>;
+    expect(JSON.stringify(parsedAfterAcceptDeletion.body)).not.toContain('viejo');
+    expect(screen.getByText(/No hay marcas de control de cambios/i)).toBeInTheDocument();
+  });
 
-    expect(screen.queryByText('extra')).not.toBeInTheDocument();
+  it('rejects TipTap insertion (removes text) and deletion (restores text without mark)', async () => {
+    renderApp(
+      <ControlledArticleEditor
+        initial={{
+          kicker: { type: 'doc', content: [{ type: 'paragraph' }] },
+          headline: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'Titular ' },
+                  {
+                    type: 'text',
+                    text: 'propuesto',
+                    marks: [{ type: 'insertion', attrs: { id: 'ins-1', user_id: 2 } }],
+                  },
+                ],
+              },
+            ],
+          },
+          standfirst: { type: 'doc', content: [{ type: 'paragraph' }] },
+          byline: { type: 'doc', content: [{ type: 'paragraph' }] },
+          body: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'Texto ' },
+                  {
+                    type: 'text',
+                    text: 'conservado',
+                    marks: [{ type: 'deletion', attrs: { id: 'del-1', user_id: 3 } }],
+                  },
+                ],
+              },
+            ],
+          },
+          highlights: { type: 'doc', content: [{ type: 'paragraph' }] },
+          captions: { type: 'doc', content: [{ type: 'paragraph' }] },
+        }}
+      />,
+    );
+
+    // Reject insertion -> removes "propuesto"
+    const rejectButtons = screen.getAllByRole('button', { name: /Rechazar/i });
+    fireEvent.click(rejectButtons[0]);
+
+    const afterRejectIns = JSON.parse(
+      screen.getByTestId('serialized-blocks').textContent ?? '{}',
+    ) as Record<string, unknown>;
+    expect(JSON.stringify(afterRejectIns.headline)).not.toContain('propuesto');
+
+    // Reject deletion -> restores "conservado" without deletion mark
+    fireEvent.click(screen.getByRole('button', { name: /Rechazar/i }));
+
+    const afterRejectDel = JSON.parse(
+      screen.getByTestId('serialized-blocks').textContent ?? '{}',
+    ) as Record<string, unknown>;
+    expect(JSON.stringify(afterRejectDel.body)).toContain('conservado');
+    expect(JSON.stringify(afterRejectDel.body)).not.toContain('"deletion"');
   });
 
   it('lists inbox notes, hides expired notes, creates user_message, resolves/reopens with 409 feedback, and gates edit/delete by author', async () => {

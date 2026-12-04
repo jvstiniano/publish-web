@@ -551,4 +551,107 @@ describe('F17 Ad Artwork & Optional External Approval', () => {
     });
     expect(await screen.findByText(/Decisión registrada/i)).toBeInTheDocument();
   });
+
+  it('surfaces M5 print rendition status (missing warning vs ready badge) on approved ad bookings', async () => {
+    const approvedBooking: BookingRead = {
+      ...sampleBooking,
+      ad_asset_id: 301,
+      status: 'approved',
+    };
+
+    let hasPrintRendition = false;
+
+    server.use(
+      http.get(`${API_BASE}/issues/101/ad-bookings`, () =>
+        HttpResponse.json({ items: [approvedBooking], total: 1, limit: 50, offset: 0 }),
+      ),
+      http.get(`${API_BASE}/ad-bookings/50/art`, () =>
+        HttpResponse.json({
+          booking_id: 50,
+          ad_asset_id: 301,
+          version: 'v0.2',
+          status: 'approved',
+          is_valid: true,
+        }),
+      ),
+      http.get(`${API_BASE}/ad-bookings/50/approval`, () =>
+        HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Not Found',
+            status: 404,
+            instance: '/ad-bookings/50/approval',
+            detail: 'No approval requested.',
+          },
+          { status: 404 },
+        ),
+      ),
+      http.get(`${API_BASE}/assets/301/renditions`, () =>
+        HttpResponse.json(
+          hasPrintRendition
+            ? [
+                {
+                  id: 1,
+                  asset_id: 301,
+                  major_version: 0,
+                  minor_version: 2,
+                  rendition_type: 'native',
+                  file_format: 'application/pdf',
+                  file_size_bytes: 120000,
+                  width: null,
+                  height: null,
+                  dpi: null,
+                  created_at: '2026-12-01T10:00:00Z',
+                },
+                {
+                  id: 2,
+                  asset_id: 301,
+                  major_version: 0,
+                  minor_version: 2,
+                  rendition_type: 'print',
+                  file_format: 'application/pdf',
+                  file_size_bytes: 140000,
+                  width: null,
+                  height: null,
+                  dpi: null,
+                  created_at: '2026-12-01T10:01:00Z',
+                },
+              ]
+            : [
+                {
+                  id: 1,
+                  asset_id: 301,
+                  major_version: 0,
+                  minor_version: 2,
+                  rendition_type: 'native',
+                  file_format: 'application/pdf',
+                  file_size_bytes: 120000,
+                  width: null,
+                  height: null,
+                  dpi: null,
+                  created_at: '2026-12-01T10:00:00Z',
+                },
+              ],
+        ),
+      ),
+    );
+
+    const view = renderWithProviders(<AdvertisingPage />);
+    expect(await screen.findByText('Banco Pacífico')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Arte y aprobación/i }));
+    expect(await screen.findByText(/Sin rendición de imprenta lista/i)).toBeInTheDocument();
+    expect(screen.getByText(/ad_not_printable/i)).toBeInTheDocument();
+
+    // Now simulate print rendition ready and reopen modal on fresh render
+    hasPrintRendition = true;
+    view.unmount();
+
+    renderWithProviders(<AdvertisingPage />);
+    expect(await screen.findByText('Banco Pacífico')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Arte y aprobación/i }));
+    expect(
+      await screen.findByText(/Rendición de imprenta lista \(application\/pdf\)/i),
+    ).toBeInTheDocument();
+  });
 });

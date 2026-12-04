@@ -7,8 +7,10 @@ import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EditorialContextProvider } from '@/app/context/EditorialContext';
+import { AssetFitBar } from '@/features/assets/components/AssetFitBar';
 import { AssetsPage } from '@/features/assets/pages/AssetsPage';
 import { DossiersPage } from '@/features/assets/pages/DossiersPage';
+import { textToTipTapDoc } from '@/shared/utils/tiptapArticleBlocks';
 import { configureApiClient } from '@/shared/api/client';
 import type {
   AssetRead,
@@ -222,13 +224,13 @@ const articleSummary: AssetSummary = {
 const articleDetail: AssetRead = {
   ...articleSummary,
   content_blocks: {
-    kicker: 'Análisis',
-    headline: 'Titular inicial',
-    standfirst: 'Bajada de prueba',
-    byline: 'Por Redacción',
-    body: ['Primer párrafo editorial.'],
-    highlights: ['Dato clave'],
-    captions: ['Foto principal'],
+    kicker: textToTipTapDoc('Análisis'),
+    headline: textToTipTapDoc('Titular inicial'),
+    standfirst: textToTipTapDoc('Bajada de prueba'),
+    byline: textToTipTapDoc('Por Redacción'),
+    body: textToTipTapDoc('Primer párrafo editorial.'),
+    highlights: textToTipTapDoc('Dato clave'),
+    captions: textToTipTapDoc('Foto principal'),
   },
   plain_content: 'Titular inicial\nPrimer párrafo editorial.',
   metadata: {
@@ -415,12 +417,50 @@ describe('F08 Core Assets & Dossiers', () => {
     await waitFor(() => {
       expect(patchedBodies.length).toBe(2);
     });
-    expect((patchedBodies[1]?.content_blocks as Record<string, unknown>)?.headline).toBe(
-      'Titular actualizado',
-    );
+    const patchedContentBlocks = patchedBodies[1]?.content_blocks as Record<string, unknown>;
+    expect(patchedContentBlocks?.headline).toEqual({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Titular actualizado' }] }],
+    });
+    expect(patchedContentBlocks).not.toHaveProperty('tracked_changes');
     expect((patchedBodies[1]?.metadata as Record<string, unknown>)?.source_desk).toBe(
       'Investigación',
     );
+  });
+
+  it('renders AssetFitBar M4 engine metrics (method, delta_lines, overflow_chars)', async () => {
+    server.use(
+      http.get(`${API_BASE}/assets/101/fit`, () =>
+        HttpResponse.json({
+          asset_id: 101,
+          word_count: 180,
+          char_count: 1020,
+          line_count: 24,
+          char_capacity: 900,
+          difference: 120,
+          status: 'overset',
+          method: 'engine',
+          delta_lines: 3,
+          overflow_chars: 95,
+          frames: [
+            {
+              id: 1,
+              issue_page_id: 10,
+              page_number: '4',
+              frame_id: 'F1',
+              char_capacity: 900,
+              overset_chars: 95,
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderAssetsApp(<AssetFitBar asset={{ ...articleDetail, placed_page_range: '4' }} />);
+
+    expect(await screen.findByText('Motor')).toBeInTheDocument();
+    expect(screen.getByText('ΔL +3')).toBeInTheDocument();
+    expect(screen.getByText(/Desborde de texto: \+95 caracteres \(\+3 líneas\)/i)).toBeInTheDocument();
   });
 
   it('disables edit, delete, download, and restore actions when effective permissions omit them', async () => {

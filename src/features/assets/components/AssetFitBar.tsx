@@ -9,7 +9,12 @@ interface AssetFitBarProps {
   asset: AssetDetail;
 }
 
-/** Displays F13 `placed_page_range`, article frame capacities, and Write-to-Fit status. */
+function formatDeltaLines(delta: number): string {
+  if (delta > 0) return `+${delta}`;
+  return String(delta);
+}
+
+/** Displays F13 `placed_page_range`, article frame capacities, and Write-to-Fit status (with M4 engine metrics). */
 export function AssetFitBar({ asset }: AssetFitBarProps) {
   const { t } = useTranslation();
 
@@ -19,6 +24,9 @@ export function AssetFitBar({ asset }: AssetFitBarProps) {
   });
 
   const fit = fitQuery.data ?? null;
+  const isEngine = fit?.method === 'engine';
+  const deltaLines = fit?.delta_lines ?? null;
+  const overflowChars = fit?.overflow_chars ?? null;
 
   return (
     <Box
@@ -51,6 +59,23 @@ export function AssetFitBar({ asset }: AssetFitBarProps) {
               </Text>
             ) : null}
 
+            {fit?.method ? (
+              <Badge size="xs" variant="outline" color={isEngine ? 'conecta' : 'gray'}>
+                {isEngine ? t('assets.fit.methodEngine') : t('assets.fit.methodEstimated')}
+              </Badge>
+            ) : null}
+
+            {isEngine && deltaLines !== null ? (
+              <Badge
+                size="xs"
+                variant="light"
+                color={deltaLines > 0 ? 'alerta' : deltaLines < 0 ? 'sol' : 'globo'}
+                className="mp-tabular"
+              >
+                {t('assets.fit.deltaLines', { delta: formatDeltaLines(deltaLines) })}
+              </Badge>
+            ) : null}
+
             {fit?.status === 'fits' ? (
               <Badge size="sm" color="globo" variant="light" leftSection={<IconCheck size={12} />}>
                 {t('assets.fit.fitsOk')}
@@ -80,7 +105,12 @@ export function AssetFitBar({ asset }: AssetFitBarProps) {
         {fit?.status === 'overset' ? (
           <Alert color="alerta" variant="light" icon={<IconAlertTriangle size={16} />} py="xs">
             <Text size="xs" fw={600} className="mp-tabular">
-              {t('assets.fit.oversetAlert', { diff: fit.difference ?? 0 })}
+              {isEngine && overflowChars !== null && deltaLines !== null
+                ? t('assets.fit.oversetEngineAlert', {
+                    chars: overflowChars,
+                    delta: formatDeltaLines(deltaLines),
+                  })
+                : t('assets.fit.oversetAlert', { diff: fit.difference ?? 0 })}
             </Text>
           </Alert>
         ) : null}
@@ -88,7 +118,12 @@ export function AssetFitBar({ asset }: AssetFitBarProps) {
         {fit?.status === 'short' ? (
           <Alert color="sol" variant="light" icon={<IconAlertTriangle size={16} />} py="xs">
             <Text size="xs" fw={600} className="mp-tabular">
-              {t('assets.fit.shortAlert', { diff: Math.abs(fit.difference ?? 0) })}
+              {isEngine && deltaLines !== null
+                ? t('assets.fit.shortEngineAlert', {
+                    diff: Math.abs(fit.difference ?? 0),
+                    delta: formatDeltaLines(deltaLines),
+                  })
+                : t('assets.fit.shortAlert', { diff: Math.abs(fit.difference ?? 0) })}
             </Text>
           </Alert>
         ) : null}
