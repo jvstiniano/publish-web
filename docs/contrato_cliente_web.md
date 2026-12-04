@@ -1,7 +1,7 @@
 # Contrato del Cliente Web - MyPublish (Olas 0 a 6: hasta F20, F24 y F25)
 
 **Fuentes:** `docs/plan_implementacion_api.md`, `docs/prd_mypublish.md`, el catálogo del `README.md` y el OpenAPI generado por el API (`GET /openapi.json`).
-**Alcance:** F00 a F20, F24 y F25. De la Ola 5 solo se incluye F20: plazos de producción y alertas. La Ola 6 está completa: F24 (conector de maquetación) y F25 (maquetador web y PDF web). El contrato describe capacidades del API, no pantallas React ya implementadas.
+**Alcance:** F00 a F20, F24 y F25. De la Ola 5 solo se incluye F20: plazos de producción y alertas. La Ola 6 está completa: F24 (conector de maquetación) y F25 (maquetador web y PDF web). El contrato describe capacidades del API, no pantallas React ya implementadas. Incluye además la mejora M2 (catálogo tipográfico por marca) de `docs/propuesta_plan_mejora_api.md`.
 **Stack decidido (2026-11-13):** React + TypeScript.
 
 Este documento es el acuerdo entre el API y el cliente web. **El OpenAPI es la fuente de verdad de rutas y DTOs**; este documento cubre lo que el OpenAPI no dice: autenticación, errores, permisos, reglas de dominio que la UI debe respetar, brechas del API y el plan de pantallas por ola. El lenguaje visual, los temas claro y oscuro y los patrones de pantalla están en `docs/diseno_cliente_web.md`.
@@ -339,15 +339,23 @@ Tipos de dato y control sugerido: `string` → texto · `multistring` → lista 
 
 | `asset_type` | Bloques |
 |--------------|---------|
-| `article` | `kicker` (volanta), `headline` (titular), `standfirst` (bajada), `body: string[]` (un elemento por párrafo), `highlights: string[]` (destacados), `byline` (firma), `captions: string[]` (epígrafes), `tracked_changes` (marcas de control de cambios, opcional; ver F14) |
+| `article` | `kicker` (volanta), `headline` (titular), `standfirst` (bajada), `body` (cuerpo), `highlights` (destacados, un párrafo cada uno), `byline` (firma), `captions` (epígrafes, un párrafo cada uno). Cada bloque es un `doc` de TipTap (ver abajo) |
 | `image` | `caption`, `credit` |
 | `task` | `description` |
 | `dossier` | `summary` |
 | `layout`, `ad`, `template` | Ninguno (`{}`) |
 
+**Bloques de texto del artículo: JSON nativo de TipTap.** La web guarda lo que devuelve `editor.getJSON()`, sin traducir. Esquema del editor:
+
+- Nodos: `doc`, `paragraph`, `text` y `hardBreak` (salto de línea dentro del párrafo) en todos los bloques; `heading` con `attrs: { level: 2 }` (intertítulo) **solo en `body`**. Configurar TipTap con `StarterKit` reducido a esos nodos y `Heading.configure({ levels: [2] })` solo en el editor del cuerpo.
+- Sin formato: no hay negrita, cursiva, enlaces, listas ni alineación. El redactor solo escribe texto y decide dónde va un intertítulo; el estilo lo pone InDesign según la caja (snippet). Cualquier otro nodo, marca o atributo es `422`.
+- Las únicas marcas son las del control de cambios (`insertion`, `deletion`, ver F14), como mucho una por nodo de texto.
+- Ejemplo de `body`: `{ "type": "doc", "content": [ { "type": "paragraph", "content": [ { "type": "text", "text": "El ministro anunció el plan." } ] }, { "type": "heading", "attrs": { "level": 2 }, "content": [ { "type": "text", "text": "Las cifras" } ] } ] }`.
+- Un `422` lista cada error con su ruta, por ejemplo `["content_blocks", "body", "content", 0, "heading", "attrs", "level"]`.
+
 Reglas para la UI:
 
-- Las métricas (`word_count`, `char_count`, `line_count`, `paragraph_count`) y `plain_content` las calcula el servidor. El editor puede mostrar un conteo local mientras se escribe, pero el valor oficial es el de la respuesta.
+- Las métricas (`word_count`, `char_count`, `line_count`, `paragraph_count`) y `plain_content` las calcula el servidor: párrafos e intertítulos en orden, uno por línea, sin el texto suprimido y con el `hardBreak` como salto de línea. El editor puede mostrar un conteo local mientras se escribe, pero el valor oficial es el de la respuesta.
 - Sin `state_id`, el activo nace en el estado de menor `sort_order` de su tipo.
 - La versión se muestra como `major_version.minor_version`. Un `PATCH` que no cambia nada no crea versión.
 - `issue_id` es el ejemplar principal; los adicionales viven en `/assets/{id}/issues`.
@@ -549,25 +557,20 @@ Reglas para la UI:
 - `expires_at` se guarda y se devuelve; el servidor no oculta ni borra las notas vencidas: filtrarlas en el cliente si hace falta.
 - F19 no emite eventos de notas: refrescar el listado tras escribir.
 
-**Control de cambios en `content_blocks` (G5).** Los artículos aceptan `tracked_changes`, una lista opcional de marcas dentro de `content_blocks` (los demás tipos la rechazan con `422`). Cada marca:
+**Control de cambios en `content_blocks` (G5).** Son marcas de TipTap sobre los nodos de texto de los bloques del artículo: `{ "type": "insertion" | "deletion", "attrs": { "id", "user_id", "created_at" } }`, como mucho una por nodo. El texto suprimido sigue en el bloque, marcado, hasta que se acepta el cambio. TipTap no trae estas marcas (su control de cambios es de pago): la web las define como dos `Mark` propias con esos nombres y atributos.
 
-| Campo | Tipo | Significado |
-|-------|------|-------------|
-| `id` | UUID (texto) | Identificador de la marca; opcional al crearla, el servidor lo asigna |
-| `kind` | `insert` \| `delete` | Texto insertado o suprimido |
-| `block` | `kicker`, `headline`, `standfirst`, `body`, `highlights`, `byline` o `captions` | Bloque del artículo donde está |
-| `paragraph` | entero ≥ 0 \| `null` | Índice del elemento en los bloques lista (`body`, `highlights`, `captions`; obligatorio); `null` o ausente en los bloques de texto simple |
-| `offset` | entero ≥ 0 | Desplazamiento en caracteres dentro de ese texto (el servidor no comprueba que caiga dentro del texto: una supresión apunta a texto que ya no está) |
-| `text` | texto no vacío | Texto insertado o suprimido |
+| Atributo | Tipo | Significado |
+|----------|------|-------------|
+| `id` | UUID (texto) | Identificador del cambio; opcional al crearlo, el servidor lo asigna (uno por nodo). Un mismo `id` puede abarcar varios nodos de texto de un bloque (por ejemplo, alrededor de un `hardBreak`), pero siempre del mismo tipo y en un solo bloque (`422` si no) |
 | `user_id` | entero | Autor; **lo pone el servidor** |
 | `created_at` | fecha y hora | Momento del guardado en que apareció la marca; **lo pone el servidor** |
 
 Reglas para la UI:
 
-- La autoría no se puede falsificar: al guardar (`POST /assets`, `PATCH /assets/{id}`), una marca cuyo `id` ya está en el contenido guardado del activo y cuyos `kind`, `block`, `paragraph` y `text` no cambian conserva su `user_id` y `created_at` aunque el cliente envíe otros; su `offset` es el que envía el cliente (editar mueve los desplazamientos). Si el cliente reescribe el cambio de una marca existente, la marca pasa a ser de quien guarda. Cualquier otra marca es nueva: recibe el `user_id` de quien guarda, la hora del guardado y, si no traía, un `id` nuevo. Un `user_id` o `created_at` enviado por el cliente se ignora. Enviar de nuevo el contenido tal como se recibió no es un guardado (no crea versión).
+- La autoría no se puede falsificar: al guardar (`POST /assets`, `PATCH /assets/{id}`), una marca cuyo `id` ya está en el contenido guardado del activo y cuyos tipo, bloque y texto cubierto (sus nodos unidos en orden) no cambian conserva su `user_id` y `created_at` aunque el cliente envíe otros y aunque el texto se haya movido. Si el cliente reescribe el cambio de una marca existente, la marca pasa a ser de quien guarda. Cualquier otra marca es nueva: recibe el `user_id` de quien guarda, la hora del guardado y, si no traía, un `id` nuevo. Un `user_id` o `created_at` enviado por el cliente se ignora. Enviar de nuevo el contenido tal como se recibió no es un guardado (no crea versión).
 - Una marca que se quitó en un guardado y vuelve en uno posterior cuenta como nueva y queda a nombre de quien la envía.
-- Restaurar una versión devuelve sus `tracked_changes` tal como se guardaron, con sus autores y horas originales.
-- Las marcas no son texto: `plain_content`, las métricas (`word_count`, `char_count`, `line_count`, `paragraph_count`) y el desborde las ignoran. Aceptar o rechazar un cambio es guardar el texto editado sin esa marca (`tracked_changes` sin ella, o `[]`). Un `422` por una marca inválida lista cada error en `errors` con `loc` `["content_blocks", "tracked_changes", índice, campo]`.
+- Restaurar una versión devuelve sus marcas tal como se guardaron, con sus autores y horas originales.
+- `plain_content`, las métricas, el desborde y el ajuste cuentan el texto tal como se imprimirá: el insertado cuenta y el suprimido no. Aceptar una inserción es guardar su texto sin la marca; aceptar una supresión es guardar sin ese texto. Rechazar es lo inverso.
 - **Color por autor.** El servidor no guarda colores. El cliente asigna uno por `user_id` con la paleta `["#2563EB", "#DC2626", "#16A34A", "#9333EA", "#EA580C", "#0891B2", "#CA8A04", "#DB2777", "#4F46E5", "#65A30D", "#0D9488", "#7C3AED"]` y el índice `(user_id − 1) mod 12`, así que cada autor tiene siempre el mismo color y hasta 12 autores distintos no se repiten. `users.track_changes_color` es la preferencia de cada usuario y solo los administradores pueden listar usuarios (brecha B5), por eso no sirve como fuente de los colores de otros autores.
 
 ### Ola 4 — F15 Papelera
@@ -697,17 +700,19 @@ Para compartir al crear, enviar `shared_with_group_ids` con grupos propios (un a
 Abrir `GET /events` con `Authorization: Bearer <access_token>` mediante `fetch` en streaming o un cliente SSE que admita cabeceras. No usar el token en la URL ni `EventSource` nativo. `brand_id` e `issue_id` son filtros opcionales; si se envían ambos, el ejemplar debe pertenecer a la marca.
 
 1. Al abrir o reconectar, esperar `ready` (`{"resync":true}`) y **después** volver a consultar las vistas visibles. No hay historial ni reproducción de eventos perdidos.
-2. Cada evento de dominio contiene solo `brand_id` e `issue_id` (este último puede ser `null`). Invalidar las consultas del ámbito y volver a leer por HTTP con los permisos actuales; no reconstruir objetos desde el evento.
+2. Cada evento de dominio contiene `brand_id` e `issue_id` (este último puede ser `null`). `asset.content_changed` agrega `asset_id`, `major_version` y `minor_version`; `print_output.stale` agrega `page_id` y, cuando se incluyen, `output_ids` (Mejora M5). Invalidar las consultas del ámbito y volver a leer por HTTP con los permisos actuales; no reconstruir objetos desde el evento.
 3. Ante `auth_expired`, renovar la sesión antes de reconectar. Si llega `resync`, se corta el transporte o la apertura devuelve `503`, reconectar con espera progresiva y refrescar después del siguiente `ready`. Cerrar el stream al desmontar la vista, cambiar de ámbito o cerrar sesión.
 
 | Evento | Consultas que conviene refrescar |
 |---|---|
 | `asset.lock_changed` | Bloqueo y detalle del activo abierto (F11). |
+| `asset.content_changed` | Solo el activo indicado: trae `asset_id`, `major_version` y `minor_version` de la versión guardada o restaurada; requiere `read` sobre el activo. |
 | `asset.state_changed` | Detalle, bandejas, búsqueda y vistas de workflow (F12/F18). |
 | `placement.changed` | Cajas de las páginas afectadas y ajuste del texto (F13). |
 | `booking.changed` | Reservas, estado del arte o de su aprobación (F17) y alertas comerciales del ejemplar (F20). |
 | `page.changed` | Planillo, páginas, espacio publicitario afectado y sus alertas comerciales (F20). |
 | `deadline.alert_changed` | Alertas de producción visibles del activo o de la página en el ámbito de marca y ejemplar (F20). |
+| `print_output.stale` | Salidas de imprenta de la página indicada (M5). |
 
 La notificación se intenta después del commit; un rollback no genera evento. El stream no confirma mutaciones ni anuncia que una miniatura esté lista. Para notas, papelera y renditions, mantener los refrescos de F14–F16.
 
@@ -848,7 +853,7 @@ Prefijo `/issue-pages/{page_id}/layout`.
 
 - **Reserva.** Dura 30 minutos según el reloj de la base de datos. El titular la renueva con el mismo `PUT` y conserva el `reservation_id`; tomar una reserva nueva o una vencida de otro usuario genera un `reservation_id` nuevo. Si otro usuario tiene una reserva activa, la respuesta es `409`: mostrar la página en solo lectura. Renovar antes de que venza (por ejemplo, cada 10–15 minutos mientras el editor esté abierto) y liberar al cerrar. Solo exigen reserva el guardado, la plantilla y las cajas del lienzo; leer no.
 - **`revision`.** Es un token de contenido: un hash de la página, sus medidas, la plantilla y el borrador. No es un contador, así que volver a un estado anterior idéntico devuelve el mismo token. Cada escritura envía la `revision` que el cliente leyó; si otra sesión guardó antes, la respuesta es `409`: volver a leer y resolver, nunca reintentar a ciegas. **No incluye las cajas** (`page_placements`), las versiones de los activos ni las aprobaciones de avisos: esos datos se leen por sus propias rutas.
-- **Guardar.** Cuerpo `{"revision", "reservation_id", "web_canvas_state": {...}}`, sin otros campos. El API no valida la forma del JSON: es un objeto libre de hasta 1 MiB (serializado compacto) y sin caracteres NUL; si no cumple, `422`. Un cuerpo idéntico al guardado no cambia nada. Un cambio real responde el `CanvasRead` nuevo, se audita y emite `page.changed`.
+- **Guardar.** Cuerpo `{"revision", "reservation_id", "web_canvas_state": {...}}`, sin otros campos. Sin `schema_version`, el API no valida la forma del JSON: es un objeto libre de hasta 1 MiB (serializado compacto) y sin caracteres NUL; si no cumple, `422`. Con `schema_version: 1` es el documento de página de M3 y se valida (ver "Mejora M3"). Un cuerpo idéntico al guardado no cambia nada. Un cambio real responde el `CanvasRead` nuevo, se audita y emite `page.changed`.
 - **El borrador no es un modelo de contenido.** No copiar en `web_canvas_state` el texto de los artículos ni los datos de las imágenes: se vinculan por referencia con las cajas, y su contenido se lee con permisos propios.
 - **Plantilla.** Cuerpo `{"revision", "reservation_id", "template_id"}`. La plantilla debe ser de la marca y de la sección de la página o de toda la marca (si no, `404`); además debe estar activa, ser `template_type = full_page` con `engine_type` `web_canvas` o `hybrid`, y caber en la retícula (si no, `422`). Solo inicia un borrador **vacío**: con contenido responde `409`, salvo que sea la misma plantilla sin cambios. Copia el esquema web de la plantilla y no toca las cajas.
 
@@ -919,6 +924,116 @@ Las vistas previas, el `.indd` nativo y los PDF web son renditions del activo `l
 | `409` | Página de otro motor; reserva de otro usuario o vencida; `revision` o `updated_at` desactualizados; borrador no vacío al aplicar una plantilla; `element_guid` repetido; condiciones de la primera colocación; `asset_locked`, `asset_not_checked_out`, `invalid_transition`, `layout_folio_mismatch`, `web_pdf_preset_missing`, `web_pdf_exists`, `web_pdf_not_required` |
 | `413` | Archivo por encima de `UPLOAD_MAX_BYTES` o PDF web de más de 100 MiB |
 | `422` | Cuerpo inválido o con campos desconocidos; borrador de más de 1 MiB o con NUL; plantilla incompatible; tipo de activo no admitido; `.indd` o vistas previas inválidos; PDF web rechazado (con su `code`) |
+
+### Mejora M2 — Catálogo tipográfico por marca
+
+Cada marca tiene sus fuentes, su paleta CMYK y sus estilos de párrafo por **rol editorial**. El cliente no aplica negritas ni cuerpos libres: pinta cada campo con el estilo de su rol y, si la página lo pide, ajusta cuerpo, interlineado, tracking o escala horizontal **dentro de los límites** (`bounds`) del estilo.
+
+| Operación | Auth | Pág. | Uso en la UI |
+|-----------|------|------|--------------|
+| `GET /brands/{brand_id}/typography` | U | | Todo el catálogo de la marca en una respuesta: `fonts`, `colors`, `paragraph_styles` |
+| `GET /brands/{brand_id}/fonts` · `GET /fonts/{font_id}` | U | | Fuentes con sus usos de licencia (`license_print`, `license_pdf_embedding`, `license_web`: `unknown`, `allowed`, `denied`) |
+| `POST /brands/{brand_id}/fonts` · `PATCH/DELETE /fonts/{font_id}` | A | | ABM de fuentes; borrar una fuente usada por un estilo o una regla da `409` |
+| `PUT /fonts/{font_id}/file` (multipart `file`) · `DELETE /fonts/{font_id}/file` | A | | Subir o quitar el archivo de la fuente; sus bytes deben corresponder a `file_format` (`422`); más de 20 MiB da `413` |
+| `GET /fonts/{font_id}/web-url` | U | | URL firmada para `@font-face`, válida una hora (`url`, `expires_at`) |
+| `GET /brands/{brand_id}/colors` · `GET /colors/{color_id}` | U | | Paleta CMYK (porcentajes `c`, `m`, `y`, `k`) |
+| `POST /brands/{brand_id}/colors` · `PATCH/DELETE /colors/{color_id}` | A | | ABM de colores; borrar uno en uso da `409` |
+| `GET /brands/{brand_id}/paragraph-styles?role` · `GET /paragraph-styles/{style_id}` | U | | Estilos por rol y variante |
+| `POST /brands/{brand_id}/paragraph-styles` · `PATCH/DELETE /paragraph-styles/{style_id}` | A | | ABM de estilos |
+| `POST /brands/{brand_id}/typography/import` | A | | Importar un borrador revisado extraído de un IDML |
+
+- **Roles.** `kicker`, `headline`, `standfirst`, `body_first`, `body`, `subhead`, `byline`, `caption`, `photo_credit`, `highlight`, `pull_quote`, `box_title`, `box_text`, `box_bullet`, `table`, `section_label`, `folio`. Un rol puede tener varias variantes (`variant`), por ejemplo el titular principal y el secundario; el par rol y variante es único por marca (`409`).
+- **Valores y límites.** Cuerpos, interlineado, sangrías y espacios en puntos; `tracking` en milésimas de em; `horizontal_scale` en %; `leading_pt: null` es interlineado automático. `bounds` admite `size_pt`, `leading_pt`, `tracking` y `horizontal_scale`, cada uno con `min` y `max`; el valor nominal debe quedar dentro (`422`, también en un `PATCH` que mueva solo uno de los dos).
+- **Reglas automáticas.** Hasta 10 por estilo, equivalentes a los estilos anidados y GREP de InDesign: `first_words` (`count`), `through_delimiter` (`delimiter`) y `grep` (`pattern`, expresión regular). Cada regla fija al menos uno de `font_id`, `color_id` o `capitalization`. Las fuentes y colores que use un estilo o una regla deben ser de su marca (`422`).
+- **Fuentes web.** El navegador pide las fuentes de `@font-face` sin cabecera `Authorization`, por eso se usa la URL firmada. Solo se emite, y solo sirve, mientras `license_web` es `allowed`: si se revoca, también las URL ya emitidas responden `403`. Una fuente sin archivo da `404` y una Type 1 da `422`, porque los navegadores no la cargan. Pedir una URL nueva antes de `expires_at`.
+- **Importación.** El borrador lo genera `python -m publish_api.typography.idml_seed <plantilla.idml>` (marcas con estilos, como República y El Popular) o `... --pages <página.idml>...` (marcas que formatean a mano, como Líbero). El diseñador revisa los roles; los estilos sin rol se omiten y se informan en `skipped`. La importación es todo o nada: un estilo inválido da `422` con su nombre y no se guarda nada. Crea las fuentes y colores que falten, conserva los existentes con sus licencias y actualiza los estilos por rol y variante.
+
+### Mejora M3 — Documento de página componible y plantillas modulares
+
+El borrador del lienzo puede describir la página completa sin INDD. Cada dato tiene un solo dueño: las cajas con activo (artículo, imagen, aviso) siguen siendo **cajas** (`page_placements`, con su geometría y `frame_order`); el borrador v1 guarda el resto y nombra las cajas por `id`.
+
+| Operación | Auth | Uso en la UI |
+|---|---|---|
+| `PUT /issue-pages/{id}/layout/canvas` con `schema_version: 1` | P(edit_geometry), reserva y `revision` | Guardar el documento de página validado |
+| `GET /issue-pages/{id}/layout/document` | P(read) | Leer la página completa en orden z, con problemas detectados |
+| `PUT /issue-pages/{id}/layout/canvas/template` | P(edit_geometry), reserva y `revision` | Aplicar una plantilla modular (mismo endpoint de F25) |
+| `POST /issue-pages/{id}/layout/canvas/placements` con `slot_id` | Como colocar | Llenar un hueco de la plantilla con un artículo o una imagen |
+
+- **Documento v1** (`web_canvas_state`): `schema_version: 1`; `frames` (`id`, `type` `rule`/`box`/`pull_quote`/`folio`, `left`, `top`, `width`, `height` en mm, `z`, `excludes_text` —por defecto verdadero en `box` y `pull_quote`—, `properties` libres); `exclusions` (regiones que el texto evita, sin marco visible); `slots` (huecos de plantilla, ver abajo); `chains` (listas de ids de cajas de artículo en orden de lectura); `editor` (estado libre del cliente). Los ids de `frames`, `exclusions` y `slots` son únicos. Rechazos (`422`, con el motivo): versión desconocida, campo desconocido, marco fuera de la página, id repetido, una cadena vacía o que nombra una caja de otra página, una caja que no es de artículo, cajas de artículos distintos, una caja repetida (ciclo) o un artículo que no está asignado al ejemplar de la página. Un borrador sin `schema_version` sigue siendo libre.
+- **Campos de composición de una caja** (F13 y lienzo): `gutter_mm` (`null` = medianil de la retícula), `article_field` (bloque del artículo que recibe), `pinned_major_version` y `pinned_minor_version` (los dos o ninguno; versión actual o una del historial; sin fijar, la caja sigue la versión vigente), `style_role` y `style_variant` (estilo de M2; variante `default` si se omite). `article_field` y el estilo solo van en cajas de artículo. Con un estilo, `style_overrides` solo admite `size_pt`, `leading_pt`, `tracking` y `horizontal_scale`, cada uno con límites en el estilo y dentro de ellos (`422` si no). Sin estilo, `style_overrides` sigue libre (plugin de InDesign).
+- **Leer la página.** `GET .../layout/document` devuelve formato y `revision` del borrador, `schema_version` (`0` para un borrador libre), `frames`, `exclusions`, `chains`, `editor`, las cajas con `content_version` (`major`, `minor`, `pinned`), `z_order` (`kind` `placement` o `frame`, `id`, `z`; a igual z, primero las cajas) y `problems` (`placement_outside_page`, `asset_outside_issue`, `off_grid` para cajas que no son filetes y para `box`/`pull_quote`). Los problemas informan, no bloquean: el plugin también es dueño de las cajas.
+- **Plantillas modulares.** Una plantilla con `web_schema` v1 se valida al crearla o modificarla contra el formato de página de la retícula de la marca y no admite `chains`; al aplicarla se valida otra vez contra la página. `slots` define huecos: `id`, `kind` `text` o `image`, geometría, `z`, `columns_count` y, solo en `text`, `gutter_mm`, `article_field`, `style_role`, `style_variant`.
+- **Llenar un hueco.** `POST .../canvas/placements` con `slot_id` y sin geometría ni campos de composición (si se envían, `422`): la caja toma los del hueco, `z` pasa a `frame_order`, y el hueco sale del borrador en la misma transacción (se audita `layout.canvas.fill_slot`). Un hueco `text` recibe un artículo y uno `image` una imagen (`422` si no); un `slot_id` inexistente da `404`. **La `revision` del borrador cambia**: volver a leerla. Sin `slot_id`, `width` y `height` siguen siendo obligatorios.
+- **Segmentador.** El servidor reparte el texto de una caja entre sus columnas internas descontando los marcos que excluyen texto y las `exclusions`; lo usa la composición de M4.
+
+### Mejora M4 — Servicio de composición: copyfit real y preview
+
+El servidor compone el texto con el motor de imprenta, los estilos de M2 y los archivos de fuente de la marca. El redactor ve cuántas líneas le sobran o le faltan mientras escribe, y el maquetador ve la página como saldrá impresa.
+
+| Operación | Auth | Uso en la UI |
+|---|---|---|
+| `POST /compose/fit` | P(read) en el artículo | Copyfit por campo, del borrador sin guardar o de la versión guardada |
+| `POST /compose/preview` | P(read) en el artículo | PNG de una caja de artículo con su texto, para el redactor |
+| `GET /issue-pages/{id}/preview?ppi` | P(read) en la página | PNG de la página compuesta, para el maquetador |
+| `GET /assets/{id}/fit` | P(read) | Igual que en F13, más `method` |
+
+- **Copyfit.** Cuerpo: `asset_id` y, opcional, `content_blocks` (el borrador, con el mismo esquema que al guardar; `422` si no es válido). Las cajas de artículo se agrupan por `article_field` en orden de lectura (una caja sin campo recibe todo el artículo). Cada campo devuelve `field`, `placement_ids`, `method`, `reason`, `char_count`, `char_capacity` (estimación), `overflow_chars`, `status` (`fits`, `overset`, `short`), `lines_used`, `lines_available`, `delta_lines` (ΔL: usadas menos disponibles; positivo es desborde) y `warnings`. La respuesta incluye `source` (`draft` o `saved`) y `elapsed_ms`. Sin borrador se compone la versión que fijan las cajas o, si no fijan ninguna, la vigente.
+- **Motor o estimación.** Un campo usa el motor (`method: "engine"`) cuando todas sus cajas nombran el mismo estilo, la fuente del estilo tiene archivo y `license_print` no es `denied`. Si no, conserva la estimación de F13 (`method: "estimated"`, líneas en `null`) y `reason` explica el motivo. Una licencia `unknown` compone y agrega un aviso en `warnings`. También se avisan la escala horizontal, las versalitas y la justificación forzada, que todavía no se aplican al medir.
+- **Llamadas.** Llamar al copyfit con antirrebote mientras se escribe (el objetivo es menos de 300 ms por artículo). `GET /assets/{id}/fit` conserva sus campos; con `method: "engine"`, `status` sale del texto compuesto y se agregan `overflow_chars` y `delta_lines`, mientras `char_capacity` y `difference` siguen siendo la estimación.
+- **Preview de caja.** `POST /compose/preview` con `asset_id`, `placement_id`, `content_blocks` opcional y `ppi` (36 a 200, por defecto 96). Muestra exactamente las líneas que mide el copyfit. Da `404` si la caja no es del artículo y `422` con el motivo si el motor no puede componerla. No se guarda en caché.
+- **Preview de página.** Solo en páginas del lienzo web (`409` en otras). Dibuja la página en orden z. Los artículos que el usuario puede leer y que el motor puede componer muestran su texto. Las imágenes, los avisos, el texto que el usuario no puede leer y el que el motor no compone aparecen como cajas grises en esta preview. La salida de imprenta de M5 sí incorpora las imágenes y los avisos preparados para impresión. Los filetes son negros, los recuadros y destacados llevan contorno y los folios todavía no se dibujan. La imagen se guarda por un hash de sus insumos y se envía con `ETag`; enviar `If-None-Match` para recibir `304` si no cambió.
+- **Errores.** Las previews responden `503` si el servidor no tiene Ghostscript.
+
+### Mejora M5 — Salida de imprenta del maquetador web
+
+Al entrar en un estado de salida, la API encola un intento numerado para la página `web_canvas`. Consultar la lista y habilitar la descarga del PDF solo si `available` es `true`. Esta salida de imprenta es distinta de la preview de M4 y del PDF web que entrega InDesign.
+
+| Operación | Auth | Uso en la UI |
+|---|---|---|
+| `POST /issue-pages/{id}/layout/state` | P(change_state_forward o change_state_backward) en el estado actual | Mover la página. `200` con `PageRead` y su `state_id` final |
+| `GET /issue-pages/{id}/layout/print-outputs` | P(read) en la página | Listar los intentos (`200`), del más nuevo al más antiguo |
+| `GET /issue-pages/{id}/layout/print-outputs/{output_id}/pdf` | P(read) en la página | Descargar el PDF de imprenta (`200`, `application/pdf`) |
+| `GET /issue-pages/{id}/layout/print-outputs/{output_id}/separations/{ink}` | P(read) en la página | Ver la separación `c`, `m`, `y` o `k` (`200`, `image/png`) |
+| `POST /issue-pages/{id}/layout/print-outputs/retry` | P(edit_geometry) en la página | Encolar un intento nuevo, sin cuerpo (`201`, salida `pending`) |
+
+#### Ciclo de vida de la página
+
+Se reutiliza el workflow `layout` efectivo del ejemplar: su configuración propia o, si no la reemplaza, la de su marca. Si la página aún no tiene estado, el movimiento parte del estado inicial. Enviar un objeto JSON: `{}` avanza a `next_state_id`; `{"state_id": 17, "comment": "Página revisada"}` solicita un destino explícito. `state_id` es un entero positivo (omitirlo o enviar `null` para avanzar); `comment` es opcional y admite hasta 255 caracteres. El permiso depende de la dirección de la transición en el ámbito de la página y su estado actual. La API sigue `auto_send_to_next` sin volver a entrar en un estado ya visitado en la solicitud; si pasa por uno o más estados con `is_output_trigger`, encola una sola salida.
+
+| Estado | Caso | `detail` |
+|---|---|---|
+| `403` | Falta el permiso aplicable | `Missing permission: {permission}.` |
+| `409` | No hay siguiente estado o la transición no existe. El problema incluye `code: "invalid_transition"`, `from_state_id` y `to_state_id` (`null` si no hay siguiente) | `State {from_state_id} has no next state.` o `Page {id} cannot move from state {from_state_id} to state {to_state_id}.` |
+| `409` | Página InDesign o reserva activa de otro editor | `An InDesign page takes its state from its layout document.` o `Another editor has reserved this web canvas.` |
+| `422` | El destino no existe o no pertenece al workflow efectivo `layout`; tampoco se puede iniciar si no hay estados `layout` definidos | `Workflow state {state_id} not found.`, `State {state_id} is not a state of this brand and issue level for asset type 'layout'.` o `No workflow states are defined for asset type 'layout'.` |
+
+Un cuerpo inválido también da `422` (§3.3); una página inexistente da `404`.
+
+#### Salidas, descargas y reintento
+
+Cada salida incluye `id` (usar como `output_id`), `output_number` (número del intento dentro de la página), `page_number` (folio), `state_id` (estado que disparó la salida; puede ser `null`), `status`, `available`, `stale`, `report`, `separations`, `failure_code`, `failure_detail`, `created_at` y `completed_at` (`null` mientras no se complete). `report` es `null` sin informe; cuando hay preflight, incluye `profile: "FilmHiRes"`, `status` y `findings`.
+
+| `status` | Resultado |
+|---|---|
+| `pending` | Intento pendiente de completar |
+| `ready` | Preflight `conformant`; `available` es `true` solo si `stale` es `false` |
+| `rejected` | Preflight `rejected` o `incomplete`; conservar el informe visible, sin descarga de PDF |
+| `failed` | Fallo de generación; consultar `failure_code` y `failure_detail` |
+
+- **PDF.** `409` con `This print output is stale.` si está obsoleto, o `This print output is not ready.` si no está listo para descargar. Si la salida no existe o corresponde a otra página, ambas descargas devuelven `404` (`Print output not found on this page.`).
+- **Separaciones.** `separations` enumera las tintas guardadas; es `[]` si no se generaron. Los PNG en escala de grises muestran mayor cobertura cuanto más oscuro es el píxel. Pueden consultarse aunque la salida esté rechazada u obsoleta. Una tinta válida no guardada (por ejemplo, si se omitió la medición de tinta) da `404` con `This print output has no such separation.`; un valor fuera de `c`, `m`, `y`, `k` da `422`.
+- **Reintento.** Crea el siguiente `output_number` con el folio, el estado y la revisión del lienzo actuales. Devuelve `409` si la página no usa el lienzo web (`This page does not use the web canvas layout engine.`), no está en un estado de salida (`The page is not in a print output trigger state.`) o ya tiene un intento `pending` no obsoleto (`This page already has a pending print output.`). Una salida `pending` obsoleta no impide reintentar.
+
+#### Insumos y aviso de obsolescencia
+
+- **Imágenes.** `content_dx` y `content_dy` son el desplazamiento en mm de la esquina superior izquierda de la imagen respecto de la esquina superior izquierda del marco. `scale_x` y `scale_y` son fracciones del tamaño nativo por eje (píxeles divididos por los ppi de los metadatos; se usan 72 ppi cuando faltan o no son válidos). Por ejemplo, `scale_x: 0.5` coloca la imagen a la mitad de su ancho nativo. Se recorta al marco y a la página. El original debe incluir un perfil ICC de origen: sin él, la salida falla con `failure_code: "conversion_failed"` y `failure_detail: "Image placement {placement_id}: A source ICC profile is required."`.
+- **Avisos.** La aprobación conserva el archivo original y encola la preparación de una rendición `print` de la misma versión. El PDF se normaliza a CMYK, con fuentes incrustadas y negro puro, y se inspecciona; un TIFF se convierte en JPEG CMYK al tamaño objetivo de la reserva y se coloca llenando el marco. Si la preparación falla, la aprobación sigue vigente, pero el arte no es imprimible. Si una página usa un aviso sin rendición utilizable, la salida queda `failed` con `failure_code: "ad_not_printable"` y `failure_detail` indica el motivo (`Booking {booking_id} is not printable: {reason}`).
+- **Obsolescencia.** Un cambio de contenido de un insumo (`asset.content_changed`) puede marcar salidas de la página como `stale: true` sin cambiar su `status`. El SSE se filtra por `read` en el ámbito notificado de la página. Al recibirlo, volver a consultar toda la lista: `output_ids` puede omitirse cuando hay más de 350 salidas afectadas.
+
+```text
+event: print_output.stale
+data: {"brand_id":1,"issue_id":4,"page_id":12,"output_ids":[31,32]}
+```
 
 ## 6. Brechas del API para el cliente
 
