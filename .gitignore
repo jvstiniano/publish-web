@@ -28,3 +28,7 @@ playwright/.cache
 *.njsproj
 *.sln
 *.sw?
+
+# Local workspace tools
+.atl/
+start_VSCode.bat
