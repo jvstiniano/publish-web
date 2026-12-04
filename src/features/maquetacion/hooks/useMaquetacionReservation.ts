@@ -250,13 +250,23 @@ export function useMaquetacionReservation({
   }, [acquire, isBlockedByOtherTab, renewIntervalMs, reservation, status]);
 
   // Demote local reservation when another tab claims editing
+  const isDemoted = isBlockedByOtherTab && status === 'owned';
+  const effectiveStatus: ReservationStatus = isDemoted ? 'free' : status;
+  const effectiveReservation = isDemoted ? null : reservation;
+
   useEffect(() => {
-    if (isBlockedByOtherTab && status === 'owned') {
-      reservationRef.current = null;
+    if (!isDemoted) {
+      return undefined;
+    }
+    reservationRef.current = null;
+    const timer = window.setTimeout(() => {
       setReservation(null);
       setStatus('free');
-    }
-  }, [isBlockedByOtherTab, status]);
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isDemoted]);
 
   // Release reservation on unmount (§4.1.3)
   useEffect(() => {
@@ -275,15 +285,16 @@ export function useMaquetacionReservation({
   }, [pageId]);
 
   return {
-    status,
-    reservation,
+    status: effectiveStatus,
+    reservation: effectiveReservation,
     holderInfo,
     lastError,
-    hasActiveReservation: status === 'owned' && Boolean(reservation) && !isBlockedByOtherTab,
+    hasActiveReservation:
+      effectiveStatus === 'owned' && Boolean(effectiveReservation) && !isBlockedByOtherTab,
     canTriggerImplicitReserve:
       canEditGeometry &&
       !isBlockedByOtherTab &&
-      (status === 'free' || status === 'owned'),
+      (effectiveStatus === 'free' || effectiveStatus === 'owned'),
     reserve,
     ensureReservation,
     release,

@@ -178,6 +178,7 @@ describe('F19 Live Events SSE (/events)', () => {
       'readAsset',
       'listAssets',
       'readCanvasLinkedAssets',
+      'readPageDocument',
     ]);
     expect(getInvalidatedOperationsForEvent('booking.changed')).toEqual([
       'listBookings',
@@ -199,6 +200,7 @@ describe('F19 Live Events SSE (/events)', () => {
       'readContent',
       'readArtifact',
       'readCanvas',
+      'readPageDocument',
       'readCanvasLinkedAssets',
       'readCanvasAds',
     ]);

@@ -245,7 +245,18 @@ export function MaquetacionPage({
     () => parseCanvasDocument(canvasQuery.data, docQuery.data),
     [canvasQuery.data, docQuery.data],
   );
-  const [localDoc, setLocalDoc] = useState<CanvasDocumentV1 | null>(null);
+  const serverRevision = `${canvasQuery.data?.revision ?? ''}:${docQuery.data?.revision ?? ''}`;
+  const [localDocEntry, setLocalDocEntry] = useState<{
+    revision: string;
+    doc: CanvasDocumentV1;
+  } | null>(null);
+  const localDoc = localDocEntry?.revision === serverRevision ? localDocEntry.doc : null;
+  const setLocalDoc = useCallback(
+    (next: CanvasDocumentV1 | null) => {
+      setLocalDocEntry(next ? { revision: serverRevision, doc: next } : null);
+    },
+    [serverRevision],
+  );
   const effectiveDocState = localDoc ?? serverDoc;
 
   const revisionRef = useRef<string>('');
@@ -254,11 +265,6 @@ export function MaquetacionPage({
     if (rev) {
       revisionRef.current = rev;
     }
-  }, [canvasQuery.data?.revision, docQuery.data?.revision]);
-
-  // Reset local override when server data updates cleanly
-  useEffect(() => {
-    setLocalDoc(null);
   }, [canvasQuery.data?.revision, docQuery.data?.revision]);
 
   const reloadPageQueries = useCallback(async () => {

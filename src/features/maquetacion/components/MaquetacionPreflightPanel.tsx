@@ -62,7 +62,7 @@ export function MaquetacionPreflightPanel({
               data-testid={`mq-problem-${problem.code}`}
             >
               <Group gap={6} wrap="nowrap" align="flex-start">
-                <IconAlertTriangle size={14} color="#e03131" style={{ flexShrink: 0, marginTop: 2 }} />
+                <IconAlertTriangle size={14} color="var(--mp-danger)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <Stack gap={2} style={{ minWidth: 0 }}>
                   <Group gap={4}>
                     <Badge size="xs" color="alerta" variant="light">
@@ -89,7 +89,7 @@ export function MaquetacionPreflightPanel({
               data-testid={`mq-preflight-overflow-${ov.lastPlacementId}`}
             >
               <Group gap={6} wrap="nowrap" align="flex-start">
-                <IconAlertTriangle size={14} color="#e03131" style={{ flexShrink: 0, marginTop: 2 }} />
+                <IconAlertTriangle size={14} color="var(--mp-danger)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <Stack gap={2}>
                   <Group gap={4}>
                     <Badge size="xs" color="alerta" variant="filled">

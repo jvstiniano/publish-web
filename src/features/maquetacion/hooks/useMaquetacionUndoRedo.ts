@@ -33,12 +33,14 @@ const MAX_HISTORY = 50;
 export function useMaquetacionUndoRedo(): UseMaquetacionUndoRedoResult {
   const pastRef = useRef<UndoableEntry[]>([]);
   const futureRef = useRef<UndoableEntry[]>([]);
-  const [, setVersion] = useState(0);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   const push = useCallback((entry: UndoableEntry) => {
     pastRef.current = [...pastRef.current.slice(-(MAX_HISTORY - 1)), entry];
     futureRef.current = [];
-    setVersion((v) => v + 1);
+    setCanUndo(true);
+    setCanRedo(false);
   }, []);
 
   const popUndo = useCallback((): UndoableEntry | null => {
@@ -47,7 +49,8 @@ export function useMaquetacionUndoRedo(): UseMaquetacionUndoRedoResult {
     const entry = past[past.length - 1];
     pastRef.current = past.slice(0, -1);
     futureRef.current = [...futureRef.current, entry];
-    setVersion((v) => v + 1);
+    setCanUndo(pastRef.current.length > 0);
+    setCanRedo(true);
     return entry;
   }, []);
 
@@ -57,19 +60,21 @@ export function useMaquetacionUndoRedo(): UseMaquetacionUndoRedoResult {
     const entry = future[future.length - 1];
     futureRef.current = future.slice(0, -1);
     pastRef.current = [...pastRef.current, entry];
-    setVersion((v) => v + 1);
+    setCanUndo(true);
+    setCanRedo(futureRef.current.length > 0);
     return entry;
   }, []);
 
   const clear = useCallback(() => {
     pastRef.current = [];
     futureRef.current = [];
-    setVersion((v) => v + 1);
+    setCanUndo(false);
+    setCanRedo(false);
   }, []);
 
   return {
-    canUndo: pastRef.current.length > 0,
-    canRedo: futureRef.current.length > 0,
+    canUndo,
+    canRedo,
     push,
     popUndo,
     popRedo,

@@ -355,7 +355,7 @@ export function MaquetacionCanvas({
             onDropAssetOnCanvas(rawAssetId, slot.left, slot.top, slot.id);
           }}
         >
-          <span style={{ fontSize: 10, padding: 2, color: '#1971c2', display: 'block' }}>
+          <span style={{ fontSize: 10, padding: 2, color: 'var(--mp-info)', display: 'block' }}>
             Hueco: {slot.role ?? slot.id}
           </span>
         </div>
@@ -375,7 +375,7 @@ export function MaquetacionCanvas({
             zIndex: 2,
           }}
         >
-          <span style={{ fontSize: 10, padding: 4, color: '#495057', display: 'block' }}>
+          <span style={{ fontSize: 10, padding: 4, color: 'var(--mp-text-muted)', display: 'block' }}>
             Aviso #{ad.booking_id} ({ad.file_format}) — solo lectura
           </span>
         </div>
@@ -468,7 +468,7 @@ export function MaquetacionCanvas({
                   }}
                 />
               ) : (
-                <div style={{ padding: 4, fontSize: 10, color: '#343a40', lineHeight: 1.25 }}>
+                <div style={{ padding: 4, fontSize: 10, color: 'var(--mp-text-muted)', lineHeight: 1.25 }}>
                   <strong>{p.element_name ?? `#${p.placed_asset_id ?? p.id}`}</strong>
                   <div>
                     {p.placement_type} · {roundMm(rect.width)}×{roundMm(rect.height)} mm
@@ -566,14 +566,14 @@ export function MaquetacionCanvas({
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  color: '#111827',
+                  color: 'var(--mp-paper-ink)',
                 }}
               >
                 {folioPreviewText ?? 'Folio'}
               </div>
             )}
             {f.type === 'box' && f.excludes_text && (
-              <span style={{ fontSize: 9, color: '#d9480f', padding: 2, display: 'block' }}>
+              <span style={{ fontSize: 9, color: 'var(--mp-warning)', padding: 2, display: 'block' }}>
                 Ciñe texto
               </span>
             )}
@@ -623,7 +623,7 @@ export function MaquetacionCanvas({
               }
             }}
           >
-            <span style={{ fontSize: 9, color: '#d9480f', padding: 2, display: 'block' }}>
+            <span style={{ fontSize: 9, color: 'var(--mp-warning)', padding: 2, display: 'block' }}>
               Exclusión
             </span>
           </div>

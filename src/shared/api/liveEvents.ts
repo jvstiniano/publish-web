@@ -170,6 +170,157 @@ export interface UseLiveEventsOptions {
   maxBackoffMs?: number;
 }
 
+function buildEventsUrl(brandId: number | null, issueId: number | null): string {
+  const baseUrl = (client.getConfig().baseUrl ?? 'http://localhost:8000').replace(/\/+$/, '');
+  const url = new URL(`${baseUrl}/events`);
+  if (brandId !== null) {
+    url.searchParams.set('brand_id', String(brandId));
+    if (issueId !== null) {
+      url.searchParams.set('issue_id', String(issueId));
+    }
+  }
+  return url.toString();
+}
+
+interface LiveEventsLoopParams {
+  signal: AbortSignal;
+  queryClient: QueryClient;
+  brandId: number | null;
+  issueId: number | null;
+  initialBackoffMs: number;
+  maxBackoffMs: number;
+}
+
+async function runLiveEventsLoop({
+  signal,
+  queryClient,
+  brandId,
+  issueId,
+  initialBackoffMs,
+  maxBackoffMs,
+}: LiveEventsLoopParams): Promise<void> {
+  let backoffMs = initialBackoffMs;
+
+  while (!signal.aborted) {
+    const currentSnap = sessionStore.getSnapshot();
+    if (!currentSnap.accessToken) {
+      break;
+    }
+
+    if (currentSnap.refreshToken && sessionStore.isAccessTokenExpiringSoon(60)) {
+      const ok = await refreshSession();
+      if (!ok || signal.aborted) break;
+    }
+
+    const activeToken = sessionStore.getSnapshot().accessToken;
+    if (!activeToken || signal.aborted) {
+      break;
+    }
+
+    let shouldDelayReconnect = true;
+
+    try {
+      const response = await globalThis.fetch(buildEventsUrl(brandId, issueId), {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${activeToken}`,
+          Accept: 'text/event-stream',
+        },
+        signal,
+      });
+
+      if (signal.aborted) break;
+
+      if (response.status === 401) {
+        const refreshed = await refreshSession();
+        if (!refreshed || signal.aborted) break;
+        backoffMs = initialBackoffMs;
+        continue;
+      }
+
+      if (response.status === 403 || response.status === 404 || response.status === 422) {
+        break;
+      }
+
+      if (!response.ok || !response.body) {
+        // 503 or unexpected failure -> progressive backoff
+        const waited = await waitWithAbort(backoffMs, signal);
+        if (!waited) break;
+        backoffMs = Math.min(maxBackoffMs, backoffMs * 2);
+        continue;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let reconnectNow = false;
+
+      while (!signal.aborted) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parsed = parseSseFrames(buffer);
+        buffer = parsed.remainder;
+
+        for (const frame of parsed.frames) {
+          if (frame.event === 'ready') {
+            backoffMs = initialBackoffMs;
+            invalidateOperations(queryClient, ALL_LIVE_RESYNC_OPERATIONS);
+            emitLiveEvent('ready', frame.data);
+          } else if (frame.event === 'auth_expired') {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore cancel error
+            }
+            const refreshed = await refreshSession();
+            if (!refreshed || signal.aborted) {
+              return;
+            }
+            backoffMs = initialBackoffMs;
+            reconnectNow = true;
+            shouldDelayReconnect = false;
+            break;
+          } else if (frame.event === 'resync') {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore cancel error
+            }
+            reconnectNow = false;
+            shouldDelayReconnect = true;
+            break;
+          } else {
+            const ops = getInvalidatedOperationsForEvent(frame.event);
+            if (ops.length > 0) {
+              invalidateOperations(queryClient, ops);
+            }
+            emitLiveEvent(frame.event, frame.data);
+          }
+        }
+
+        if (reconnectNow || (shouldDelayReconnect && parsed.frames.some((f) => f.event === 'resync'))) {
+          break;
+        }
+      }
+
+      if (reconnectNow) {
+        continue;
+      }
+    } catch {
+      if (signal.aborted) break;
+    }
+
+    if (signal.aborted) break;
+
+    if (shouldDelayReconnect) {
+      const waited = await waitWithAbort(backoffMs, signal);
+      if (!waited) break;
+      backoffMs = Math.min(maxBackoffMs, backoffMs * 2);
+    }
+  }
+}
+
 /**
  * F19 streaming `fetch` SSE client for `GET /events?brand_id&issue_id`.
  * Never uses query tokens or native `EventSource`. Waits for `ready` before resyncing,
@@ -194,142 +345,14 @@ export function useLiveEvents({
     const controller = new AbortController();
     const { signal } = controller;
 
-    const buildEventsUrl = (): string => {
-      const baseUrl = (client.getConfig().baseUrl ?? 'http://localhost:8000').replace(/\/+$/, '');
-      const url = new URL(`${baseUrl}/events`);
-      if (brandId !== null) {
-        url.searchParams.set('brand_id', String(brandId));
-        if (issueId !== null) {
-          url.searchParams.set('issue_id', String(issueId));
-        }
-      }
-      return url.toString();
-    };
-
-    const runLoop = async () => {
-      let backoffMs = initialBackoffMs;
-
-      while (!signal.aborted) {
-        const currentSnap = sessionStore.getSnapshot();
-        if (!currentSnap.accessToken) {
-          break;
-        }
-
-        if (currentSnap.refreshToken && sessionStore.isAccessTokenExpiringSoon(60)) {
-          const ok = await refreshSession();
-          if (!ok || signal.aborted) break;
-        }
-
-        const activeToken = sessionStore.getSnapshot().accessToken;
-        if (!activeToken || signal.aborted) {
-          break;
-        }
-
-        let shouldDelayReconnect = true;
-
-        try {
-          const response = await globalThis.fetch(buildEventsUrl(), {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${activeToken}`,
-              Accept: 'text/event-stream',
-            },
-            signal,
-          });
-
-          if (signal.aborted) break;
-
-          if (response.status === 401) {
-            const refreshed = await refreshSession();
-            if (!refreshed || signal.aborted) break;
-            backoffMs = initialBackoffMs;
-            continue;
-          }
-
-          if (response.status === 403 || response.status === 404 || response.status === 422) {
-            break;
-          }
-
-          if (!response.ok || !response.body) {
-            // 503 or unexpected failure -> progressive backoff
-            const waited = await waitWithAbort(backoffMs, signal);
-            if (!waited) break;
-            backoffMs = Math.min(maxBackoffMs, backoffMs * 2);
-            continue;
-          }
-
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = '';
-          let reconnectNow = false;
-
-          while (!signal.aborted) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const parsed = parseSseFrames(buffer);
-            buffer = parsed.remainder;
-
-            for (const frame of parsed.frames) {
-              if (frame.event === 'ready') {
-                backoffMs = initialBackoffMs;
-                invalidateOperations(queryClient, ALL_LIVE_RESYNC_OPERATIONS);
-                emitLiveEvent('ready', frame.data);
-              } else if (frame.event === 'auth_expired') {
-                try {
-                  await reader.cancel();
-                } catch {
-                  // ignore cancel error
-                }
-                const refreshed = await refreshSession();
-                if (!refreshed || signal.aborted) {
-                  return;
-                }
-                backoffMs = initialBackoffMs;
-                reconnectNow = true;
-                shouldDelayReconnect = false;
-                break;
-              } else if (frame.event === 'resync') {
-                try {
-                  await reader.cancel();
-                } catch {
-                  // ignore cancel error
-                }
-                reconnectNow = false;
-                shouldDelayReconnect = true;
-                break;
-              } else {
-                const ops = getInvalidatedOperationsForEvent(frame.event);
-                if (ops.length > 0) {
-                  invalidateOperations(queryClient, ops);
-                }
-                emitLiveEvent(frame.event, frame.data);
-              }
-            }
-
-            if (reconnectNow || (shouldDelayReconnect && parsed.frames.some((f) => f.event === 'resync'))) {
-              break;
-            }
-          }
-
-          if (reconnectNow) {
-            continue;
-          }
-        } catch {
-          if (signal.aborted) break;
-        }
-
-        if (signal.aborted) break;
-
-        if (shouldDelayReconnect) {
-          const waited = await waitWithAbort(backoffMs, signal);
-          if (!waited) break;
-          backoffMs = Math.min(maxBackoffMs, backoffMs * 2);
-        }
-      }
-    };
-
-    void runLoop();
+    void runLiveEventsLoop({
+      signal,
+      queryClient,
+      brandId,
+      issueId,
+      initialBackoffMs,
+      maxBackoffMs,
+    });
 
     return () => {
       controller.abort();

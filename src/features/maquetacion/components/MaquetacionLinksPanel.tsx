@@ -117,7 +117,7 @@ export function MaquetacionLinksPanel({
 
                 {isOutdated && (
                   <Group gap={4} wrap="nowrap" data-testid={`mq-link-outdated-${link.placement_id}`}>
-                    <IconAlertTriangle size={14} color="#e03131" />
+                    <IconAlertTriangle size={14} color="var(--mp-danger)" />
                     <Text size="xs" c="alerta">
                       Vínculo desactualizado
                     </Text>

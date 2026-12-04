@@ -44,7 +44,9 @@ export function useMaquetacionPreviewsAndFit(
   const [refreshTickByAsset, setRefreshTickByAsset] = useState<Record<number, number>>({});
   const objectUrlsRef = useRef<string[]>([]);
   const placementsRef = useRef<DocumentPlacement[]>(placements);
-  placementsRef.current = placements;
+  useEffect(() => {
+    placementsRef.current = placements;
+  }, [placements]);
 
   const refreshAsset = useCallback((assetId: number) => {
     setRefreshTickByAsset((prev) => ({
