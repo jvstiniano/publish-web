@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ArticleContentBlocks } from '@/features/redaccion/utils/contentBlocks';
 import {
@@ -49,15 +49,43 @@ export interface UseMaquetaPreviewResult {
 }
 
 function extractProblemDetail(error: unknown): string | null {
+  if (typeof error === 'string' && error.trim()) {
+    return error.trim();
+  }
   if (!error || typeof error !== 'object') return null;
   const record = error as Record<string, unknown>;
   if (typeof record.detail === 'string' && record.detail.trim()) {
-    return record.detail;
+    return record.detail.trim();
+  }
+  if (Array.isArray(record.detail) && record.detail.length > 0) {
+    const first = record.detail[0];
+    if (
+      first &&
+      typeof first === 'object' &&
+      typeof (first as Record<string, unknown>).msg === 'string' &&
+      String((first as Record<string, unknown>).msg).trim()
+    ) {
+      return String((first as Record<string, unknown>).msg).trim();
+    }
   }
   if (typeof record.title === 'string' && record.title.trim()) {
-    return record.title;
+    return record.title.trim();
   }
   return null;
+}
+
+function buildFrameErrorReason(status: number | undefined, error: unknown): string {
+  const detail = extractProblemDetail(error);
+  if (detail) {
+    return detail;
+  }
+  if (status === 422) {
+    return 'Falta un estilo tipográfico configurado para componer este cuadro.';
+  }
+  if (status === 503) {
+    return 'Motor de composición no disponible.';
+  }
+  return 'No se pudo componer la vista previa de este cuadro.';
 }
 
 /**
@@ -146,6 +174,11 @@ export function useMaquetaPreview({
     }));
   }, [pageFrames, pagePlacements]);
 
+  const targetFramesRef = useRef(targetFrames);
+  useEffect(() => {
+    targetFramesRef.current = targetFrames;
+  }, [targetFrames]);
+
   const targetFrameIdsKey = useMemo(
     () => targetFrames.map((f) => f.placementId).join(','),
     [targetFrames],
@@ -220,16 +253,16 @@ export function useMaquetaPreview({
     };
   }, [active, pageId, ppi, reloadCounter]);
 
-  // 2. Fetch live draft frame PNGs immediately on entering Maqueta / changing page, then 1.5s debounce (§4.6)
+  // 2. Fetch live draft frame PNGs immediately on entering Maqueta / changing page / refreshing, then 1.5s debounce (§4.6)
   useEffect(() => {
-    if (!active || !assetId || !pageId || targetFrames.length === 0 || !serializedBlocks) {
+    if (!active || !assetId || !pageId || !targetFrameIdsKey || !serializedBlocks) {
       if (!active) {
         lastFetchedPageKeyRef.current = null;
       }
       return undefined;
     }
 
-    const pageActivationKey = `${assetId}:${pageId}:${targetFrameIdsKey}`;
+    const pageActivationKey = `${assetId}:${pageId}:${targetFrameIdsKey}:${reloadCounter}`;
     const isInitialLoadForPage = lastFetchedPageKeyRef.current !== pageActivationKey;
     const delay = isInitialLoadForPage ? 0 : debounceMs;
     const seq = ++frameSeqRef.current;
@@ -237,11 +270,15 @@ export function useMaquetaPreview({
     const controller = new AbortController();
 
     const timer = window.setTimeout(() => {
+      const currentTargetFrames = targetFramesRef.current;
+      if (currentTargetFrames.length === 0) {
+        return;
+      }
       lastFetchedPageKeyRef.current = pageActivationKey;
       setIsFramesLoading(true);
 
       void Promise.all(
-        targetFrames.map(async (frame) => {
+        currentTargetFrames.map(async (frame) => {
           try {
             const result = await previewFrame({
               body: {
@@ -269,7 +306,7 @@ export function useMaquetaPreview({
               return {
                 kind: 'error' as const,
                 frame,
-                reason: extractProblemDetail(result.error),
+                reason: buildFrameErrorReason(status, result.error),
               };
             }
 
@@ -288,7 +325,7 @@ export function useMaquetaPreview({
             return {
               kind: 'error' as const,
               frame,
-              reason: null,
+              reason: buildFrameErrorReason(undefined, err),
             };
           }
         }),
@@ -362,11 +399,20 @@ export function useMaquetaPreview({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [active, assetId, debounceMs, pageId, ppi, serializedBlocks, targetFrameIdsKey, targetFrames]);
+  }, [
+    active,
+    assetId,
+    debounceMs,
+    pageId,
+    ppi,
+    reloadCounter,
+    serializedBlocks,
+    targetFrameIdsKey,
+  ]);
 
-  const refreshPagePreview = () => {
+  const refreshPagePreview = useCallback(() => {
     setReloadCounter((c) => c + 1);
-  };
+  }, []);
 
   return {
     pageImageUrl,

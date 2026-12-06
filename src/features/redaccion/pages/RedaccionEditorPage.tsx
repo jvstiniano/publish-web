@@ -88,6 +88,7 @@ import {
   readAssetFitQueryKey,
   readAssetOptions,
   readAssetQueryKey,
+  readCatalogOptions,
   updateAssetMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { subscribeLiveEvents, useLiveEvents } from '@/shared/api/liveEvents';
@@ -97,6 +98,24 @@ import { ProblemAlert } from '@/shared/ui/ProblemAlert';
 import { formatDisplayDateTime } from '@/shared/utils/dateTime';
 
 export const DEFAULT_AUTOSAVE_INTERVAL_MS = 2 * 60_000;
+
+const CORE_STYLE_ROLES = [
+  'headline',
+  'subhead',
+  'body',
+  'caption',
+  'byline',
+  'pull_quote',
+] as const;
+
+const CORE_STYLE_ROLE_LABELS: Record<(typeof CORE_STYLE_ROLES)[number], string> = {
+  headline: 'Titular (headline)',
+  subhead: 'Subtítulo (subhead)',
+  body: 'Cuerpo (body)',
+  caption: 'Pie de foto (caption)',
+  byline: 'Firma (byline)',
+  pull_quote: 'Destacado (pull_quote)',
+};
 
 function formatTimeHHMM(iso: string): string {
   const date = new Date(iso);
@@ -238,6 +257,21 @@ export function RedaccionEditorPage({
   );
 
   const typography = useBrandTypography(asset?.brand_id, articlePlacements.placements);
+  const brandCatalogQuery = useQuery({
+    ...readCatalogOptions({ path: { brand_id: asset?.brand_id ?? 0 } }),
+    enabled: Boolean(asset?.brand_id && asset.brand_id > 0),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+
+  const missingCoreStyleRoles = useMemo(() => {
+    if (!brandCatalogQuery.data) return [];
+    const configuredRoles = new Set(
+      brandCatalogQuery.data.paragraph_styles.map((style) => style.role.trim().toLowerCase()),
+    );
+    return CORE_STYLE_ROLES.filter((role) => !configuredRoles.has(role));
+  }, [brandCatalogQuery.data]);
+
   const composeFitState = useComposeFit({
     assetId: asset?.id,
     contentBlocks: localBlocks,
@@ -246,9 +280,10 @@ export function RedaccionEditorPage({
     refreshToken: fitRefreshToken,
   });
 
+  const { reloadPlacements } = articlePlacements;
   const handlePlacementNotFound = useCallback(() => {
-    void articlePlacements.reloadPlacements();
-  }, [articlePlacements]);
+    void reloadPlacements();
+  }, [reloadPlacements]);
 
   const maquetaPreview = useMaquetaPreview({
     active: isArticleLoaded && activeView === 'maqueta',
@@ -1058,6 +1093,34 @@ export function RedaccionEditorPage({
         }}
       >
         <Stack gap="md">
+          {isArticleLoaded &&
+          !brandCatalogQuery.isPending &&
+          !brandCatalogQuery.isError &&
+          missingCoreStyleRoles.length > 0 ? (
+            <Alert
+              color="sol"
+              variant="light"
+              icon={<IconTypography size={16} />}
+              title={t(
+                'redaccion.editor.missingStylesTitle',
+                'Marca sin estilos tipográficos completos',
+              )}
+              data-testid="redaccion-missing-styles-alert"
+            >
+              <Text size="sm">
+                {t(
+                  'redaccion.editor.missingStylesBody',
+                  'Faltan estilos de párrafo configurados para los roles: {{roles}}. Configúralos en Estructura editorial o solicítalos a un administrador de marca para visualizar la composición tipográfica real.',
+                  {
+                    roles: missingCoreStyleRoles
+                      .map((role) => CORE_STYLE_ROLE_LABELS[role])
+                      .join(', '),
+                  },
+                )}
+              </Text>
+            </Alert>
+          ) : null}
+
           {tabLock.isBlockedByOtherTab ? (
             <Alert color="sol" variant="light" data-testid="redaccion-other-tab-alert">
               <Group justify="space-between" align="center" wrap="wrap" gap="xs">

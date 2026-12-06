@@ -51,27 +51,35 @@ export function useArticlePlacements(
     return Array.from(seen.values());
   }, [frames]);
 
-  const placementQueries = useQueries({
+  const combinePlacements = useCallback(
+    (results: Array<{ data?: PlacementRead[]; isPending: boolean }>) => {
+      const list: PlacementRead[] = [];
+      if (assetId) {
+        for (const query of results) {
+          if (query.data) {
+            for (const placement of query.data) {
+              if (placement.placed_asset_id === assetId) {
+                list.push(placement);
+              }
+            }
+          }
+        }
+      }
+      return {
+        placements: list,
+        isPlacementsPending: results.some((query) => query.isPending),
+      };
+    },
+    [assetId],
+  );
+
+  const { placements, isPlacementsPending } = useQueries({
     queries: pages.map((page) => ({
       ...listPlacementsOptions({ path: { page_id: page.issuePageId } }),
       enabled: Boolean(enabled && assetId && page.issuePageId > 0),
     })),
+    combine: combinePlacements,
   });
-
-  const placements = useMemo<PlacementRead[]>(() => {
-    if (!assetId) return [];
-    const list: PlacementRead[] = [];
-    for (const query of placementQueries) {
-      if (query.data) {
-        for (const placement of query.data) {
-          if (placement.placed_asset_id === assetId) {
-            list.push(placement);
-          }
-        }
-      }
-    }
-    return list;
-  }, [assetId, placementQueries]);
 
   const reloadPlacements = useCallback(async () => {
     if (!assetId) return;
@@ -87,14 +95,16 @@ export function useArticlePlacements(
     );
   }, [assetId, pages, queryClient]);
 
-  const isLoading =
-    fitQuery.isPending || placementQueries.some((query) => query.isPending);
+  const isLoading = fitQuery.isPending || isPlacementsPending;
 
-  return {
-    frames,
-    placements,
-    pages,
-    isLoading,
-    reloadPlacements,
-  };
+  return useMemo(
+    () => ({
+      frames,
+      placements,
+      pages,
+      isLoading,
+      reloadPlacements,
+    }),
+    [frames, placements, pages, isLoading, reloadPlacements],
+  );
 }

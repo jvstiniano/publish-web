@@ -189,7 +189,7 @@ export function MaquetaView({
 
             {framePreviews.map((entry) => {
               const placement = placementsById.get(entry.placementId);
-              if (!placement || !entry.blobUrl) {
+              if (!placement || (!entry.blobUrl && !entry.errorReason)) {
                 return null;
               }
               const leftPct = (placement.pos_left / pageDimensions.width) * 100;
@@ -200,10 +200,49 @@ export function MaquetaView({
                 ? t(`redaccion.editor.fields.${entry.articleField}`)
                 : t('redaccion.fitBar.wholeArticle');
 
+              if (!entry.blobUrl && entry.errorReason) {
+                return (
+                  <Box
+                    key={entry.placementId}
+                    data-testid={`redaccion-maqueta-frame-error-${entry.placementId}`}
+                    role="status"
+                    style={{
+                      position: 'absolute',
+                      left: `${leftPct}%`,
+                      top: `${topPct}%`,
+                      width: `${widthPct}%`,
+                      height: `${heightPct}%`,
+                      backgroundColor: 'rgba(255, 249, 219, 0.92)',
+                      border: '1px dashed var(--mantine-color-sol-6)',
+                      padding: 6,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      gap: 4,
+                      overflow: 'hidden',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      color="sol"
+                      leftSection={<IconAlertTriangle size={11} />}
+                    >
+                      {fieldName}
+                    </Badge>
+                    <Text size="xs" c="dark" lineClamp={4} style={{ lineHeight: 1.25 }}>
+                      {entry.errorReason}
+                    </Text>
+                  </Box>
+                );
+              }
+
               return (
                 <img
                   key={entry.placementId}
-                  src={entry.blobUrl}
+                  src={entry.blobUrl ?? ''}
                   alt={t('redaccion.maqueta.framePreviewAlt', { field: fieldName })}
                   data-testid={`redaccion-maqueta-frame-${entry.placementId}`}
                   style={{
@@ -266,7 +305,11 @@ export function MaquetaView({
                     style={{ maxWidth: '100%', display: 'block' }}
                   />
                 ) : entry.errorReason ? (
-                  <Alert color="sol" variant="light">
+                  <Alert
+                    color="sol"
+                    variant="light"
+                    data-testid={`redaccion-maqueta-frame-error-${entry.placementId}`}
+                  >
                     {entry.errorReason}
                   </Alert>
                 ) : null}
