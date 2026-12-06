@@ -1,6 +1,6 @@
 import { Box, Group, Select, Stack, Tabs, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditorialContext } from '@/app/context/editorialContextStore';
 import { FlatplanCanvas } from '@/features/flatplan/components/FlatplanCanvas';
@@ -48,6 +48,14 @@ export function FlatplanPage({ onOpenWebCanvas, onOpenInRedaccion }: FlatplanPag
   const defaultIssue = issues.find((item) => item.is_current) ?? issues[0];
   const effectiveIssueId = sharedCtx?.issueId ?? localIssueId ?? defaultIssue?.id ?? null;
   const activeIssue = issues.find((item) => item.id === effectiveIssueId) ?? null;
+
+  useEffect(() => {
+    const prev = document.title;
+    document.title = `${t('nav.flatplan', 'Planillo')} | ${t('app.name', 'MyPublish')}`;
+    return () => {
+      document.title = prev;
+    };
+  }, [t]);
 
   const handleSelectBrand = (brandId: number) => {
     setLocalBrandId(brandId);

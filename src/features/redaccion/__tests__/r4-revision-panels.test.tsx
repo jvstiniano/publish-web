@@ -448,6 +448,24 @@ describe('R4 Redacción — Control de cambios, Notas, Historial y Enviar a…',
     let restoredCalled = false;
 
     server.use(
+      http.get(`${API_BASE}/users`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 9,
+              username: 'editor_jefe',
+              full_name: 'Ana Editor',
+              email: 'ana@example.com',
+              is_active: true,
+              is_superadmin: false,
+              created_at: '2026-12-01T00:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 200,
+          offset: 0,
+        }),
+      ),
       http.get(`${API_BASE}/assets/301/versions`, () =>
         HttpResponse.json({ items: versions, total: versions.length, limit: 50, offset: 0 }),
       ),
@@ -473,6 +491,10 @@ describe('R4 Redacción — Control de cambios, Notas, Historial y Enviar a…',
     await user.click(await screen.findByTestId('redaccion-panel-btn-historial'));
 
     expect(await screen.findByTestId('redaccion-version-20')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId('redaccion-version-20')).toHaveTextContent('Ana Editor');
+    });
+    expect(screen.getByTestId('redaccion-version-19')).toHaveTextContent('Usuario #7');
     expect(screen.getByTestId('redaccion-version-19')).toHaveTextContent('Permanente');
 
     // Restore is disabled until user clicks "Continuar aquí" to claim editing tab

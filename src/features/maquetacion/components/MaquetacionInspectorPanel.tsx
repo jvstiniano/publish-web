@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
 } from '@mantine/core';
+import type { KeyboardEvent } from 'react';
 import { IconExternalLink, IconLink, IconTrash } from '@tabler/icons-react';
 import type { BrandGridSpec, RectMm } from '@/features/maquetacion/utils/canvasGeometry';
 import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
@@ -43,6 +44,14 @@ export interface MaquetacionInspectorPanelProps {
   onDeleteExclusion: (exclusionId: string) => void;
   onOpenInRedaccion?: (assetId: number) => void;
   onStartLinkChain?: (placement: DocumentPlacement) => void;
+  onQuickImageFit?: (placement: DocumentPlacement, mode: 'fill' | 'fit' | 'reset') => void;
+}
+
+function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    event.currentTarget.blur();
+  }
 }
 
 /** Right-side Geometry & Properties Inspector for placements, frames, and exclusions (mm). */
@@ -63,6 +72,7 @@ export function MaquetacionInspectorPanel({
   onDeleteExclusion,
   onOpenInRedaccion,
   onStartLinkChain,
+  onQuickImageFit,
 }: MaquetacionInspectorPanelProps) {
   if (selectedPlacement) {
     const isAd = selectedPlacement.placement_type === 'ad_slot' || Boolean(selectedPlacement.ad_booking_id);
@@ -93,6 +103,7 @@ export function MaquetacionInspectorPanel({
             size="xs"
             value={selectedPlacement.pos_left}
             readOnly={!canEdit || isAd}
+            onKeyDown={blurOnEnter}
             onBlur={(e) => {
               const val = Number(e.currentTarget.value);
               if (Number.isFinite(val) && val !== selectedPlacement.pos_left) {
@@ -110,6 +121,7 @@ export function MaquetacionInspectorPanel({
             size="xs"
             value={selectedPlacement.pos_top}
             readOnly={!canEdit || isAd}
+            onKeyDown={blurOnEnter}
             onBlur={(e) => {
               const val = Number(e.currentTarget.value);
               if (Number.isFinite(val) && val !== selectedPlacement.pos_top) {
@@ -131,6 +143,7 @@ export function MaquetacionInspectorPanel({
             min={4}
             value={selectedPlacement.width}
             readOnly={!canEdit || isAd}
+            onKeyDown={blurOnEnter}
             onBlur={(e) => {
               const val = Number(e.currentTarget.value);
               if (Number.isFinite(val) && val >= 4 && val !== selectedPlacement.width) {
@@ -149,6 +162,7 @@ export function MaquetacionInspectorPanel({
             min={4}
             value={selectedPlacement.height}
             readOnly={!canEdit || isAd}
+            onKeyDown={blurOnEnter}
             onBlur={(e) => {
               const val = Number(e.currentTarget.value);
               if (Number.isFinite(val) && val >= 4 && val !== selectedPlacement.height) {
@@ -174,6 +188,7 @@ export function MaquetacionInspectorPanel({
                 max={12}
                 value={selectedPlacement.columns_count}
                 readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
                 onBlur={(e) => {
                   const val = Math.max(1, Math.round(Number(e.currentTarget.value)));
                   if (Number.isFinite(val) && val !== selectedPlacement.columns_count) {
@@ -187,6 +202,7 @@ export function MaquetacionInspectorPanel({
                 min={0}
                 value={selectedPlacement.gutter_mm ?? brandGrid.gutterMm}
                 readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
                 onBlur={(e) => {
                   const val = Number(e.currentTarget.value);
                   if (Number.isFinite(val) && val >= 0) {
@@ -217,6 +233,7 @@ export function MaquetacionInspectorPanel({
               size="xs"
               disabled={!canEdit}
               defaultValue={selectedPlacement.style_variant ?? ''}
+              onKeyDown={blurOnEnter}
               onBlur={(e) => {
                 const next = e.currentTarget.value.trim() || null;
                 if (next !== selectedPlacement.style_variant) {
@@ -267,6 +284,7 @@ export function MaquetacionInspectorPanel({
                 size="xs"
                 value={selectedPlacement.content_dx}
                 readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
                 onBlur={(e) => {
                   const val = Number(e.currentTarget.value);
                   if (Number.isFinite(val) && val !== selectedPlacement.content_dx) {
@@ -279,6 +297,7 @@ export function MaquetacionInspectorPanel({
                 size="xs"
                 value={selectedPlacement.content_dy}
                 readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
                 onBlur={(e) => {
                   const val = Number(e.currentTarget.value);
                   if (Number.isFinite(val) && val !== selectedPlacement.content_dy) {
@@ -295,6 +314,7 @@ export function MaquetacionInspectorPanel({
                 min={0.1}
                 value={selectedPlacement.scale_x}
                 readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
                 onBlur={(e) => {
                   const val = Number(e.currentTarget.value);
                   if (Number.isFinite(val) && val > 0 && val !== selectedPlacement.scale_x) {
@@ -309,6 +329,7 @@ export function MaquetacionInspectorPanel({
                 min={0.1}
                 value={selectedPlacement.scale_y}
                 readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
                 onBlur={(e) => {
                   const val = Number(e.currentTarget.value);
                   if (Number.isFinite(val) && val > 0 && val !== selectedPlacement.scale_y) {
@@ -317,6 +338,61 @@ export function MaquetacionInspectorPanel({
                 }}
               />
             </Group>
+            {canEdit && (
+              <Group gap={4} grow>
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  onClick={() =>
+                    onQuickImageFit
+                      ? onQuickImageFit(selectedPlacement, 'fill')
+                      : onUpdatePlacementProps(selectedPlacement, {
+                          content_dx: 0,
+                          content_dy: 0,
+                          scale_x: 1,
+                          scale_y: 1,
+                        })
+                  }
+                  data-testid="mq-image-fill-btn"
+                >
+                  Llenar marco
+                </Button>
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  onClick={() =>
+                    onQuickImageFit
+                      ? onQuickImageFit(selectedPlacement, 'fit')
+                      : onUpdatePlacementProps(selectedPlacement, {
+                          content_dx: 0,
+                          content_dy: 0,
+                          scale_x: 0.9,
+                          scale_y: 0.9,
+                        })
+                  }
+                  data-testid="mq-image-fit-btn"
+                >
+                  Encajar
+                </Button>
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  onClick={() =>
+                    onQuickImageFit
+                      ? onQuickImageFit(selectedPlacement, 'reset')
+                      : onUpdatePlacementProps(selectedPlacement, {
+                          content_dx: 0,
+                          content_dy: 0,
+                          scale_x: 1,
+                          scale_y: 1,
+                        })
+                  }
+                  data-testid="mq-image-reset-btn"
+                >
+                  Restablecer
+                </Button>
+              </Group>
+            )}
           </>
         )}
 

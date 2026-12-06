@@ -101,21 +101,31 @@ function resolveDefaultStyleRole(articleField?: string | null): string {
   const normalized = articleField?.trim().toLowerCase();
   switch (normalized) {
     case 'highlights':
+    case 'destacado':
+    case 'destacados':
       return 'pull_quote';
     case 'title':
     case 'headline':
     case 'titular':
+    case 'titulo':
+    case 'título':
       return 'headline';
     case 'subtitle':
     case 'subhead':
     case 'bajada':
+    case 'standfirst':
+    case 'kicker':
+    case 'volanta':
       return 'subhead';
     case 'byline':
     case 'firma':
       return 'byline';
     case 'caption':
+    case 'captions':
     case 'epigrafe':
     case 'epígrafe':
+    case 'epigrafes':
+    case 'epígrafes':
       return 'caption';
     default:
       return 'body';
@@ -477,6 +487,20 @@ export function MaquetacionPage({
     setZoom(next);
     setLiveStatusMessage(`Zoom ajustado a ${Math.round(next * 100)} %`);
   }, [pageHeightMm, pageWidthMm]);
+
+  const hasAutoFitRef = useRef(false);
+  useEffect(() => {
+    if (hasAutoFitRef.current || !docQuery.data) return undefined;
+    const el = viewportRef.current;
+    if (!el || el.clientWidth <= 0 || el.clientHeight <= 0) return undefined;
+    const frameId = window.requestAnimationFrame(() => {
+      if (hasAutoFitRef.current) return;
+      hasAutoFitRef.current = true;
+      const next = computeFitZoom(el.clientWidth, el.clientHeight, pageWidthMm, pageHeightMm);
+      setZoom(next);
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [docQuery.data, pageHeightMm, pageWidthMm]);
 
   const handleZoomIn = useCallback(() => {
     setZoom((z) => {
@@ -1208,6 +1232,14 @@ export function MaquetacionPage({
     docQuery.data?.page_number ?? pageQuery.data?.page_number ?? String(pageId);
   const pageOrder = docQuery.data?.page_order ?? pageQuery.data?.page_order ?? pageId;
 
+  useEffect(() => {
+    const prev = document.title;
+    document.title = `Maquetación · Pág. ${pageNumberLabel} | MyPublish`;
+    return () => {
+      document.title = prev;
+    };
+  }, [pageNumberLabel]);
+
   const folioPreview = useMemo(
     () =>
       formatFolioPreview(
@@ -1318,7 +1350,7 @@ export function MaquetacionPage({
                 onClick={() => void reservation.release()}
                 data-testid="mq-release-btn"
               >
-                Liberar
+                Devolver
               </Button>
             </>
           ) : reservation.status === 'reserved_by_other' && reservation.holderInfo ? (
@@ -1701,6 +1733,43 @@ export function MaquetacionPage({
                   setLiveStatusMessage(
                     `Enlazando desde caja #${p.id}: selecciona otra caja del mismo artículo.`,
                   );
+                }}
+                onQuickImageFit={(p, mode) => {
+                  if (mode === 'reset') {
+                    void persistPlacementPatch(p, {
+                      content_dx: 0,
+                      content_dy: 0,
+                      scale_x: 1,
+                      scale_y: 1,
+                    });
+                    return;
+                  }
+                  if (mode === 'fill') {
+                    void persistPlacementPatch(p, {
+                      content_dx: 0,
+                      content_dy: 0,
+                      scale_x: 1,
+                      scale_y: 1,
+                    });
+                    return;
+                  }
+                  // mode === 'fit': compute uniform scale to fit entire image inside frame
+                  const imgEl = document.querySelector<HTMLImageElement>(
+                    `[data-testid="mq-placement-${p.id}"] img`,
+                  );
+                  let fitScale = 0.9;
+                  if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0 && p.width > 0 && p.height > 0) {
+                    const imgRatio = imgEl.naturalWidth / imgEl.naturalHeight;
+                    const boxRatio = p.width / p.height;
+                    const coverRatio = Math.max(imgRatio / boxRatio, boxRatio / imgRatio);
+                    fitScale = Math.max(0.1, Math.round((1 / coverRatio) * 100) / 100);
+                  }
+                  void persistPlacementPatch(p, {
+                    content_dx: 0,
+                    content_dy: 0,
+                    scale_x: fitScale,
+                    scale_y: fitScale,
+                  });
                 }}
               />
             )}

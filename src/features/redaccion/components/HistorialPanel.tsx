@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import type { AssetDetail } from '@/shared/api/generated';
 import {
   diffVersionsOptions,
+  listUsersOptions,
   listVersionsOptions,
   listVersionsQueryKey,
   readAssetQueryKey,
@@ -53,6 +54,21 @@ export function HistorialPanel({
     ...listVersionsOptions({ path: { asset_id: assetId } }),
     enabled: assetId > 0,
   });
+
+  const usersQuery = useQuery({
+    ...listUsersOptions({ query: { limit: 200, offset: 0 } }),
+    enabled: assetId > 0,
+    retry: false,
+  });
+
+  const usersById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const u of usersQuery.data?.items ?? []) {
+      const label = u.full_name?.trim() || u.username;
+      if (label) map.set(u.id, label);
+    }
+    return map;
+  }, [usersQuery.data?.items]);
 
   const versions = useMemo(() => versionsQuery.data?.items ?? [], [versionsQuery.data?.items]);
 
@@ -208,7 +224,8 @@ export function HistorialPanel({
 
                 <Group justify="space-between" align="center" mt={4}>
                   <Text size="xs" c="dimmed">
-                    {t('redaccion.cambios.authorUser', { id: version.created_by })}
+                    {usersById.get(version.created_by) ??
+                      t('redaccion.cambios.authorUser', { id: version.created_by })}
                   </Text>
 
                   <Group gap={4}>

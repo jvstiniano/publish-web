@@ -5,13 +5,21 @@ import {
   Divider,
   Group,
   Loader,
+  Menu,
   Select,
   Stack,
   Text,
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import { IconPhoto, IconPlus, IconQuote, IconSearch, IconTypography } from '@tabler/icons-react';
+import {
+  IconChevronDown,
+  IconPhoto,
+  IconPlus,
+  IconQuote,
+  IconSearch,
+  IconTypography,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { CanvasSlotView } from '@/features/maquetacion/components/MaquetacionCanvas';
@@ -30,7 +38,19 @@ export interface PlaceAssetRequest {
   styleRole?: string | null;
   leftMm?: number;
   topMm?: number;
+  widthMm?: number;
+  heightMm?: number;
 }
+
+const ARTICLE_PLACEMENT_FIELDS = [
+  { field: 'headline', label: 'Título', styleRole: 'headline' },
+  { field: 'standfirst', label: 'Bajada', styleRole: 'subhead' },
+  { field: 'byline', label: 'Firma', styleRole: 'byline' },
+  { field: 'body', label: 'Cuerpo', styleRole: 'body' },
+  { field: 'captions', label: 'Epígrafes', styleRole: 'caption' },
+  { field: 'highlights', label: 'Destacados', styleRole: 'pull_quote' },
+  { field: 'kicker', label: 'Volanta', styleRole: 'subhead' },
+] as const;
 
 export interface MaquetacionContentPanelProps {
   pageId: number;
@@ -167,6 +187,20 @@ export function MaquetacionContentPanel({
             assetState != null &&
             assetState.advance_on_first_placement === false;
           const placeDisabled = !canEdit || blockedByWorkflow;
+          const disabledReason = !canEdit
+            ? 'Reserva la página para colocar contenido'
+            : blockedByWorkflow
+              ? 'El estado actual no permite colocar esta imagen por primera vez. Habilítalo en Flujos y cierres o cambia su estado.'
+              : null;
+
+          const wrapWithDisabledTooltip = (node: React.ReactNode, reason: string | null) =>
+            reason ? (
+              <Tooltip label={reason} multiline w={240} withinPortal>
+                <span>{node}</span>
+              </Tooltip>
+            ) : (
+              node
+            );
 
           const placeButton = (
             <Button
@@ -188,6 +222,63 @@ export function MaquetacionContentPanel({
             </Button>
           );
 
+          const fieldMenuButton = isArticle ? (
+            <Menu withinPortal position="bottom-start">
+              <Menu.Target>
+                <Button
+                  size="compact-xs"
+                  variant="default"
+                  rightSection={<IconChevronDown size={12} />}
+                  disabled={!canEdit}
+                  loading={isPlacing}
+                  data-testid={`mq-place-field-menu-${asset.id}`}
+                >
+                  Colocar campo…
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {ARTICLE_PLACEMENT_FIELDS.map((item) => (
+                  <Menu.Item
+                    key={item.field}
+                    onClick={() =>
+                      onPlaceAsset({
+                        assetId: asset.id,
+                        assetType: asset.asset_type,
+                        slotId: selectedSlotId,
+                        articleField: item.field,
+                        styleRole: item.styleRole,
+                      })
+                    }
+                    data-testid={`mq-place-field-${asset.id}-${item.field}`}
+                  >
+                    {item.label}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          ) : null;
+
+          const highlightButton = isArticle ? (
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              leftSection={<IconQuote size={12} />}
+              disabled={!canEdit}
+              loading={isPlacing}
+              onClick={() =>
+                onPlaceAsset({
+                  assetId: asset.id,
+                  assetType: asset.asset_type,
+                  articleField: 'highlights',
+                  styleRole: 'pull_quote',
+                })
+              }
+              data-testid={`mq-place-highlight-${asset.id}`}
+            >
+              Destacado
+            </Button>
+          ) : null;
+
           return (
             <Card
               key={asset.id}
@@ -197,6 +288,7 @@ export function MaquetacionContentPanel({
               draggable={canEdit && !blockedByWorkflow}
               onDragStart={(e) => {
                 e.dataTransfer.setData('application/x-mypublish-asset-id', String(asset.id));
+                e.dataTransfer.setData('application/x-mypublish-asset-type', asset.asset_type);
                 e.dataTransfer.effectAllowed = 'copy';
               }}
               data-testid={`mq-content-asset-${asset.id}`}
@@ -205,15 +297,15 @@ export function MaquetacionContentPanel({
                 <Group justify="space-between" wrap="nowrap" gap={4}>
                   <Group gap={6} wrap="nowrap" style={{ minWidth: 0 }}>
                     {isArticle ? (
-                      <IconTypography size={14} aria-hidden="true" />
+                      <IconTypography size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
                     ) : (
-                      <IconPhoto size={14} aria-hidden="true" />
+                      <IconPhoto size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
                     )}
                     <Text size="xs" fw={600} truncate>
                       {asset.name}
                     </Text>
                   </Group>
-                  <Group gap={4} wrap="nowrap">
+                  <Group gap={4} wrap="nowrap" style={{ flexShrink: 0 }}>
                     {assetState && (
                       <Badge
                         size="xs"
@@ -224,45 +316,32 @@ export function MaquetacionContentPanel({
                         {assetState.name}
                       </Badge>
                     )}
-                    <Badge size="xs" variant="outline" color="gray">
+                    <Badge
+                      size="xs"
+                      variant="outline"
+                      color="gray"
+                      style={{ flexShrink: 0 }}
+                      data-testid={`mq-content-asset-id-${asset.id}`}
+                    >
                       #{asset.id}
                     </Badge>
                   </Group>
                 </Group>
 
-                <Group gap={4}>
-                  {blockedByWorkflow ? (
-                    <Tooltip
-                      label="El estado actual no permite colocar esta imagen por primera vez. Habilítalo en Flujos y cierres o cambia su estado."
-                      multiline
-                      w={240}
-                      withinPortal
-                    >
-                      <span>{placeButton}</span>
-                    </Tooltip>
-                  ) : (
-                    placeButton
-                  )}
-                  {isArticle && (
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
-                      leftSection={<IconQuote size={12} />}
-                      disabled={!canEdit}
-                      loading={isPlacing}
-                      onClick={() =>
-                        onPlaceAsset({
-                          assetId: asset.id,
-                          assetType: asset.asset_type,
-                          articleField: 'highlights',
-                          styleRole: 'pull_quote',
-                        })
-                      }
-                      data-testid={`mq-place-highlight-${asset.id}`}
-                    >
-                      Destacado
-                    </Button>
-                  )}
+                <Group gap={4} wrap="wrap">
+                  {wrapWithDisabledTooltip(placeButton, disabledReason)}
+                  {fieldMenuButton
+                    ? wrapWithDisabledTooltip(
+                        fieldMenuButton,
+                        !canEdit ? 'Reserva la página para colocar contenido' : null,
+                      )
+                    : null}
+                  {highlightButton
+                    ? wrapWithDisabledTooltip(
+                        highlightButton,
+                        !canEdit ? 'Reserva la página para colocar contenido' : null,
+                      )
+                    : null}
                 </Group>
               </Stack>
             </Card>

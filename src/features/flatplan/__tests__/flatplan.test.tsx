@@ -239,6 +239,7 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     );
 
     renderFlatplanApp(<FlatplanPage />);
+    expect(document.title).toBe('Planillo | MyPublish');
 
     await waitFor(
       () => {
@@ -311,6 +312,7 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     );
 
     renderFlatplanApp(<FlatplanPage />);
+    expect(document.title).toBe('Planillo | MyPublish');
 
     await waitFor(
       () => {
@@ -410,6 +412,7 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     );
 
     renderFlatplanApp(<FlatplanPage />);
+    expect(document.title).toBe('Planillo | MyPublish');
 
     await waitFor(
       () => {
@@ -520,6 +523,7 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     );
 
     renderFlatplanApp(<FlatplanPage />);
+    expect(document.title).toBe('Planillo | MyPublish');
 
     const pageOne = await screen.findByTestId('flatplan-page-1001');
     expect(pageOne.style.aspectRatio).toBe('280 / 410');
@@ -594,6 +598,7 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     );
 
     renderFlatplanApp(<FlatplanPage />);
+    expect(document.title).toBe('Planillo | MyPublish');
 
     // Normal view (default)
     const stateBadgeNormal = await screen.findByTestId('flatplan-page-state-1');

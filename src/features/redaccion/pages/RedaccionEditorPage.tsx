@@ -328,7 +328,7 @@ export function RedaccionEditorPage({
 
   useEffect(() => {
     if (asset?.name) {
-      document.title = `${asset.name} — ${t('redaccion.title')} | ${t('app.name')}`;
+      document.title = `${asset.name} · ${t('redaccion.title')} | ${t('app.name')}`;
       return;
     }
     document.title = `${t('redaccion.title')} | ${t('app.name')}`;
