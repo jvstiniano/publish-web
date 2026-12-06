@@ -49,6 +49,7 @@ export interface MaquetacionCanvasProps {
   slots?: CanvasSlotView[];
   ads?: CanvasAdRead[];
   selected: SelectedCanvasTarget;
+  selectedBoxIds?: string[];
   canEdit: boolean;
   /** Preview image URLs keyed by placement ID (article PNG or image rendition). */
   placementPreviewUrls?: Record<number, string>;
@@ -62,6 +63,8 @@ export interface MaquetacionCanvasProps {
   /** Active chain-linking source placement ID (MQ2). */
   linkingFromPlacementId?: number | null;
   onSelect: (target: SelectedCanvasTarget) => void;
+  onToggleSelectBox?: (frameId: string, additive: boolean) => void;
+  onDropImageOnBox?: (assetId: number, frame: CanvasFrame) => void;
   onMovePlacementCommit?: (placement: DocumentPlacement, nextRect: RectMm) => void;
   onMoveFrameCommit?: (frame: CanvasFrame, nextRect: RectMm) => void;
   onMoveExclusionCommit?: (exclusion: Exclusion, nextRect: RectMm) => void;
@@ -130,6 +133,7 @@ export function MaquetacionCanvas({
   slots = [],
   ads = [],
   selected,
+  selectedBoxIds = [],
   canEdit,
   placementPreviewUrls = {},
   placementPreviewErrors = {},
@@ -138,6 +142,8 @@ export function MaquetacionCanvas({
   folioParity = 'even',
   linkingFromPlacementId = null,
   onSelect,
+  onToggleSelectBox,
+  onDropImageOnBox,
   onMovePlacementCommit,
   onMoveFrameCommit,
   onMoveExclusionCommit,
@@ -742,7 +748,10 @@ export function MaquetacionCanvas({
         const rect: RectMm = isDraggingThis
           ? drag.currentRect
           : { left: f.left, top: f.top, width: f.width, height: f.height };
-        const isSelected = selected?.kind === 'frame' && selected.id === f.id;
+        const boxOrderIndex =
+          f.type === 'box' && selectedBoxIds.length > 0 ? selectedBoxIds.indexOf(f.id) : -1;
+        const isSelected =
+          (selected?.kind === 'frame' && selected.id === f.id) || boxOrderIndex >= 0;
 
         return (
           <div
@@ -762,15 +771,66 @@ export function MaquetacionCanvas({
             }}
             onClick={(e) => {
               e.stopPropagation();
+              if (f.type === 'box' && onToggleSelectBox) {
+                onToggleSelectBox(f.id, e.shiftKey);
+              }
               onSelect({ kind: 'frame', id: f.id });
             }}
             onPointerDown={(e) => {
+              if (f.type === 'box' && e.shiftKey) {
+                e.stopPropagation();
+                return;
+              }
               onSelect({ kind: 'frame', id: f.id });
               if (activeTool === 'select') {
                 startDrag(e, 'move', 'frame', targetKey, rect, { frame: f });
               }
             }}
+            onDragOver={
+              f.type === 'box'
+                ? (e) => {
+                    if (!canEdit) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                : undefined
+            }
+            onDrop={
+              f.type === 'box'
+                ? (e) => {
+                    if (!canEdit || !onDropImageOnBox) return;
+                    const rawAssetId = Number(
+                      e.dataTransfer.getData('application/x-mypublish-asset-id'),
+                    );
+                    const assetType = e.dataTransfer.getData('application/x-mypublish-asset-type');
+                    if (Number.isFinite(rawAssetId) && rawAssetId > 0 && assetType === 'image') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onDropImageOnBox(rawAssetId, f);
+                    }
+                  }
+                : undefined
+            }
           >
+            {f.type === 'box' && selectedBoxIds.length > 1 && boxOrderIndex >= 0 && (
+              <span
+                data-testid={`mq-box-order-${f.id}`}
+                style={{
+                  position: 'absolute',
+                  top: 2,
+                  left: 2,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '0 4px',
+                  borderRadius: 3,
+                  backgroundColor: '#228be6',
+                  color: '#fff',
+                  lineHeight: '16px',
+                }}
+              >
+                {boxOrderIndex + 1}
+              </span>
+            )}
             {f.type === 'folio' && (
               <div
                 data-testid={`mq-folio-preview-${f.id}`}

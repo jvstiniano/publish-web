@@ -735,4 +735,267 @@ describe('Fase 2 Maquetación — 2.1, 2.2 (Inspector) y 2.6 (Quick wins)', () =
 
     expect(await screen.findByText('Cajas enlazadas')).toBeInTheDocument();
   });
+
+  it('2.3a: Shift+clicks two Recuadro frames, creates article from boxes, chains placements, and removes temporary boxes', async () => {
+    const user = userEvent.setup();
+    const docWithTwoBoxes: PageDocumentRead = {
+      ...baseDoc,
+      placements: [],
+      z_order: [
+        { kind: 'frame', id: 'box-1', z: 1 },
+        { kind: 'frame', id: 'box-2', z: 2 },
+      ],
+      frames: [
+        { id: 'box-1', type: 'box', left: 14, top: 30, width: 80, height: 100, z: 1, properties: {} },
+        { id: 'box-2', type: 'box', left: 100, top: 30, width: 80, height: 120, z: 2, properties: {} },
+      ],
+    };
+    registerBaseHandlers(docWithTwoBoxes);
+
+    let createAssetBody: Record<string, unknown> | null = null;
+    const placedBodies: Array<Record<string, unknown>> = [];
+    const savedStates: Array<Record<string, unknown>> = [];
+
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () =>
+        HttpResponse.json({
+          ...sampleCanvas,
+          web_canvas_state: {
+            schema_version: 1,
+            frames: docWithTwoBoxes.frames,
+            exclusions: [],
+            chains: [],
+            slots: [],
+            editor: {},
+          },
+        }),
+      ),
+      http.post(`${API_BASE}/assets`, async ({ request }) => {
+        createAssetBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            id: 950,
+            public_uid: 'art-950',
+            brand_id: 1,
+            issue_id: 10,
+            section_id: 3,
+            state_id: 10,
+            asset_type: 'article',
+            name: createAssetBody.name,
+            slugline: createAssetBody.slugline ?? null,
+            routed_to_user_id: null,
+            routed_to_group_id: null,
+            major_version: 1,
+            minor_version: 0,
+            deadline: null,
+            deadline_soft: null,
+            deadline_manually_changed: false,
+            word_count: 0,
+            char_count: 0,
+            line_count: 0,
+            paragraph_count: 0,
+            planned_page_range: null,
+            placed_page_range: null,
+            storage_key: null,
+            file_format: null,
+            file_size_bytes: 0,
+            content_source: null,
+            external_document_id: null,
+            rating: 0,
+            is_closed: false,
+            created_by: 7,
+            updated_by: 7,
+            created_at: '2026-12-01T10:00:00Z',
+            updated_at: '2026-12-01T10:00:00Z',
+          },
+          { status: 201 },
+        );
+      }),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        placedBodies.push(body);
+        return HttpResponse.json(
+          {
+            ...baseDoc.placements[0],
+            id: 800 + placedBodies.length,
+            placed_asset_id: body.asset_id,
+            pos_left: body.pos_left,
+            pos_top: body.pos_top,
+            width: body.width,
+            height: body.height,
+          },
+          { status: 201 },
+        );
+      }),
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        savedStates.push(body.web_canvas_state as Record<string, unknown>);
+        return HttpResponse.json({
+          ...sampleCanvas,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+    );
+
+    renderWithProviders(<MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} />);
+
+    // Select first box, then Shift+click second box
+    const box1 = await screen.findByTestId('mq-frame-box-1');
+    const box2 = screen.getByTestId('mq-frame-box-2');
+    await user.click(box1);
+    fireEvent.click(box2, { shiftKey: true });
+
+    expect(await screen.findByTestId('mq-box-order-box-1')).toHaveTextContent('1');
+    expect(screen.getByTestId('mq-box-order-box-2')).toHaveTextContent('2');
+
+    // Open modal, enter title, submit
+    const createBtn = await screen.findByTestId('mq-create-article-from-boxes-btn');
+    expect(createBtn).toHaveTextContent('(2)');
+    await user.click(createBtn);
+
+    await user.type(await screen.findByTestId('mq-create-article-title'), 'Crónica desde cajas');
+    await user.click(screen.getByTestId('mq-create-article-submit'));
+
+    await waitFor(() => {
+      expect(savedStates.length).toBeGreaterThan(0);
+    });
+
+    expect(createAssetBody).toMatchObject({
+      brand_id: 1,
+      issue_id: 10,
+      asset_type: 'article',
+      name: 'Crónica desde cajas',
+    });
+    expect(placedBodies).toHaveLength(2);
+    expect(placedBodies[0]).toMatchObject({
+      asset_id: 950,
+      pos_left: 14,
+      pos_top: 30,
+      width: 80,
+      height: 100,
+      article_field: 'body',
+      style_role: 'body',
+    });
+    expect(placedBodies[1]).toMatchObject({
+      asset_id: 950,
+      pos_left: 100,
+      pos_top: 30,
+      width: 80,
+      height: 120,
+    });
+
+    const lastSaved = savedStates.at(-1)!;
+    expect(lastSaved.frames).toEqual([]);
+    expect(lastSaved.chains).toEqual([[801, 802]]);
+  });
+
+  it('2.3b: dropping an image onto a Recuadro or clicking Colocar en recuadro converts box to image placement', async () => {
+    const user = userEvent.setup();
+    const docWithBoxes: PageDocumentRead = {
+      ...baseDoc,
+      placements: [],
+      z_order: [
+        { kind: 'frame', id: 'box-img-1', z: 1 },
+        { kind: 'frame', id: 'box-img-2', z: 2 },
+      ],
+      frames: [
+        { id: 'box-img-1', type: 'box', left: 20, top: 40, width: 95, height: 65, z: 1, properties: {} },
+        { id: 'box-img-2', type: 'box', left: 130, top: 40, width: 70, height: 55, z: 2, properties: {} },
+      ],
+    };
+    registerBaseHandlers(docWithBoxes);
+
+    const placedBodies: Array<Record<string, unknown>> = [];
+    const savedStates: Array<Record<string, unknown>> = [];
+
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () =>
+        HttpResponse.json({
+          ...sampleCanvas,
+          web_canvas_state: {
+            schema_version: 1,
+            frames: docWithBoxes.frames,
+            exclusions: [],
+            chains: [],
+            slots: [],
+            editor: {},
+          },
+        }),
+      ),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        placedBodies.push(body);
+        return HttpResponse.json(
+          {
+            ...baseDoc.placements[1],
+            id: 820 + placedBodies.length,
+            placed_asset_id: body.asset_id,
+            pos_left: body.pos_left,
+            pos_top: body.pos_top,
+            width: body.width,
+            height: body.height,
+          },
+          { status: 201 },
+        );
+      }),
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        savedStates.push(body.web_canvas_state as Record<string, unknown>);
+        return HttpResponse.json({
+          ...sampleCanvas,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+    );
+
+    renderWithProviders(<MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} />);
+
+    // 1) Drop image #15 onto box-img-1
+    const box1 = await screen.findByTestId('mq-frame-box-img-1');
+    fireEvent.drop(box1, {
+      dataTransfer: {
+        getData: (key: string) =>
+          key === 'application/x-mypublish-asset-id'
+            ? '15'
+            : key === 'application/x-mypublish-asset-type'
+              ? 'image'
+              : '',
+      },
+    });
+
+    await waitFor(() => {
+      expect(placedBodies.length).toBe(1);
+    });
+    expect(placedBodies[0]).toMatchObject({
+      asset_id: 15,
+      pos_left: 20,
+      pos_top: 40,
+      width: 95,
+      height: 65,
+    });
+    expect(placedBodies[0]?.style_role).toBeUndefined();
+    expect(
+      ((savedStates.at(-1)?.frames as Array<{ id: string }>) ?? []).some(
+        (f) => f.id === 'box-img-1',
+      ),
+    ).toBe(false);
+
+    // 2) Select box-img-2 and click "Colocar en recuadro" in Contenido
+    await user.click(await screen.findByTestId('mq-frame-box-img-2'));
+    await user.click(screen.getByRole('tab', { name: 'Contenido' }));
+    const placeInBoxBtn = await screen.findByTestId('mq-place-asset-15');
+    expect(placeInBoxBtn).toHaveTextContent('Colocar en recuadro');
+    await user.click(placeInBoxBtn);
+
+    await waitFor(() => {
+      expect(placedBodies.length).toBe(2);
+    });
+    expect(placedBodies[1]).toMatchObject({
+      asset_id: 15,
+      pos_left: 130,
+      pos_top: 40,
+      width: 70,
+      height: 55,
+    });
+  });
 });

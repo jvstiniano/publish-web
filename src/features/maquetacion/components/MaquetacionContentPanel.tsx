@@ -23,7 +23,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { CanvasSlotView } from '@/features/maquetacion/components/MaquetacionCanvas';
-import type { StateRead } from '@/shared/api/generated';
+import type { CanvasFrame, StateRead } from '@/shared/api/generated';
 import {
   listAssetsOptions,
   listIssueStatesOptions,
@@ -58,8 +58,10 @@ export interface MaquetacionContentPanelProps {
   canEdit: boolean;
   slots: CanvasSlotView[];
   workflowStates?: StateRead[];
+  selectedBoxFrame?: CanvasFrame | null;
   isPlacing: boolean;
   onPlaceAsset: (req: PlaceAssetRequest) => void;
+  onPlaceImageInBox?: (assetId: number, frame: CanvasFrame) => void;
 }
 
 /**
@@ -74,8 +76,10 @@ export function MaquetacionContentPanel({
   canEdit,
   slots,
   workflowStates,
+  selectedBoxFrame = null,
   isPlacing,
   onPlaceAsset,
+  onPlaceImageInBox,
 }: MaquetacionContentPanelProps) {
   const [search, setSearch] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
@@ -202,6 +206,9 @@ export function MaquetacionContentPanel({
               node
             );
 
+          const canPlaceInSelectedBox =
+            !isArticle && selectedBoxFrame != null && onPlaceImageInBox != null;
+
           const placeButton = (
             <Button
               size="compact-xs"
@@ -209,16 +216,24 @@ export function MaquetacionContentPanel({
               leftSection={<IconPlus size={12} />}
               disabled={placeDisabled}
               loading={isPlacing}
-              onClick={() =>
+              onClick={() => {
+                if (canPlaceInSelectedBox) {
+                  onPlaceImageInBox(asset.id, selectedBoxFrame);
+                  return;
+                }
                 onPlaceAsset({
                   assetId: asset.id,
                   assetType: asset.asset_type,
                   slotId: selectedSlotId,
-                })
-              }
+                });
+              }}
               data-testid={`mq-place-asset-${asset.id}`}
             >
-              {selectedSlotId ? 'Colocar en hueco' : 'Colocar'}
+              {canPlaceInSelectedBox
+                ? 'Colocar en recuadro'
+                : selectedSlotId
+                  ? 'Colocar en hueco'
+                  : 'Colocar'}
             </Button>
           );
 
