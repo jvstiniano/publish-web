@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PX_PER_MM } from '@/features/maquetacion/constants';
 import { MaquetacionPage } from '@/features/maquetacion/pages/MaquetacionPage';
 import { configureApiClient, resetApiClientForTests } from '@/shared/api/client';
 import type {
@@ -309,6 +310,13 @@ function registerBaseHandlers(doc: PageDocumentRead = baseDoc) {
       ]),
     ),
     http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () => HttpResponse.json(sampleCanvas)),
+    http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      return HttpResponse.json({
+        ...sampleCanvas,
+        web_canvas_state: body.web_canvas_state ?? sampleCanvas.web_canvas_state,
+      });
+    }),
     http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(doc)),
     http.get(`${API_BASE}/issue-pages/42/layout/canvas/ads`, () => HttpResponse.json([])),
     http.get(`${API_BASE}/issue-pages/42/layout/canvas/linked-assets`, () => HttpResponse.json([])),
@@ -515,5 +523,216 @@ describe('Fase 2 Maquetación — 2.1, 2.2 (Inspector) y 2.6 (Quick wins)', () =
 
     await user.hover(placeBtn.closest('span')!);
     expect(await screen.findByText('Reserva la página para colocar contenido')).toBeInTheDocument();
+  });
+
+  it('2.2: applies live pan transform during Mode A drag and commits direct scale handle', async () => {
+    const user = userEvent.setup();
+    registerBaseHandlers();
+
+    const TINY_PNG = new Uint8Array([
+      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+      0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 10, 73, 68, 65, 84, 120, 156, 99, 0, 1, 0, 0, 5, 0, 1,
+      13, 10, 45, 180, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ]);
+    const patchBodies: Array<Record<string, unknown>> = [];
+
+    server.use(
+      http.get(`${API_BASE}/assets/902/renditions`, () =>
+        HttpResponse.json([
+          {
+            id: 1,
+            asset_id: 902,
+            purpose: 'web_preview',
+            storage_key: 'renditions/902.png',
+            file_format: 'png',
+            width_px: 200,
+            height_px: 160,
+            created_at: '2026-12-01T10:00:00Z',
+          },
+        ]),
+      ),
+      http.get(`${API_BASE}/assets/902/renditions/1/content`, () =>
+        new HttpResponse(new Blob([TINY_PNG], { type: 'image/png' }), {
+          status: 200,
+          headers: { 'Content-Type': 'image/png' },
+        }),
+      ),
+      http.patch(
+        `${API_BASE}/issue-pages/42/layout/canvas/placements/702`,
+        async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          patchBodies.push(body);
+          return HttpResponse.json({
+            ...baseDoc.placements[1],
+            ...body,
+          });
+        },
+      ),
+    );
+
+    renderWithProviders(<MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} />);
+
+    // Activate Selección directa (A)
+    await user.click(await screen.findByTestId('mq-tool-direct_select'));
+    const imgBox = await screen.findByTestId('mq-placement-702');
+    const stage = screen.getByTestId('maquetacion-page-stage');
+
+    // Wait for image preview to render inside #702
+    const imgEl = await waitFor(() => {
+      const el = imgBox.querySelector('img');
+      expect(el).not.toBeNull();
+      return el!;
+    });
+
+    // Live pan drag (+10 mm X, +5 mm Y)
+    fireEvent.pointerDown(imgBox, { button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(stage, {
+      clientX: 100 + 10 * PX_PER_MM,
+      clientY: 100 + 5 * PX_PER_MM,
+    });
+
+    // Live transform reflects initial content_dx (6) + 10 = 16 mm
+    expect(imgEl.style.transform).toMatch(/translate\(60\.47\d*px,\s*3\.77\d*px\)/);
+
+    fireEvent.pointerUp(stage);
+    await waitFor(() => {
+      expect(patchBodies.some((b) => Math.abs(Number(b.content_dx) - 16) < 0.2)).toBe(true);
+    });
+
+    // Direct scale handle appears on selected image in Mode A
+    const scaleHandle = await screen.findByTestId('mq-direct-scale-handle-702');
+    fireEvent.pointerDown(scaleHandle, { button: 0, clientX: 200, clientY: 200 });
+    fireEvent.pointerMove(stage, {
+      clientX: 200 + 50 * PX_PER_MM,
+      clientY: 200 + 40 * PX_PER_MM,
+      shiftKey: true,
+    });
+    fireEvent.pointerUp(stage);
+
+    await waitFor(() => {
+      expect(patchBodies.some((b) => Number(b.scale_x) > 1.4 && b.scale_x === b.scale_y)).toBe(true);
+    });
+  });
+
+  it('2.4: creates frame with dragged 84x50 mm dimensions and avoids stacking placements at (16, 24)', async () => {
+    const user = userEvent.setup();
+    registerBaseHandlers();
+
+    const savedBodies: Array<Record<string, unknown>> = [];
+    const placedBodies: Array<Record<string, unknown>> = [];
+    server.use(
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        savedBodies.push(body);
+        return HttpResponse.json({
+          ...sampleCanvas,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        placedBodies.push(body);
+        return HttpResponse.json(
+          {
+            ...baseDoc.placements[0],
+            id: 760 + placedBodies.length,
+            pos_left: body.pos_left,
+            pos_top: body.pos_top,
+            width: body.width,
+            height: body.height,
+          },
+          { status: 201 },
+        );
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage
+        pageId={42}
+        issueId={10}
+        brandId={1}
+        enableLiveEvents={false}
+        draftDebounceMs={20}
+      />,
+    );
+
+    // Select Recuadro tool and drag 84 x 50 mm on stage
+    await user.click(await screen.findByTestId('mq-tool-box'));
+    const stage = screen.getByTestId('maquetacion-page-stage');
+    Object.defineProperty(stage, 'getBoundingClientRect', {
+      value: () => ({ left: 0, top: 0, width: 280 * PX_PER_MM, height: 380 * PX_PER_MM }),
+    });
+
+    fireEvent.pointerDown(stage, { button: 0, clientX: 20 * PX_PER_MM, clientY: 30 * PX_PER_MM });
+    fireEvent.pointerMove(stage, {
+      clientX: 104 * PX_PER_MM,
+      clientY: 80 * PX_PER_MM,
+    });
+    expect(screen.getByTestId('mq-draw-preview')).toBeInTheDocument();
+    fireEvent.pointerUp(stage);
+
+    await waitFor(() => {
+      expect(savedBodies.length).toBeGreaterThan(0);
+    });
+    const lastState = savedBodies.at(-1)?.web_canvas_state as {
+      frames?: Array<{ type: string; width: number; height: number }>;
+    };
+    const drawnBox = lastState.frames?.find((f) => f.type === 'box');
+    expect(drawnBox).toBeDefined();
+    expect(Math.round(drawnBox!.width)).toBe(84);
+    expect(Math.round(drawnBox!.height)).toBe(50);
+
+    // Smart placement via + Colocar avoids overlapping placement #701 / #702 or hardcoded (16, 24)
+    await user.click(screen.getByRole('tab', { name: 'Contenido' }));
+    await user.click(await screen.findByTestId('mq-place-asset-8'));
+
+    await waitFor(() => {
+      expect(placedBodies.length).toBe(1);
+    });
+    // First free slot is marginLeft (14), marginTop (18) or non-overlapping grid cell (not hardcoded 16, 24)
+    expect(placedBodies[0]?.pos_left).not.toBe(16);
+    expect(placedBodies[0]?.pos_top).not.toBe(24);
+  });
+
+  it('2.5: renders visible SVG chain arrow for linked placements and shows toast on Enlazar caja', async () => {
+    const user = userEvent.setup();
+    const docWithSecondArticle: PageDocumentRead = {
+      ...baseDoc,
+      chains: [[701, 703]],
+      placements: [
+        ...baseDoc.placements,
+        {
+          ...baseDoc.placements[0],
+          id: 703,
+          element_guid: 'g-703',
+          element_name: 'Continuación nota',
+          pos_left: 140,
+          pos_top: 180,
+          width: 90,
+          height: 110,
+        },
+      ],
+    };
+    registerBaseHandlers(docWithSecondArticle);
+
+    renderWithProviders(
+      <MaquetacionPage
+        pageId={42}
+        issueId={10}
+        brandId={1}
+        enableLiveEvents={false}
+        draftDebounceMs={20}
+      />,
+    );
+
+    // Selecting #701 displays the SVG chain connector to #703
+    await user.click(await screen.findByTestId('mq-placement-701'));
+    expect(await screen.findByTestId('mq-chain-link-701-703')).toBeInTheDocument();
+
+    // Unlink / test linking flow on a fresh non-chained doc or linking #703 -> #701 shows toast
+    await user.click(screen.getByTestId('mq-start-chain-btn'));
+    await user.click(screen.getByTestId('mq-placement-703'));
+
+    expect(await screen.findByText('Cajas enlazadas')).toBeInTheDocument();
   });
 });

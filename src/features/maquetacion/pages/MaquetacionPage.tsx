@@ -12,11 +12,13 @@ import {
   Text,
   Tooltip,
 } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
   IconArrowLeft,
   IconGridDots,
+  IconLink,
   IconLock,
   IconLockOpen,
   IconMagnet,
@@ -62,6 +64,8 @@ import {
   buildCanvasSaveState,
   createDefaultExclusion,
   createDefaultFrame,
+  createFrameFromRect,
+  findFreePlacementPosition,
   formatFolioPreview,
   isCanvasDraftEmptyForTemplate,
   linkPlacementsInChains,
@@ -316,6 +320,7 @@ export function MaquetacionPage({
   const [zoom, setZoom] = useState<number>(1);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [snapToGrid, setSnapToGrid] = useState<boolean>(true);
+  const [showChains, setShowChains] = useState<boolean>(false);
   const [selected, setSelected] = useState<SelectedCanvasTarget>(null);
   const [linkingFromPlacementId, setLinkingFromPlacementId] = useState<number | null>(null);
   const [liveStatusMessage, setLiveStatusMessage] = useState<string>('');
@@ -738,6 +743,44 @@ export function MaquetacionPage({
           req.styleRole ??
           (req.assetType !== 'image' ? resolveDefaultStyleRole(req.articleField) : undefined);
 
+        const targetWidth = req.widthMm ?? 90;
+        const targetHeight = req.heightMm ?? 70;
+        let targetLeft = req.leftMm;
+        let targetTop = req.topMm;
+
+        if (!req.slotId && (targetLeft == null || targetTop == null)) {
+          const existingRects: RectMm[] = [
+            ...(docQuery.data?.placements ?? []).map((p) => ({
+              left: p.pos_left,
+              top: p.pos_top,
+              width: p.width,
+              height: p.height,
+            })),
+            ...effectiveDocState.frames.map((f) => ({
+              left: f.left,
+              top: f.top,
+              width: f.width,
+              height: f.height,
+            })),
+            ...(adsQuery.data ?? []).map((ad) => ({
+              left: ad.pos_left,
+              top: ad.pos_top,
+              width: ad.width,
+              height: ad.height,
+            })),
+          ];
+          const freePos = findFreePlacementPosition(
+            existingRects,
+            targetWidth,
+            targetHeight,
+            pageWidthMm,
+            pageHeightMm,
+            brandGrid,
+          );
+          targetLeft = targetLeft ?? freePos.left;
+          targetTop = targetTop ?? freePos.top;
+        }
+
         const result = await placeCanvasAsset({
           path: { page_id: pageId },
           body: {
@@ -748,10 +791,10 @@ export function MaquetacionPage({
             ...(req.slotId
               ? { slot_id: req.slotId }
               : {
-                  pos_left: req.leftMm ?? 16,
-                  pos_top: req.topMm ?? 24,
-                  width: 90,
-                  height: 70,
+                  pos_left: targetLeft ?? 16,
+                  pos_top: targetTop ?? 24,
+                  width: targetWidth,
+                  height: targetHeight,
                 }),
             ...(req.articleField ? { article_field: req.articleField } : {}),
             ...(effectiveStyleRole ? { style_role: effectiveStyleRole } : {}),
@@ -778,7 +821,17 @@ export function MaquetacionPage({
         setIsPlacingAsset(false);
       }
     },
-    [pageId, reloadPageQueries, reservation],
+    [
+      adsQuery.data,
+      brandGrid,
+      docQuery.data?.placements,
+      effectiveDocState.frames,
+      pageHeightMm,
+      pageId,
+      pageWidthMm,
+      reloadPageQueries,
+      reservation,
+    ],
   );
 
   const handleUpdateLink = useCallback(
@@ -870,6 +923,31 @@ export function MaquetacionPage({
     [docQuery.data?.z_order, effectiveDocState, pageWidthMm, reservation, scheduleDocumentSave],
   );
 
+  const handleCreateRect = useCallback(
+    async (tool: 'rule' | 'box', rect: RectMm) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+
+      const before = effectiveDocState;
+      const nextZ =
+        Math.max(
+          0,
+          ...before.frames.map((f) => f.z ?? 0),
+          ...(docQuery.data?.z_order.map((z) => z.z) ?? []),
+        ) + 1;
+      const frame = createFrameFromRect(tool, rect, nextZ);
+      const next: CanvasDocumentV1 = {
+        ...before,
+        frames: [...before.frames, frame],
+      };
+      scheduleDocumentSave(next, before);
+      setSelected({ kind: 'frame', id: frame.id });
+      setActiveTool('select');
+      setLiveStatusMessage(`Marco ${tool} añadido (${frame.width}×${frame.height} mm)`);
+    },
+    [docQuery.data?.z_order, effectiveDocState, reservation, scheduleDocumentSave],
+  );
+
   // Frame update / move / delete
   const handleUpdateFrame = useCallback(
     (updated: CanvasFrame) => {
@@ -953,6 +1031,11 @@ export function MaquetacionPage({
       setLinkingFromPlacementId(null);
       scheduleDocumentSave(next, before);
       setLiveStatusMessage(`Cajas #${source.id} y #${target.id} enlazadas`);
+      notifications.show({
+        title: 'Cajas enlazadas',
+        message: `Caja #${source.id} enlazada con Caja #${target.id}.`,
+        color: 'conecta',
+      });
     },
     [docQuery.data?.placements, effectiveDocState, linkingFromPlacementId, scheduleDocumentSave],
   );
@@ -1442,6 +1525,18 @@ export function MaquetacionPage({
               <IconMagnet size={16} />
             </ActionIcon>
           </Tooltip>
+          <Tooltip label="Mostrar cadenas de texto">
+            <ActionIcon
+              size="sm"
+              variant={showChains ? 'light' : 'subtle'}
+              aria-label="Mostrar cadenas de texto"
+              aria-pressed={showChains}
+              onClick={() => setShowChains((v) => !v)}
+              data-testid="mq-toggle-chains-btn"
+            >
+              <IconLink size={16} />
+            </ActionIcon>
+          </Tooltip>
           <Tooltip label="Alejar (Ctrl -)">
             <ActionIcon
               size="sm"
@@ -1633,6 +1728,8 @@ export function MaquetacionPage({
             document={docQuery.data ?? null}
             framesOverride={effectiveDocState.frames}
             exclusionsOverride={effectiveDocState.exclusions}
+            chainsOverride={effectiveDocState.chains}
+            showAllChains={showChains}
             slots={effectiveDocState.slots}
             ads={adsQuery.data ?? []}
             selected={selected}
@@ -1651,8 +1748,20 @@ export function MaquetacionPage({
                 content_dy: Math.round(((p.content_dy ?? 0) + dyMm) * 100) / 100,
               })
             }
-            onDropAssetOnCanvas={(assetId, xMm, yMm, slotId) =>
-              void handlePlaceAsset({ assetId, leftMm: xMm, topMm: yMm, slotId: slotId ?? null })
+            onDirectSelectScaleCommit={(p, scaleX, scaleY) =>
+              void persistPlacementPatch(p, {
+                scale_x: scaleX,
+                scale_y: scaleY,
+              })
+            }
+            onDropAssetOnCanvas={(assetId, xMm, yMm, slotId, assetType) =>
+              void handlePlaceAsset({
+                assetId,
+                assetType,
+                leftMm: xMm,
+                topMm: yMm,
+                slotId: slotId ?? null,
+              })
             }
             onMoveFrameCommit={(frame, rect) =>
               handleUpdateFrame({
@@ -1673,6 +1782,7 @@ export function MaquetacionPage({
               })
             }
             onCreateAtPoint={(tool, xMm, yMm) => void handleCreateAtPoint(tool, xMm, yMm)}
+            onCreateRect={(tool, rect) => void handleCreateRect(tool, rect)}
             onChainPortClick={handleChainPortClick}
             onDoubleClickPlacement={(p) => {
               if (activeTool === 'text' && p.placed_asset_id && onOpenInRedaccion) {

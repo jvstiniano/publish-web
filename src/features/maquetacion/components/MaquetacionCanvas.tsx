@@ -44,6 +44,8 @@ export interface MaquetacionCanvasProps {
   document: PageDocumentRead | null;
   framesOverride?: CanvasFrame[];
   exclusionsOverride?: Exclusion[];
+  chainsOverride?: number[][];
+  showAllChains?: boolean;
   slots?: CanvasSlotView[];
   ads?: CanvasAdRead[];
   selected: SelectedCanvasTarget;
@@ -64,27 +66,51 @@ export interface MaquetacionCanvasProps {
   onMoveFrameCommit?: (frame: CanvasFrame, nextRect: RectMm) => void;
   onMoveExclusionCommit?: (exclusion: Exclusion, nextRect: RectMm) => void;
   onCreateAtPoint?: (tool: 'rule' | 'box' | 'folio' | 'exclusion', xMm: number, yMm: number) => void;
+  onCreateRect?: (tool: 'rule' | 'box', rect: RectMm) => void;
   onDoubleClickPlacement?: (placement: DocumentPlacement) => void;
   onChainPortClick?: (placement: DocumentPlacement) => void;
-  onDropAssetOnCanvas?: (assetId: number, xMm: number, yMm: number, slotId?: string) => void;
+  onDropAssetOnCanvas?: (
+    assetId: number,
+    xMm: number,
+    yMm: number,
+    slotId?: string,
+    assetType?: string,
+  ) => void;
   onDirectSelectDragCommit?: (
     placement: DocumentPlacement,
     dxMm: number,
     dyMm: number,
   ) => void;
+  onDirectSelectScaleCommit?: (
+    placement: DocumentPlacement,
+    scaleX: number,
+    scaleY: number,
+  ) => void;
 }
 
 interface DragSession {
-  mode: 'move' | 'resize' | 'direct_pan';
+  mode: 'move' | 'resize' | 'direct_pan' | 'direct_scale';
   targetKind: 'placement' | 'frame' | 'exclusion';
   targetKey: string;
   startClientX: number;
   startClientY: number;
   initialRect: RectMm;
   currentRect: RectMm;
+  initialScaleX?: number;
+  initialScaleY?: number;
+  currentScaleX?: number;
+  currentScaleY?: number;
   placement?: DocumentPlacement;
   frame?: CanvasFrame;
   exclusion?: Exclusion;
+}
+
+interface DrawSession {
+  tool: 'rule' | 'box';
+  startXMm: number;
+  startYMm: number;
+  currentXMm: number;
+  currentYMm: number;
 }
 
 export function MaquetacionCanvas({
@@ -99,6 +125,8 @@ export function MaquetacionCanvas({
   document: pageDoc,
   framesOverride,
   exclusionsOverride,
+  chainsOverride,
+  showAllChains = false,
   slots = [],
   ads = [],
   selected,
@@ -114,13 +142,17 @@ export function MaquetacionCanvas({
   onMoveFrameCommit,
   onMoveExclusionCommit,
   onCreateAtPoint,
+  onCreateRect,
   onDoubleClickPlacement,
   onChainPortClick,
   onDropAssetOnCanvas,
   onDirectSelectDragCommit,
+  onDirectSelectScaleCommit,
 }: MaquetacionCanvasProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const suppressNextStageClickRef = useRef(false);
   const [drag, setDrag] = useState<DragSession | null>(null);
+  const [drawSession, setDrawSession] = useState<DrawSession | null>(null);
   const [activeGuides, setActiveGuides] = useState<SmartGuide[]>([]);
 
   const pxScale = PX_PER_MM * zoom;
@@ -136,14 +168,53 @@ export function MaquetacionCanvas({
   const zItems = useMemo(() => buildZOrderedItems(effectiveDoc), [effectiveDoc]);
   const columns = useMemo(() => computeColumnRects(grid, pageWidthMm), [grid, pageWidthMm]);
   const exclusions = exclusionsOverride ?? pageDoc?.exclusions ?? [];
+  const effectiveChains = useMemo(
+    () => chainsOverride ?? pageDoc?.chains ?? [],
+    [chainsOverride, pageDoc?.chains],
+  );
 
   const chainedIds = useMemo(() => {
     const set = new Set<number>();
-    for (const chain of pageDoc?.chains ?? []) {
+    for (const chain of effectiveChains) {
       for (const id of chain) set.add(id);
     }
     return set;
-  }, [pageDoc?.chains]);
+  }, [effectiveChains]);
+
+  const visibleChainSegments = useMemo(() => {
+    const placementsById = new Map((pageDoc?.placements ?? []).map((p) => [p.id, p]));
+    const segments: Array<{
+      fromId: number;
+      toId: number;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }> = [];
+    for (const chain of effectiveChains) {
+      if (chain.length < 2) continue;
+      const shouldShow =
+        showAllChains ||
+        (selected?.kind === 'placement' && chain.includes(selected.id));
+      if (!shouldShow) continue;
+      for (let i = 0; i < chain.length - 1; i += 1) {
+        const fromId = chain[i];
+        const toId = chain[i + 1];
+        const from = placementsById.get(fromId);
+        const to = placementsById.get(toId);
+        if (!from || !to) continue;
+        segments.push({
+          fromId,
+          toId,
+          x1: roundMm(from.pos_left + from.width),
+          y1: roundMm(from.pos_top + from.height * 0.85),
+          x2: roundMm(to.pos_left),
+          y2: roundMm(to.pos_top + to.height * 0.15),
+        });
+      }
+    }
+    return segments;
+  }, [effectiveChains, pageDoc?.placements, selected, showAllChains]);
 
   const allRects = useMemo(() => {
     const list: Array<{ key: string; rect: RectMm }> = [];
@@ -175,7 +246,7 @@ export function MaquetacionCanvas({
 
   const startDrag = (
     event: PointerEvent<HTMLElement>,
-    mode: 'move' | 'resize' | 'direct_pan',
+    mode: 'move' | 'resize' | 'direct_pan' | 'direct_scale',
     targetKind: 'placement' | 'frame' | 'exclusion',
     targetKey: string,
     initialRect: RectMm,
@@ -185,6 +256,8 @@ export function MaquetacionCanvas({
     if (event.button !== 0) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    const scaleX = payload.placement?.scale_x ?? 1;
+    const scaleY = payload.placement?.scale_y ?? 1;
     setDrag({
       mode,
       targetKind,
@@ -193,11 +266,44 @@ export function MaquetacionCanvas({
       startClientY: event.clientY,
       initialRect,
       currentRect: initialRect,
+      initialScaleX: scaleX,
+      initialScaleY: scaleY,
+      currentScaleX: scaleX,
+      currentScaleY: scaleY,
       ...payload,
     });
   };
 
+  const handleStagePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.target !== stageRef.current) return;
+    if (event.button !== 0) return;
+    if (!canEdit || (activeTool !== 'rule' && activeTool !== 'box')) return;
+    const bounds = stageRef.current.getBoundingClientRect();
+    const xMm = roundMm(Math.max(0, (event.clientX - bounds.left) / pxScale));
+    const yMm = roundMm(Math.max(0, (event.clientY - bounds.top) / pxScale));
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setDrawSession({
+      tool: activeTool,
+      startXMm: xMm,
+      startYMm: yMm,
+      currentXMm: xMm,
+      currentYMm: yMm,
+    });
+  };
+
   const handleStagePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (drawSession && stageRef.current) {
+      const bounds = stageRef.current.getBoundingClientRect();
+      const xMm = roundMm(Math.max(0, (event.clientX - bounds.left) / pxScale));
+      const yMm = roundMm(Math.max(0, (event.clientY - bounds.top) / pxScale));
+      setDrawSession({
+        ...drawSession,
+        currentXMm: xMm,
+        currentYMm: yMm,
+      });
+      return;
+    }
+
     if (!drag) return;
     const dxMm = (event.clientX - drag.startClientX) / pxScale;
     const dyMm = (event.clientY - drag.startClientY) / pxScale;
@@ -210,6 +316,23 @@ export function MaquetacionCanvas({
           left: roundMm(drag.initialRect.left + dxMm),
           top: roundMm(drag.initialRect.top + dyMm),
         },
+      });
+      return;
+    }
+
+    if (drag.mode === 'direct_scale') {
+      const baseScaleX = drag.initialScaleX ?? 1;
+      const baseScaleY = drag.initialScaleY ?? 1;
+      const factorX = Math.max(0.1, (drag.initialRect.width + dxMm) / Math.max(1, drag.initialRect.width));
+      const rawFactorY = Math.max(
+        0.1,
+        (drag.initialRect.height + dyMm) / Math.max(1, drag.initialRect.height),
+      );
+      const factorY = event.shiftKey ? factorX : rawFactorY;
+      setDrag({
+        ...drag,
+        currentScaleX: Math.max(0.1, Math.round(baseScaleX * factorX * 100) / 100),
+        currentScaleY: Math.max(0.1, Math.round(baseScaleY * factorY * 100) / 100),
       });
       return;
     }
@@ -251,10 +374,48 @@ export function MaquetacionCanvas({
   };
 
   const finishDrag = () => {
+    if (drawSession) {
+      const finishedDraw = drawSession;
+      setDrawSession(null);
+      const dx = Math.abs(finishedDraw.currentXMm - finishedDraw.startXMm);
+      const dy = Math.abs(finishedDraw.currentYMm - finishedDraw.startYMm);
+      if (Math.max(dx, dy) >= 3 && onCreateRect) {
+        suppressNextStageClickRef.current = true;
+        const left = roundMm(Math.min(finishedDraw.startXMm, finishedDraw.currentXMm));
+        const top = roundMm(Math.min(finishedDraw.startYMm, finishedDraw.currentYMm));
+        if (finishedDraw.tool === 'rule') {
+          const isHorizontal = dx >= dy;
+          onCreateRect('rule', {
+            left,
+            top: isHorizontal ? roundMm(finishedDraw.startYMm) : top,
+            width: isHorizontal ? Math.max(4, roundMm(dx)) : 0.5,
+            height: isHorizontal ? 0.5 : Math.max(4, roundMm(dy)),
+          });
+        } else {
+          onCreateRect('box', {
+            left,
+            top,
+            width: Math.max(4, roundMm(dx)),
+            height: Math.max(4, roundMm(dy)),
+          });
+        }
+      }
+      return;
+    }
+
     if (!drag) return;
     const finished = drag;
     setDrag(null);
     setActiveGuides([]);
+
+    if (finished.mode === 'direct_scale' && finished.placement && onDirectSelectScaleCommit) {
+      const nextScaleX = finished.currentScaleX ?? finished.initialScaleX ?? 1;
+      const nextScaleY = finished.currentScaleY ?? finished.initialScaleY ?? 1;
+      if (nextScaleX !== finished.initialScaleX || nextScaleY !== finished.initialScaleY) {
+        onDirectSelectScaleCommit(finished.placement, nextScaleX, nextScaleY);
+      }
+      return;
+    }
 
     const moved =
       finished.currentRect.left !== finished.initialRect.left ||
@@ -281,6 +442,10 @@ export function MaquetacionCanvas({
   };
 
   const handleStageClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (suppressNextStageClickRef.current) {
+      suppressNextStageClickRef.current = false;
+      return;
+    }
     if (event.target !== stageRef.current) return;
     if (
       canEdit &&
@@ -313,6 +478,7 @@ export function MaquetacionCanvas({
         height: `${pageHeightPx}px`,
       }}
       onClick={handleStageClick}
+      onPointerDown={handleStagePointerDown}
       onPointerMove={handleStagePointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
@@ -325,10 +491,11 @@ export function MaquetacionCanvas({
         e.preventDefault();
         const rawAssetId = Number(e.dataTransfer.getData('application/x-mypublish-asset-id'));
         if (!Number.isFinite(rawAssetId) || rawAssetId <= 0) return;
+        const assetType = e.dataTransfer.getData('application/x-mypublish-asset-type') || undefined;
         const bounds = stageRef.current.getBoundingClientRect();
         const xMm = roundMm(Math.max(0, (e.clientX - bounds.left) / pxScale));
         const yMm = roundMm(Math.max(0, (e.clientY - bounds.top) / pxScale));
-        onDropAssetOnCanvas(rawAssetId, xMm, yMm);
+        onDropAssetOnCanvas(rawAssetId, xMm, yMm, undefined, assetType);
       }}
     >
       {/* Template slots (empty placeholders) */}
@@ -355,7 +522,9 @@ export function MaquetacionCanvas({
             e.stopPropagation();
             const rawAssetId = Number(e.dataTransfer.getData('application/x-mypublish-asset-id'));
             if (!Number.isFinite(rawAssetId) || rawAssetId <= 0) return;
-            onDropAssetOnCanvas(rawAssetId, slot.left, slot.top, slot.id);
+            const assetType =
+              e.dataTransfer.getData('application/x-mypublish-asset-type') || undefined;
+            onDropAssetOnCanvas(rawAssetId, slot.left, slot.top, slot.id, assetType);
           }}
         >
           <span style={{ fontSize: 10, padding: 2, color: 'var(--mp-info)', display: 'block' }}>
@@ -391,9 +560,25 @@ export function MaquetacionCanvas({
           const targetKey = `placement:${p.id}`;
           const isDraggingThis = drag?.targetKey === targetKey;
           const rect: RectMm =
-            isDraggingThis && drag.mode !== 'direct_pan'
+            isDraggingThis && drag.mode !== 'direct_pan' && drag.mode !== 'direct_scale'
               ? drag.currentRect
               : { left: p.pos_left, top: p.pos_top, width: p.width, height: p.height };
+          const liveContentDx =
+            isDraggingThis && drag.mode === 'direct_pan'
+              ? roundMm((p.content_dx ?? 0) + (drag.currentRect.left - drag.initialRect.left))
+              : (p.content_dx ?? 0);
+          const liveContentDy =
+            isDraggingThis && drag.mode === 'direct_pan'
+              ? roundMm((p.content_dy ?? 0) + (drag.currentRect.top - drag.initialRect.top))
+              : (p.content_dy ?? 0);
+          const liveScaleX =
+            isDraggingThis && drag.mode === 'direct_scale'
+              ? (drag.currentScaleX ?? p.scale_x ?? 1)
+              : (p.scale_x ?? 1);
+          const liveScaleY =
+            isDraggingThis && drag.mode === 'direct_scale'
+              ? (drag.currentScaleY ?? p.scale_y ?? 1)
+              : (p.scale_y ?? 1);
           const isSelected = selected?.kind === 'placement' && selected.id === p.id;
           const isAd = p.placement_type === 'ad_slot' || Boolean(p.ad_booking_id);
           const previewUrl = placementPreviewUrls[p.id];
@@ -465,7 +650,7 @@ export function MaquetacionCanvas({
                     objectFit: isImage ? 'cover' : 'contain',
                     objectPosition: 'top left',
                     transform: isImage
-                      ? `translate(${(p.content_dx ?? 0) * pxScale}px, ${(p.content_dy ?? 0) * pxScale}px) scale(${p.scale_x ?? 1}, ${p.scale_y ?? 1})`
+                      ? `translate(${liveContentDx * pxScale}px, ${liveContentDy * pxScale}px) scale(${liveScaleX}, ${liveScaleY})`
                       : undefined,
                     transformOrigin: 'top left',
                     pointerEvents: 'none',
@@ -532,6 +717,17 @@ export function MaquetacionCanvas({
                   data-testid={`mq-resize-placement-${p.id}`}
                   onPointerDown={(e) =>
                     startDrag(e, 'resize', 'placement', targetKey, rect, { placement: p })
+                  }
+                />
+              )}
+
+              {isSelected && canEdit && !isAd && activeTool === 'direct_select' && isImage && (
+                <div
+                  className="mq-resize-handle"
+                  data-testid={`mq-direct-scale-handle-${p.id}`}
+                  title="Escalar imagen (Mayús mantiene proporción)"
+                  onPointerDown={(e) =>
+                    startDrag(e, 'direct_scale', 'placement', targetKey, rect, { placement: p })
                   }
                 />
               )}
@@ -683,6 +879,74 @@ export function MaquetacionCanvas({
             />
           ))}
         </svg>
+      )}
+
+      {/* Visible text chains overlay */}
+      {visibleChainSegments.length > 0 && (
+        <svg
+          className="mq-chains-layer"
+          data-testid="mq-chains-overlay"
+          width={pageWidthPx}
+          height={pageHeightPx}
+          viewBox={`0 0 ${pageWidthMm} ${pageHeightMm}`}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            zIndex: 7500,
+          }}
+          aria-hidden="true"
+        >
+          <defs>
+            <marker
+              id="mq-chain-arrow"
+              markerWidth="6"
+              markerHeight="6"
+              refX="5"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L6,3 L0,6 Z" fill="#228be6" />
+            </marker>
+          </defs>
+          {visibleChainSegments.map((seg) => {
+            const midX = roundMm((seg.x1 + seg.x2) / 2);
+            const pathD = `M ${seg.x1} ${seg.y1} C ${midX} ${seg.y1}, ${midX} ${seg.y2}, ${seg.x2} ${seg.y2}`;
+            return (
+              <path
+                key={`${seg.fromId}-${seg.toId}`}
+                data-testid={`mq-chain-link-${seg.fromId}-${seg.toId}`}
+                d={pathD}
+                fill="none"
+                stroke="#228be6"
+                strokeWidth={0.8}
+                strokeDasharray="2 1.5"
+                markerEnd="url(#mq-chain-arrow)"
+              />
+            );
+          })}
+        </svg>
+      )}
+
+      {/* Drag-to-draw rubber-band preview */}
+      {drawSession && (
+        <div
+          data-testid="mq-draw-preview"
+          style={{
+            position: 'absolute',
+            left: `${Math.min(drawSession.startXMm, drawSession.currentXMm) * pxScale}px`,
+            top: `${Math.min(drawSession.startYMm, drawSession.currentYMm) * pxScale}px`,
+            width: `${Math.max(4, Math.abs(drawSession.currentXMm - drawSession.startXMm) * pxScale)}px`,
+            height: `${Math.max(
+              drawSession.tool === 'rule' ? 2 : 4,
+              Math.abs(drawSession.currentYMm - drawSession.startYMm) * pxScale,
+            )}px`,
+            border: '1.5px dashed #228be6',
+            backgroundColor: 'rgba(34, 139, 230, 0.08)',
+            pointerEvents: 'none',
+            zIndex: 8500,
+          }}
+        />
       )}
 
       {/* Smart alignment guides */}

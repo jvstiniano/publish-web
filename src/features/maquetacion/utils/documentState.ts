@@ -1,5 +1,6 @@
 import type { CanvasSlotView } from '@/features/maquetacion/components/MaquetacionCanvas';
-import { roundMm } from '@/features/maquetacion/utils/canvasGeometry';
+import type { BrandGridSpec, RectMm } from '@/features/maquetacion/utils/canvasGeometry';
+import { computeColumnRects, roundMm } from '@/features/maquetacion/utils/canvasGeometry';
 import type {
   CanvasFrame,
   CanvasRead,
@@ -137,6 +138,84 @@ export function createDefaultFrame(
     z: nextZ,
     excludes_text: false,
     properties: {},
+  };
+}
+
+export function createFrameFromRect(
+  tool: 'rule' | 'box',
+  rect: RectMm,
+  nextZ: number,
+): CanvasFrame {
+  if (tool === 'rule') {
+    const isHorizontal = rect.width >= rect.height;
+    return {
+      id: makeId('rule'),
+      type: 'rule',
+      left: roundMm(rect.left),
+      top: roundMm(rect.top),
+      width: isHorizontal ? Math.max(4, roundMm(rect.width)) : 0.5,
+      height: isHorizontal ? 0.5 : Math.max(4, roundMm(rect.height)),
+      z: nextZ,
+      properties: { stroke_mm: 0.5 },
+    };
+  }
+  return {
+    id: makeId('box'),
+    type: 'box',
+    left: roundMm(rect.left),
+    top: roundMm(rect.top),
+    width: Math.max(4, roundMm(rect.width)),
+    height: Math.max(4, roundMm(rect.height)),
+    z: nextZ,
+    excludes_text: false,
+    properties: {},
+  };
+}
+
+function rectsOverlap(a: RectMm, b: RectMm, paddingMm = 1): boolean {
+  return (
+    a.left < b.left + b.width + paddingMm &&
+    a.left + a.width + paddingMm > b.left &&
+    a.top < b.top + b.height + paddingMm &&
+    a.top + a.height + paddingMm > b.top
+  );
+}
+
+/**
+ * Finds the first grid-aligned position on the page that does not overlap existing items.
+ * Falls back to a gentle cascade offset when the page is full.
+ */
+export function findFreePlacementPosition(
+  existingRects: RectMm[],
+  widthMm: number,
+  heightMm: number,
+  pageWidthMm: number,
+  pageHeightMm: number,
+  grid: BrandGridSpec,
+): { left: number; top: number } {
+  const columns = computeColumnRects(grid, pageWidthMm);
+  const maxLeft = Math.max(grid.marginLeftMm, pageWidthMm - grid.marginRightMm - widthMm);
+  const maxTop = Math.max(grid.marginTopMm, pageHeightMm - grid.marginBottomMm - heightMm);
+  const candidateXs = Array.from(
+    new Set(columns.map((c) => roundMm(Math.min(c.left, maxLeft)))),
+  );
+  if (candidateXs.length === 0) candidateXs.push(roundMm(grid.marginLeftMm));
+
+  const stepY = Math.max(10, Math.round(grid.baselineMm * 4));
+  for (let y = grid.marginTopMm; y <= maxTop + 0.5; y += stepY) {
+    const top = roundMm(Math.min(y, maxTop));
+    for (const left of candidateXs) {
+      const candidate: RectMm = { left, top, width: widthMm, height: heightMm };
+      if (!existingRects.some((r) => rectsOverlap(candidate, r))) {
+        return { left, top };
+      }
+    }
+  }
+
+  const cascade = (existingRects.length % 5) * 10;
+  return {
+    left: roundMm(Math.min(grid.marginLeftMm + cascade, maxLeft)),
+    top: roundMm(Math.min(grid.marginTopMm + cascade, maxTop)),
   };
 }
 
