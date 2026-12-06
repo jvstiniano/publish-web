@@ -83,6 +83,7 @@ const stateSchema = z.object({
   create_permanent_version: z.boolean(),
   remove_intermediate_versions: z.boolean(),
   auto_send_to_next: z.boolean(),
+  advance_on_first_placement: z.boolean(),
 });
 
 type StateFormValues = z.infer<typeof stateSchema>;
@@ -161,6 +162,7 @@ export function StatesTransitionsPanel({ brandId, issueId }: StatesTransitionsPa
       create_permanent_version: false,
       remove_intermediate_versions: false,
       auto_send_to_next: false,
+      advance_on_first_placement: false,
     },
   });
 
@@ -283,6 +285,7 @@ export function StatesTransitionsPanel({ brandId, issueId }: StatesTransitionsPa
       create_permanent_version: false,
       remove_intermediate_versions: false,
       auto_send_to_next: false,
+      advance_on_first_placement: false,
     });
     openDrawer();
   };
@@ -301,6 +304,7 @@ export function StatesTransitionsPanel({ brandId, issueId }: StatesTransitionsPa
       create_permanent_version: state.create_permanent_version,
       remove_intermediate_versions: state.remove_intermediate_versions,
       auto_send_to_next: state.auto_send_to_next,
+      advance_on_first_placement: state.advance_on_first_placement ?? false,
     });
     openDrawer();
   };
@@ -317,6 +321,7 @@ export function StatesTransitionsPanel({ brandId, issueId }: StatesTransitionsPa
       create_permanent_version: values.create_permanent_version,
       remove_intermediate_versions: values.remove_intermediate_versions,
       auto_send_to_next: values.auto_send_to_next,
+      advance_on_first_placement: values.advance_on_first_placement,
     };
 
     if (editingState) {
@@ -883,6 +888,24 @@ export function StatesTransitionsPanel({ brandId, issueId }: StatesTransitionsPa
               render={({ field }) => (
                 <Checkbox
                   label={t('workflow.autoSendToNext')}
+                  checked={field.value}
+                  onChange={(e) => field.onChange(e.currentTarget.checked)}
+                />
+              )}
+            />
+            <Controller
+              name="advance_on_first_placement"
+              control={control}
+              render={({ field }) => (
+                <Checkbox
+                  label={t(
+                    'workflow.advanceOnFirstPlacement',
+                    'Permitir avanzar al colocar por primera vez',
+                  )}
+                  description={t(
+                    'workflow.advanceOnFirstPlacementHint',
+                    'Permite colocar imágenes en este estado y avanzar automáticamente en la primera colocación',
+                  )}
                   checked={field.value}
                   onChange={(e) => field.onChange(e.currentTarget.checked)}
                 />

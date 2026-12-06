@@ -22,6 +22,8 @@ import {
   IconAlertTriangle,
   IconArrowsLeftRight,
   IconEdit,
+  IconEye,
+  IconFileTypePdf,
   IconLayoutGrid,
   IconPlus,
   IconSection,
@@ -42,6 +44,7 @@ import type {
   IssueRead,
   PageRead,
   SectionRead,
+  StateRead,
 } from '@/shared/api/generated';
 import {
   assignRangeMutation,
@@ -49,7 +52,9 @@ import {
   generateFlatplanMutation,
   insertSpreadsMutation,
   listBrandSectionsOptions,
+  listBrandStatesOptions,
   listIssueSectionsOptions,
+  listIssueStatesOptions,
   listTemplatesOptions,
   readFlatplanAlertsOptions,
   readFlatplanOptions,
@@ -64,7 +69,21 @@ import {
   getCommercialAlertKey,
 } from '@/shared/ui/commercialAlertUtils';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
-import { DEFAULT_SECTION_COLOR, ensureVisible } from '@/shared/ui/theme/color';
+import {
+  DEFAULT_SECTION_COLOR,
+  DEFAULT_WORKFLOW_STATE_COLOR,
+  ensureVisible,
+  readableOn,
+} from '@/shared/ui/theme/color';
+
+const HEX_COLOR_RE = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
+
+function resolveStateColor(color: string | null | undefined): string {
+  if (color && HEX_COLOR_RE.test(color.trim())) {
+    return color.trim();
+  }
+  return DEFAULT_WORKFLOW_STATE_COLOR;
+}
 
 type ZoomLevel = 'summary' | 'normal' | 'detail';
 
@@ -147,6 +166,22 @@ export function FlatplanCanvas({
     enabled: Boolean(issueId),
   });
 
+  const brandStatesQuery = useQuery({
+    ...listBrandStatesOptions({
+      path: { brand_id: brandId ?? 0 },
+      query: { asset_type: 'layout' },
+    }),
+    enabled: Boolean(brandId),
+  });
+
+  const issueStatesQuery = useQuery({
+    ...listIssueStatesOptions({
+      path: { issue_id: issueId ?? 0 },
+      query: { asset_type: 'layout' },
+    }),
+    enabled: Boolean(issueId),
+  });
+
   const templatesQuery = useQuery({
     ...listTemplatesOptions({
       path: { brand_id: brandId ?? 0 },
@@ -169,6 +204,20 @@ export function FlatplanCanvas({
   const templates = useMemo(() => templatesQuery.data?.items ?? [], [templatesQuery.data?.items]);
   const sectionById = useMemo(() => new Map(sections.map((s) => [s.id, s])), [sections]);
   const templateById = useMemo(() => new Map(templates.map((tpl) => [tpl.id, tpl])), [templates]);
+  const layoutStateById = useMemo(() => {
+    const map = new Map<number, StateRead>();
+    for (const st of brandStatesQuery.data ?? []) {
+      if (st.asset_type === 'layout') {
+        map.set(st.id, st);
+      }
+    }
+    for (const st of issueStatesQuery.data ?? []) {
+      if (st.asset_type === 'layout') {
+        map.set(st.id, st);
+      }
+    }
+    return map;
+  }, [brandStatesQuery.data, issueStatesQuery.data]);
 
   const commercialAlerts = useMemo(
     () => flatplanAlertsQuery.data?.items ?? [],
@@ -653,6 +702,13 @@ export function FlatplanCanvas({
               {displayedPages.map((page, index) => {
                 const section = page.section_id ? sectionById.get(page.section_id) : null;
                 const template = page.template_id ? templateById.get(page.template_id) : null;
+                const layoutState =
+                  page.state_id != null ? (layoutStateById.get(page.state_id) ?? null) : null;
+                const layoutStateColor = layoutState
+                  ? resolveStateColor(layoutState.color)
+                  : DEFAULT_WORKFLOW_STATE_COLOR;
+                const hasPreview = Boolean(page.preview_storage_key?.trim());
+                const hasOutputPdf = Boolean(page.output_pdf_storage_key?.trim());
                 const sectionColor = section?.color || DEFAULT_SECTION_COLOR;
                 const pageAlerts = commercialAlertsByPageId.get(page.id) ?? [];
                 const isGrabbed = grabbedPageId === page.id;
@@ -815,6 +871,72 @@ export function FlatplanCanvas({
                             <Text size="xs" c="dimmed" truncate="end">
                               {template.name}
                             </Text>
+                          )}
+                          {(layoutState || hasPreview || hasOutputPdf) && (
+                            <Group gap={4} align="center" wrap="wrap" mt={2}>
+                              {layoutState && (
+                                <Badge
+                                  size="xs"
+                                  variant="filled"
+                                  data-testid={`flatplan-page-state-${page.page_number}`}
+                                  style={{
+                                    backgroundColor: layoutStateColor,
+                                    color: readableOn(layoutStateColor),
+                                    maxWidth: '100%',
+                                  }}
+                                >
+                                  {layoutState.name}
+                                </Badge>
+                              )}
+                              {hasPreview && (
+                                <Tooltip
+                                  label={t(
+                                    'flatplan.previewAvailable',
+                                    'Vista previa disponible',
+                                  )}
+                                >
+                                  <Box
+                                    component="span"
+                                    aria-label={t(
+                                      'flatplan.previewAvailable',
+                                      'Vista previa disponible',
+                                    )}
+                                    data-testid={`flatplan-page-preview-icon-${page.page_number}`}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      color: 'var(--mp-ink-muted)',
+                                    }}
+                                  >
+                                    <IconEye size={13} stroke={1.8} />
+                                  </Box>
+                                </Tooltip>
+                              )}
+                              {hasOutputPdf && (
+                                <Tooltip
+                                  label={t(
+                                    'flatplan.outputPdfAvailable',
+                                    'PDF de salida disponible',
+                                  )}
+                                >
+                                  <Box
+                                    component="span"
+                                    aria-label={t(
+                                      'flatplan.outputPdfAvailable',
+                                      'PDF de salida disponible',
+                                    )}
+                                    data-testid={`flatplan-page-pdf-icon-${page.page_number}`}
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      color: 'var(--mp-ink-muted)',
+                                    }}
+                                  >
+                                    <IconFileTypePdf size={13} stroke={1.8} />
+                                  </Box>
+                                </Tooltip>
+                              )}
+                            </Group>
                           )}
                         </Stack>
                       )}

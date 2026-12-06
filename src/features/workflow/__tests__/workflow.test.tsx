@@ -125,6 +125,7 @@ const stateDraft = {
   create_permanent_version: false,
   remove_intermediate_versions: false,
   auto_send_to_next: false,
+  advance_on_first_placement: false,
   relative_deadline_mins: -180,
   created_at: '2026-11-14T10:00:00Z',
 };
@@ -520,5 +521,76 @@ describe('F05 Workflow & Deadlines', () => {
     });
     expect(createdDeadline.body?.state_id).toBe(11);
     expect(createdDeadline.body?.relative_deadline_mins).toBe(-45);
+  });
+
+  it('sends advance_on_first_placement when creating and editing a workflow state', async () => {
+    const createdState: { body: Record<string, unknown> | null } = { body: null };
+    const updatedState: { body: Record<string, unknown> | null } = { body: null };
+
+    server.use(
+      http.post(`${API_BASE}/brands/1/workflow-states`, async ({ request }) => {
+        createdState.body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          {
+            ...stateDraft,
+            id: 15,
+            name: String(createdState.body.name),
+            advance_on_first_placement: Boolean(createdState.body.advance_on_first_placement),
+          },
+          { status: 201 },
+        );
+      }),
+      http.patch(`${API_BASE}/workflow-states/10`, async ({ request }) => {
+        updatedState.body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          ...stateDraft,
+          advance_on_first_placement: Boolean(updatedState.body.advance_on_first_placement),
+        });
+      }),
+    );
+
+    renderWorkflowApp(<WorkflowAdminPage />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Borrador').length).toBeGreaterThan(0);
+    });
+
+    // Create a state with advance_on_first_placement checked
+    fireEvent.click(screen.getByRole('button', { name: /Nuevo estado/i }));
+    const createDialog = await screen.findByRole('dialog');
+    fireEvent.change(within(createDialog).getByLabelText(/Nombre del estado/i), {
+      target: { value: 'Foto nueva' },
+    });
+    const createCheckbox = within(createDialog).getByLabelText(
+      /Permitir avanzar al colocar por primera vez/i,
+    );
+    expect(createCheckbox).not.toBeChecked();
+    fireEvent.click(createCheckbox);
+    expect(createCheckbox).toBeChecked();
+    fireEvent.click(within(createDialog).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => {
+      expect(createdState.body).not.toBeNull();
+    });
+    expect(createdState.body?.advance_on_first_placement).toBe(true);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    // Edit existing state and enable advance_on_first_placement
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Borrador' }));
+    const editDialog = await screen.findByRole('dialog');
+    const editCheckbox = within(editDialog).getByRole('checkbox', {
+      name: /Permitir avanzar al colocar por primera vez/i,
+    });
+    expect(editCheckbox).not.toBeChecked();
+    fireEvent.click(editCheckbox);
+    fireEvent.click(within(editDialog).getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() => {
+      expect(updatedState.body).not.toBeNull();
+    });
+    expect(updatedState.body?.advance_on_first_placement).toBe(true);
   });
 });

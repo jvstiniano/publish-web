@@ -206,6 +206,7 @@ beforeEach(() => {
     http.get(`${API_BASE}/brands/1/sections`, () => HttpResponse.json([sampleSection])),
     http.get(`${API_BASE}/issues/101/sections`, () => HttpResponse.json([])),
     http.get(`${API_BASE}/brands/1/workflow-states`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/issues/101/workflow-states`, () => HttpResponse.json([])),
     http.get(`${API_BASE}/brands/1/layout-templates`, () =>
       HttpResponse.json({ items: [sampleTemplate], total: 1, limit: 50, offset: 0 }),
     ),
@@ -537,5 +538,83 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     });
     expect(templateCreateBodies[0].columns_span).toBe(7);
     expect(templateCreateBodies[0].modules_span).toBe(10);
+  });
+
+  it('shows layout state badge and preview/PDF indicators in Normal and Detalle views', async () => {
+    const layoutState = {
+      id: 301,
+      brand_id: 1,
+      issue_id: null,
+      asset_type: 'layout',
+      name: 'En diseño',
+      code: 'DESIGN',
+      color: '#2563EB',
+      sort_order: 1,
+      next_state_id: null,
+      is_output_trigger: false,
+      create_permanent_version: false,
+      remove_intermediate_versions: false,
+      auto_send_to_next: false,
+      advance_on_first_placement: false,
+      relative_deadline_mins: 0,
+      created_at: '2026-11-14T10:00:00Z',
+    };
+
+    const articleState = {
+      ...layoutState,
+      id: 302,
+      asset_type: 'article',
+      name: 'Borrador artículo',
+    };
+
+    server.use(
+      http.get(`${API_BASE}/brands/1/workflow-states`, () =>
+        HttpResponse.json([layoutState, articleState]),
+      ),
+      http.get(`${API_BASE}/issues/101/workflow-states`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/issues/101/flatplan`, () =>
+        HttpResponse.json({
+          issue_id: 101,
+          expected_pages: 2,
+          page_count: 2,
+          pages: [
+            makePage(1, {
+              state_id: 301,
+              preview_storage_key: 'previews/page-1.png',
+              output_pdf_storage_key: 'outputs/page-1.pdf',
+            }),
+            makePage(2, {
+              state_id: null,
+              preview_storage_key: null,
+              output_pdf_storage_key: null,
+            }),
+          ],
+        }),
+      ),
+    );
+
+    renderFlatplanApp(<FlatplanPage />);
+
+    // Normal view (default)
+    const stateBadgeNormal = await screen.findByTestId('flatplan-page-state-1');
+    expect(stateBadgeNormal).toHaveTextContent('En diseño');
+    expect(screen.getByTestId('flatplan-page-preview-icon-1')).toBeInTheDocument();
+    expect(screen.getByTestId('flatplan-page-pdf-icon-1')).toBeInTheDocument();
+
+    expect(screen.queryByTestId('flatplan-page-state-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('flatplan-page-preview-icon-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('flatplan-page-pdf-icon-2')).not.toBeInTheDocument();
+
+    // Switch to Detalle view
+    fireEvent.click(screen.getByText('Detalle'));
+    expect(screen.getByTestId('flatplan-canvas')).toHaveAttribute('data-zoom', 'detail');
+
+    expect(screen.getByTestId('flatplan-page-state-1')).toHaveTextContent('En diseño');
+    expect(screen.getByTestId('flatplan-page-preview-icon-1')).toBeInTheDocument();
+    expect(screen.getByTestId('flatplan-page-pdf-icon-1')).toBeInTheDocument();
+
+    expect(screen.queryByTestId('flatplan-page-state-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('flatplan-page-preview-icon-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('flatplan-page-pdf-icon-2')).not.toBeInTheDocument();
   });
 });
