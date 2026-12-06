@@ -73,6 +73,8 @@ import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/gen
 import {
   listBrandStatesOptions,
   listIssueStatesOptions,
+  listStylesOptions,
+  listTransitionsOptions,
   readBrandOptions,
   readCanvasAdsOptions,
   readCanvasOptions,
@@ -92,6 +94,33 @@ import { subscribeLiveEvents, useLiveEvents } from '@/shared/api/liveEvents';
 import { normalizeProblem } from '@/shared/api/problem';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { useIsBrandAdmin, usePermissions } from '@/shared/permissions/usePermissions';
+
+const CORE_STYLE_ROLES = ['headline', 'subhead', 'body', 'caption', 'byline', 'pull_quote'] as const;
+
+function resolveDefaultStyleRole(articleField?: string | null): string {
+  const normalized = articleField?.trim().toLowerCase();
+  switch (normalized) {
+    case 'highlights':
+      return 'pull_quote';
+    case 'title':
+    case 'headline':
+    case 'titular':
+      return 'headline';
+    case 'subtitle':
+    case 'subhead':
+    case 'bajada':
+      return 'subhead';
+    case 'byline':
+    case 'firma':
+      return 'byline';
+    case 'caption':
+    case 'epigrafe':
+    case 'epígrafe':
+      return 'caption';
+    default:
+      return 'body';
+  }
+}
 
 export interface MaquetacionPageProps {
   pageId: number;
@@ -179,10 +208,41 @@ export function MaquetacionPage({
     retry: false,
   });
 
-  const layoutStates = useMemo(() => {
-    const raw = issueStatesQuery.data ?? brandStatesQuery.data ?? [];
-    return raw.filter((s) => s.asset_type === 'layout');
-  }, [brandStatesQuery.data, issueStatesQuery.data]);
+  const allWorkflowStates = useMemo(
+    () => issueStatesQuery.data ?? brandStatesQuery.data ?? [],
+    [brandStatesQuery.data, issueStatesQuery.data],
+  );
+
+  const layoutStates = useMemo(
+    () => allWorkflowStates.filter((s) => s.asset_type === 'layout'),
+    [allWorkflowStates],
+  );
+
+  const brandStylesQuery = useQuery({
+    ...listStylesOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
+    enabled: Boolean(effectiveBrandId),
+    retry: false,
+  });
+
+  const availableStyleRoles = useMemo(() => {
+    const styles = brandStylesQuery.data;
+    if (!styles || styles.length === 0) return undefined;
+    return Array.from(new Set(styles.map((s) => s.role)));
+  }, [brandStylesQuery.data]);
+
+  const missingCoreStyleRoles = useMemo(() => {
+    if (!brandStylesQuery.isSuccess) return [];
+    const present = new Set((brandStylesQuery.data ?? []).map((s) => s.role));
+    return CORE_STYLE_ROLES.filter((role) => !present.has(role));
+  }, [brandStylesQuery.data, brandStylesQuery.isSuccess]);
+
+  const currentPageStateId = pageQuery.data?.state_id ?? null;
+
+  const pageTransitionsQuery = useQuery({
+    ...listTransitionsOptions({ path: { state_id: currentPageStateId ?? 0 } }),
+    enabled: currentPageStateId != null && currentPageStateId > 0,
+    retry: false,
+  });
 
   // Live SSE connection (full-screen route is outside AppShellLayout)
   useLiveEvents({
@@ -201,11 +261,28 @@ export function MaquetacionPage({
 
   const canEditGeometry =
     isBrandAdmin || (permissions === undefined ? true : hasPermission('edit_geometry'));
-  const canChangePageState =
-    isBrandAdmin ||
-    (permissions === undefined
-      ? false
-      : hasPermission('change_state_forward') || hasPermission('change_state_backward'));
+  const canChangeForward =
+    isBrandAdmin || (permissions === undefined ? false : hasPermission('change_state_forward'));
+  const canChangeBackward =
+    isBrandAdmin || (permissions === undefined ? false : hasPermission('change_state_backward'));
+  const canChangePageState = canChangeForward || canChangeBackward;
+
+  const allowedPageTransitions = useMemo(() => {
+    const raw = pageTransitionsQuery.data ?? [];
+    return raw.filter((tr) =>
+      tr.direction === 'backward' ? canChangeBackward : canChangeForward,
+    );
+  }, [canChangeBackward, canChangeForward, pageTransitionsQuery.data]);
+
+  const allowedTargetStateIds = useMemo(
+    () => new Set(allowedPageTransitions.map((tr) => tr.to_state_id)),
+    [allowedPageTransitions],
+  );
+
+  const hasAllowedForwardTransition = useMemo(
+    () => allowedPageTransitions.some((tr) => tr.direction !== 'backward'),
+    [allowedPageTransitions],
+  );
 
   // Single editor tab per page via BroadcastChannel (§4.1.4)
   const tabLock = useMaquetacionTabLock(pageId);
@@ -633,6 +710,10 @@ export function MaquetacionPage({
             ? crypto.randomUUID()
             : `el-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+        const effectiveStyleRole =
+          req.styleRole ??
+          (req.assetType !== 'image' ? resolveDefaultStyleRole(req.articleField) : undefined);
+
         const result = await placeCanvasAsset({
           path: { page_id: pageId },
           body: {
@@ -649,7 +730,7 @@ export function MaquetacionPage({
                   height: 70,
                 }),
             ...(req.articleField ? { article_field: req.articleField } : {}),
-            ...(req.styleRole ? { style_role: req.styleRole } : {}),
+            ...(effectiveStyleRole ? { style_role: effectiveStyleRole } : {}),
           },
           throwOnError: false,
         });
@@ -1386,23 +1467,40 @@ export function MaquetacionPage({
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Item
+                  disabled={
+                    currentPageStateId != null
+                      ? !pageTransitionsQuery.isSuccess || !hasAllowedForwardTransition
+                      : !canChangeForward
+                  }
                   onClick={() => void handleSendToState(null)}
                   data-testid="mq-send-next-state"
                 >
                   Siguiente estado
                 </Menu.Item>
                 {layoutStates.length > 0 && <Menu.Divider />}
-                {layoutStates.map((st) => (
-                  <Menu.Item
-                    key={st.id}
-                    disabled={st.id === pageQuery.data?.state_id}
-                    onClick={() => void handleSendToState(st.id)}
-                    data-testid={`mq-send-state-${st.id}`}
-                  >
-                    {st.name}
-                    {st.is_output_trigger ? ' (Salida)' : ''}
-                  </Menu.Item>
-                ))}
+                {layoutStates.map((st) => {
+                  const isCurrent = st.id === currentPageStateId;
+                  const isDirectAllowed =
+                    currentPageStateId != null
+                      ? pageTransitionsQuery.isSuccess && allowedTargetStateIds.has(st.id)
+                      : true;
+                  const isDisabled = isCurrent || !isDirectAllowed;
+                  const needsIntermediate =
+                    !isCurrent && currentPageStateId != null && pageTransitionsQuery.isSuccess && !isDirectAllowed;
+
+                  return (
+                    <Menu.Item
+                      key={st.id}
+                      disabled={isDisabled}
+                      onClick={() => void handleSendToState(st.id)}
+                      data-testid={`mq-send-state-${st.id}`}
+                    >
+                      {st.name}
+                      {st.is_output_trigger ? ' (Salida)' : ''}
+                      {needsIntermediate ? ' · Requiere estado intermedio' : ''}
+                    </Menu.Item>
+                  );
+                })}
               </Menu.Dropdown>
             </Menu>
           )}
@@ -1462,6 +1560,23 @@ export function MaquetacionPage({
         </Alert>
       )}
 
+      {/* Missing core typographic styles notice (Fase 1 · S4) */}
+      {missingCoreStyleRoles.length > 0 && (
+        <Alert
+          color="sol"
+          variant="light"
+          radius={0}
+          title="Marca sin estilos tipográficos completos"
+          data-testid="mq-missing-styles-alert"
+        >
+          <Text size="xs">
+            Faltan estilos de párrafo para los roles principales ({missingCoreStyleRoles.join(', ')})
+            en <strong>Estructura editorial</strong>. Solicita a un administrador de la marca que
+            configure los estilos para habilitar la vista previa tipográfica completa.
+          </Text>
+        </Alert>
+      )}
+
       {/* Main 3-column workspace */}
       <div className="mq-workspace">
         <MaquetacionToolbar
@@ -1491,6 +1606,7 @@ export function MaquetacionPage({
             selected={selected}
             canEdit={canInteractEdit}
             placementPreviewUrls={previewsAndFit.previewUrls}
+            placementPreviewErrors={previewsAndFit.previewErrors}
             oversetPlacementIds={previewsAndFit.oversetPlacementIds}
             folioPreviewText={folioPreview.text}
             folioParity={folioPreview.parity}
@@ -1571,6 +1687,7 @@ export function MaquetacionPage({
                 selectedFrame={selectedFrame}
                 selectedExclusion={selectedExclusion}
                 chains={effectiveDocState.chains}
+                styleRoles={availableStyleRoles}
                 onUpdatePlacementGeometry={(p, rect) => void handleMovePlacementCommit(p, rect)}
                 onUpdatePlacementProps={(p, patch) => void persistPlacementPatch(p, patch)}
                 onDeletePlacement={(p) => void handleDeletePlacement(p)}
@@ -1605,6 +1722,7 @@ export function MaquetacionPage({
                 issueId={effectiveIssueId}
                 canEdit={canInteractEdit}
                 slots={effectiveDocState.slots}
+                workflowStates={allWorkflowStates}
                 isPlacing={isPlacingAsset}
                 onPlaceAsset={(req) => void handlePlaceAsset(req)}
               />

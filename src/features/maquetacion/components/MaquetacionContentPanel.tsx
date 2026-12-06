@@ -9,18 +9,22 @@ import {
   Stack,
   Text,
   TextInput,
+  Tooltip,
 } from '@mantine/core';
 import { IconPhoto, IconPlus, IconQuote, IconSearch, IconTypography } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { CanvasSlotView } from '@/features/maquetacion/components/MaquetacionCanvas';
+import type { StateRead } from '@/shared/api/generated';
 import {
   listAssetsOptions,
+  listIssueStatesOptions,
   readContentOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 
 export interface PlaceAssetRequest {
   assetId: number;
+  assetType?: string | null;
   slotId?: string | null;
   articleField?: string | null;
   styleRole?: string | null;
@@ -33,6 +37,7 @@ export interface MaquetacionContentPanelProps {
   issueId: number | null;
   canEdit: boolean;
   slots: CanvasSlotView[];
+  workflowStates?: StateRead[];
   isPlacing: boolean;
   onPlaceAsset: (req: PlaceAssetRequest) => void;
 }
@@ -48,6 +53,7 @@ export function MaquetacionContentPanel({
   issueId,
   canEdit,
   slots,
+  workflowStates,
   isPlacing,
   onPlaceAsset,
 }: MaquetacionContentPanelProps) {
@@ -58,6 +64,17 @@ export function MaquetacionContentPanel({
     ...readContentOptions({ path: { page_id: pageId } }),
     retry: false,
   });
+
+  const issueStatesQuery = useQuery({
+    ...listIssueStatesOptions({ path: { issue_id: issueId ?? 0 } }),
+    enabled: workflowStates === undefined && Boolean(issueId),
+    retry: false,
+  });
+
+  const statesById = useMemo(() => {
+    const list = workflowStates ?? issueStatesQuery.data ?? [];
+    return new Map(list.map((st) => [st.id, st]));
+  }, [issueStatesQuery.data, workflowStates]);
 
   const assetsQuery = useQuery({
     ...listAssetsOptions({
@@ -144,13 +161,40 @@ export function MaquetacionContentPanel({
       ) : (
         assets.map((asset) => {
           const isArticle = asset.asset_type === 'article';
+          const assetState = asset.state_id != null ? statesById.get(asset.state_id) : undefined;
+          const blockedByWorkflow =
+            asset.asset_type === 'image' &&
+            assetState != null &&
+            assetState.advance_on_first_placement === false;
+          const placeDisabled = !canEdit || blockedByWorkflow;
+
+          const placeButton = (
+            <Button
+              size="compact-xs"
+              variant="light"
+              leftSection={<IconPlus size={12} />}
+              disabled={placeDisabled}
+              loading={isPlacing}
+              onClick={() =>
+                onPlaceAsset({
+                  assetId: asset.id,
+                  assetType: asset.asset_type,
+                  slotId: selectedSlotId,
+                })
+              }
+              data-testid={`mq-place-asset-${asset.id}`}
+            >
+              {selectedSlotId ? 'Colocar en hueco' : 'Colocar'}
+            </Button>
+          );
+
           return (
             <Card
               key={asset.id}
               withBorder
               padding="xs"
               radius="sm"
-              draggable={canEdit}
+              draggable={canEdit && !blockedByWorkflow}
               onDragStart={(e) => {
                 e.dataTransfer.setData('application/x-mypublish-asset-id', String(asset.id));
                 e.dataTransfer.effectAllowed = 'copy';
@@ -169,28 +213,36 @@ export function MaquetacionContentPanel({
                       {asset.name}
                     </Text>
                   </Group>
-                  <Badge size="xs" variant="outline" color="gray">
-                    #{asset.id}
-                  </Badge>
+                  <Group gap={4} wrap="nowrap">
+                    {assetState && (
+                      <Badge
+                        size="xs"
+                        variant="light"
+                        color="gray"
+                        data-testid={`mq-content-asset-state-${asset.id}`}
+                      >
+                        {assetState.name}
+                      </Badge>
+                    )}
+                    <Badge size="xs" variant="outline" color="gray">
+                      #{asset.id}
+                    </Badge>
+                  </Group>
                 </Group>
 
                 <Group gap={4}>
-                  <Button
-                    size="compact-xs"
-                    variant="light"
-                    leftSection={<IconPlus size={12} />}
-                    disabled={!canEdit}
-                    loading={isPlacing}
-                    onClick={() =>
-                      onPlaceAsset({
-                        assetId: asset.id,
-                        slotId: selectedSlotId,
-                      })
-                    }
-                    data-testid={`mq-place-asset-${asset.id}`}
-                  >
-                    {selectedSlotId ? 'Colocar en hueco' : 'Colocar'}
-                  </Button>
+                  {blockedByWorkflow ? (
+                    <Tooltip
+                      label="El estado actual no permite colocar esta imagen por primera vez. Habilítalo en Flujos y cierres o cambia su estado."
+                      multiline
+                      w={240}
+                      withinPortal
+                    >
+                      <span>{placeButton}</span>
+                    </Tooltip>
+                  ) : (
+                    placeButton
+                  )}
                   {isArticle && (
                     <Button
                       size="compact-xs"
@@ -201,6 +253,7 @@ export function MaquetacionContentPanel({
                       onClick={() =>
                         onPlaceAsset({
                           assetId: asset.id,
+                          assetType: asset.asset_type,
                           articleField: 'highlights',
                           styleRole: 'pull_quote',
                         })

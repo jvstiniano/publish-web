@@ -100,6 +100,17 @@ beforeEach(() => {
         { id: 2, name: 'A imprenta', asset_type: 'layout', is_output_trigger: true },
       ]),
     ),
+    http.get(`${API_BASE}/workflow-states/1/transitions`, () =>
+      HttpResponse.json([
+        {
+          id: 10,
+          from_state_id: 1,
+          to_state_id: 2,
+          direction: 'forward',
+          created_at: '2026-12-01T10:00:00Z',
+        },
+      ]),
+    ),
     http.get(`${API_BASE}/brands/1`, () =>
       HttpResponse.json({ id: 1, name: 'La República', code: 'LR', grid_config: {}, config: {} }),
     ),

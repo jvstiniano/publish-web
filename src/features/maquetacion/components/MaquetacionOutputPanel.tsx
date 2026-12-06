@@ -22,6 +22,17 @@ const INK_COLORS: Record<SeparationInk, string> = {
   k: 'dark',
 };
 
+const PENDING_STALLED_THRESHOLD_MS = 60_000;
+const PENDING_TICK_INTERVAL_MS = 15_000;
+
+function formatQueuedTimeHHMM(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
 export interface MaquetacionOutputPanelProps {
   pageId: number;
   pageNumber: string;
@@ -51,6 +62,7 @@ export function MaquetacionOutputPanel({
     url: string;
   } | null>(null);
   const [loadingInkKey, setLoadingInkKey] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const sepUrlRef = useRef<string | null>(null);
 
   const outputsQuery = useQuery({
@@ -62,6 +74,16 @@ export function MaquetacionOutputPanel({
       return hasPending ? pollIntervalMs : false;
     },
   });
+
+  const hasPendingOutput = (outputsQuery.data ?? []).some((item) => item.status === 'pending');
+
+  useEffect(() => {
+    if (!hasPendingOutput) return undefined;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, PENDING_TICK_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [hasPendingOutput]);
 
   useEffect(() => {
     return () => {
@@ -214,6 +236,13 @@ export function MaquetacionOutputPanel({
                 ? 'cielo'
                 : 'alerta';
           const availableInks = output.separations ?? [];
+          const queuedTime =
+            output.status === 'pending' ? formatQueuedTimeHHMM(output.created_at) : '';
+          const createdAtMs = Date.parse(output.created_at);
+          const isPendingStalled =
+            output.status === 'pending' &&
+            Number.isFinite(createdAtMs) &&
+            nowMs - createdAtMs >= PENDING_STALLED_THRESHOLD_MS;
 
           return (
             <Card
@@ -244,6 +273,26 @@ export function MaquetacionOutputPanel({
                     )}
                   </Group>
                 </Group>
+
+                {output.status === 'pending' && queuedTime && (
+                  <Text size="xs" c="dimmed" data-testid={`mq-output-queued-at-${output.id}`}>
+                    En cola desde {queuedTime}
+                  </Text>
+                )}
+
+                {isPendingStalled && (
+                  <Alert
+                    color="sol"
+                    variant="light"
+                    p="xs"
+                    data-testid={`mq-output-pending-stalled-${output.id}`}
+                  >
+                    <Text size="xs">
+                      Esta salida lleva más de 1 minuto en cola. Verifica que el worker de impresión
+                      esté en ejecución.
+                    </Text>
+                  </Alert>
+                )}
 
                 {output.failure_detail && (
                   <Text size="xs" c="alerta">

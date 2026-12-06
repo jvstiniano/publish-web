@@ -202,7 +202,11 @@ export function MaquetacionInspectorPanel({
               clearable
               disabled={!canEdit}
               value={selectedPlacement.style_role}
-              data={styleRoles}
+              data={
+                selectedPlacement.style_role && !styleRoles.includes(selectedPlacement.style_role)
+                  ? [...styleRoles, selectedPlacement.style_role]
+                  : styleRoles
+              }
               onChange={(val) =>
                 onUpdatePlacementProps(selectedPlacement, { style_role: val ?? null })
               }

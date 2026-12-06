@@ -50,6 +50,8 @@ export interface MaquetacionCanvasProps {
   canEdit: boolean;
   /** Preview image URLs keyed by placement ID (article PNG or image rendition). */
   placementPreviewUrls?: Record<number, string>;
+  /** Preview error messages keyed by placement ID when typographic composition fails. */
+  placementPreviewErrors?: Record<number, string>;
   /** Placement IDs that should display the red `+` overset badge (§4.5). */
   oversetPlacementIds?: Set<number>;
   /** Formatted folio preview string per MQ-D3. */
@@ -102,6 +104,7 @@ export function MaquetacionCanvas({
   selected,
   canEdit,
   placementPreviewUrls = {},
+  placementPreviewErrors = {},
   oversetPlacementIds,
   folioPreviewText,
   folioParity = 'even',
@@ -394,6 +397,7 @@ export function MaquetacionCanvas({
           const isSelected = selected?.kind === 'placement' && selected.id === p.id;
           const isAd = p.placement_type === 'ad_slot' || Boolean(p.ad_booking_id);
           const previewUrl = placementPreviewUrls[p.id];
+          const previewError = placementPreviewErrors[p.id];
           const hasOverset =
             Boolean(oversetPlacementIds?.has(p.id)) ||
             (p.overset_lines ?? 0) > 0 ||
@@ -475,6 +479,21 @@ export function MaquetacionCanvas({
                   </div>
                   {p.article_field && <div>Campo: {p.article_field}</div>}
                   {p.style_role && <div>Estilo: {p.style_role}</div>}
+                  {isArticle && previewError && (
+                    <div
+                      data-testid={`mq-placement-preview-error-${p.id}`}
+                      style={{
+                        marginTop: 4,
+                        padding: '2px 4px',
+                        borderRadius: 3,
+                        backgroundColor: 'rgba(230, 119, 0, 0.14)',
+                        color: 'var(--mp-warning, #b45309)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {previewError}
+                    </div>
+                  )}
                 </div>
               )}
 
