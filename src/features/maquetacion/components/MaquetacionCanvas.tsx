@@ -823,8 +823,8 @@ export function MaquetacionCanvas({
                   fontWeight: 700,
                   padding: '0 4px',
                   borderRadius: 3,
-                  backgroundColor: '#228be6',
-                  color: '#fff',
+                  backgroundColor: 'var(--mp-info, var(--mantine-color-conecta-6))',
+                  color: 'var(--mp-surface, white)',
                   lineHeight: '16px',
                 }}
               >
@@ -966,7 +966,7 @@ export function MaquetacionCanvas({
               refY="3"
               orient="auto"
             >
-              <path d="M0,0 L6,3 L0,6 Z" fill="#228be6" />
+              <path d="M0,0 L6,3 L0,6 Z" fill="var(--mp-info, var(--mantine-color-conecta-6))" />
             </marker>
           </defs>
           {visibleChainSegments.map((seg) => {
@@ -978,7 +978,7 @@ export function MaquetacionCanvas({
                 data-testid={`mq-chain-link-${seg.fromId}-${seg.toId}`}
                 d={pathD}
                 fill="none"
-                stroke="#228be6"
+                stroke="var(--mp-info, var(--mantine-color-conecta-6))"
                 strokeWidth={0.8}
                 strokeDasharray="2 1.5"
                 markerEnd="url(#mq-chain-arrow)"
@@ -1001,7 +1001,7 @@ export function MaquetacionCanvas({
               drawSession.tool === 'rule' ? 2 : 4,
               Math.abs(drawSession.currentYMm - drawSession.startYMm) * pxScale,
             )}px`,
-            border: '1.5px dashed #228be6',
+            border: '1.5px dashed var(--mp-info, var(--mantine-color-conecta-6))',
             backgroundColor: 'rgba(34, 139, 230, 0.08)',
             pointerEvents: 'none',
             zIndex: 8500,

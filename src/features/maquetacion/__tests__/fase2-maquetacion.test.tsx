@@ -170,6 +170,7 @@ const baseDoc: PageDocumentRead = {
       style_overrides: {},
       geometry_snapshot: {},
       updated_at: '2026-12-01T10:00:00Z',
+      content_version: null,
     },
     {
       id: 702,
@@ -205,6 +206,7 @@ const baseDoc: PageDocumentRead = {
       style_overrides: {},
       geometry_snapshot: {},
       updated_at: '2026-12-01T10:00:00Z',
+      content_version: null,
     },
   ],
   z_order: [
@@ -367,7 +369,7 @@ function registerBaseHandlers(doc: PageDocumentRead = baseDoc) {
   );
 }
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
+beforeAll(() => server.listen());
 afterEach(() => {
   server.resetHandlers();
   sessionStore.clearSession();

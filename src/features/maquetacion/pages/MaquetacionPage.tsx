@@ -855,7 +855,7 @@ export function MaquetacionPage({
     [
       adsQuery.data,
       brandGrid,
-      docQuery.data?.placements,
+      docQuery.data,
       effectiveDocState.frames,
       pageHeightMm,
       pageId,
@@ -1021,7 +1021,7 @@ export function MaquetacionPage({
     );
     setNewArticleField('body');
     setCreateArticleModalOpen(true);
-  }, [pageQuery.data?.section_id]);
+  }, [pageQuery.data]);
 
   const handleCreateArticleFromBoxes = useCallback(async () => {
     if (!effectiveBrandId || selectedBoxFrames.length === 0 || !newArticleTitle.trim()) return;
