@@ -2158,6 +2158,7 @@ export function MaquetacionPage({
               <MaquetacionInspectorPanel
                 canEdit={canInteractEdit}
                 brandGrid={brandGrid}
+                brandColors={brandColorsQuery.data ?? []}
                 selectedPlacement={selectedPlacement}
                 selectedFrame={selectedFrame}
                 selectedExclusion={selectedExclusion}

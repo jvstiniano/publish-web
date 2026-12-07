@@ -13,11 +13,17 @@ import {
 import type { KeyboardEvent } from 'react';
 import { IconExternalLink, IconLink, IconTrash } from '@tabler/icons-react';
 import type { BrandGridSpec, RectMm } from '@/features/maquetacion/utils/canvasGeometry';
-import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
+import type {
+  CanvasFrame,
+  ColorRead,
+  DocumentPlacement,
+  Exclusion,
+} from '@/shared/api/generated';
 
 export interface MaquetacionInspectorPanelProps {
   canEdit: boolean;
   brandGrid: BrandGridSpec;
+  brandColors?: ColorRead[];
   selectedPlacement: DocumentPlacement | null;
   selectedFrame: CanvasFrame | null;
   selectedExclusion: Exclusion | null;
@@ -58,6 +64,7 @@ function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
 export function MaquetacionInspectorPanel({
   canEdit,
   brandGrid,
+  brandColors = [],
   selectedPlacement,
   selectedFrame,
   selectedExclusion,
@@ -413,6 +420,35 @@ export function MaquetacionInspectorPanel({
   }
 
   if (selectedFrame) {
+    const frameProps = (selectedFrame.properties ?? {}) as Record<string, unknown>;
+    const strokeWeightPt =
+      typeof frameProps.stroke_weight_pt === 'number' ? frameProps.stroke_weight_pt : 0.5;
+    const strokeColorId =
+      typeof frameProps.stroke_color_id === 'number' ? frameProps.stroke_color_id : null;
+    const fillColorId =
+      typeof frameProps.fill_color_id === 'number' ? frameProps.fill_color_id : null;
+    const fillTintPct =
+      typeof frameProps.fill_tint_pct === 'number' ? frameProps.fill_tint_pct : 100;
+
+    const updateFrameProps = (patch: Record<string, unknown>) => {
+      onUpdateFrame({
+        ...selectedFrame,
+        properties: {
+          ...(selectedFrame.properties ?? {}),
+          ...patch,
+        },
+      });
+    };
+
+    const strokeColorData = [
+      { value: '', label: 'Negro por defecto' },
+      ...brandColors.map((c) => ({ value: String(c.id), label: c.name })),
+    ];
+    const fillColorData = [
+      { value: '', label: 'Sin relleno' },
+      ...brandColors.map((c) => ({ value: String(c.id), label: c.name })),
+    ];
+
     return (
       <Stack gap="xs" data-testid="mq-frame-inspector">
         <Group justify="space-between" align="center">
@@ -477,17 +513,85 @@ export function MaquetacionInspectorPanel({
           />
         </Group>
 
+        {(selectedFrame.type === 'rule' || selectedFrame.type === 'box') && (
+          <>
+            <Divider label="Estilo gráfico" labelPosition="left" />
+            <Group grow gap="xs">
+              <NumberInput
+                label="Grosor de trazo (pt)"
+                size="xs"
+                min={0}
+                max={72}
+                step={0.25}
+                decimalScale={2}
+                value={strokeWeightPt}
+                readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val >= 0 && val !== strokeWeightPt) {
+                    updateFrameProps({ stroke_weight_pt: val });
+                  }
+                }}
+                data-testid="mq-frame-stroke-weight"
+              />
+              <Select
+                label="Color de trazo"
+                size="xs"
+                disabled={!canEdit}
+                data={strokeColorData}
+                value={strokeColorId != null ? String(strokeColorId) : ''}
+                comboboxProps={{ withinPortal: false }}
+                onChange={(val) => updateFrameProps({ stroke_color_id: val ? Number(val) : null })}
+                data-testid="mq-frame-stroke-color"
+              />
+            </Group>
+          </>
+        )}
+
         {selectedFrame.type === 'box' && (
-          <Switch
-            size="xs"
-            label="Ceñir texto (excluye texto)"
-            disabled={!canEdit}
-            checked={Boolean(selectedFrame.excludes_text)}
-            onChange={(e) =>
-              onUpdateFrame({ ...selectedFrame, excludes_text: e.currentTarget.checked })
-            }
-            data-testid="mq-frame-excludes-text"
-          />
+          <>
+            <Group grow gap="xs">
+              <Select
+                label="Color de relleno"
+                size="xs"
+                disabled={!canEdit}
+                data={fillColorData}
+                value={fillColorId != null ? String(fillColorId) : ''}
+                comboboxProps={{ withinPortal: false }}
+                onChange={(val) => updateFrameProps({ fill_color_id: val ? Number(val) : null })}
+                data-testid="mq-frame-fill-color"
+              />
+              <NumberInput
+                label="Tinte de relleno (%)"
+                size="xs"
+                min={0}
+                max={100}
+                step={5}
+                value={fillTintPct}
+                readOnly={!canEdit}
+                disabled={fillColorId == null}
+                onKeyDown={blurOnEnter}
+                onBlur={(e) => {
+                  const val = Number(e.currentTarget.value);
+                  if (Number.isFinite(val) && val >= 0 && val <= 100 && val !== fillTintPct) {
+                    updateFrameProps({ fill_tint_pct: val });
+                  }
+                }}
+                data-testid="mq-frame-fill-tint"
+              />
+            </Group>
+            <Switch
+              size="xs"
+              label="Ceñir texto (excluye texto)"
+              disabled={!canEdit}
+              checked={Boolean(selectedFrame.excludes_text)}
+              onChange={(e) =>
+                onUpdateFrame({ ...selectedFrame, excludes_text: e.currentTarget.checked })
+              }
+              data-testid="mq-frame-excludes-text"
+            />
+          </>
         )}
 
         {canEdit && (

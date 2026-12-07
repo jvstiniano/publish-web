@@ -17,6 +17,7 @@ import type {
   Exclusion,
   PageDocumentRead,
 } from '@/shared/api/generated';
+import { cmykToCssRgb, cmykWithTintToCssRgb } from '@/shared/utils/cmyk';
 import type { FolioPreviewResult, FolioPreviewSlotItem } from '@/shared/utils/folio';
 
 export type SelectedCanvasTarget =
@@ -188,6 +189,7 @@ export function MaquetacionCanvas({
   folioPreviewText,
   folioParity = 'even',
   folioPreview = null,
+  brandColors = [],
   linkingFromPlacementId = null,
   onSelect,
   onToggleSelectBox,
@@ -212,6 +214,10 @@ export function MaquetacionCanvas({
   const pxScale = PX_PER_MM * zoom;
   const pageWidthPx = Math.round(pageWidthMm * pxScale);
   const pageHeightPx = Math.round(pageHeightMm * pxScale);
+  const brandColorMap = useMemo(
+    () => new Map(brandColors.map((color) => [color.id, color])),
+    [brandColors],
+  );
 
   const effectiveDoc = useMemo<PageDocumentRead | null>(() => {
     if (!pageDoc) return null;
@@ -801,6 +807,40 @@ export function MaquetacionCanvas({
         const isSelected =
           (selected?.kind === 'frame' && selected.id === f.id) || boxOrderIndex >= 0;
 
+        const frameProps = (f.properties ?? {}) as Record<string, unknown>;
+        const hasStrokeWeight = typeof frameProps.stroke_weight_pt === 'number';
+        const strokeWeightPt = hasStrokeWeight
+          ? Math.max(0, frameProps.stroke_weight_pt as number)
+          : 0.5;
+        const strokeColor =
+          typeof frameProps.stroke_color_id === 'number'
+            ? brandColorMap.get(frameProps.stroke_color_id)
+            : undefined;
+        const strokeColorCss = strokeColor
+          ? cmykToCssRgb(strokeColor.c, strokeColor.m, strokeColor.y, strokeColor.k)
+          : undefined;
+        const fillColor =
+          f.type === 'box' && typeof frameProps.fill_color_id === 'number'
+            ? brandColorMap.get(frameProps.fill_color_id)
+            : undefined;
+        const fillTintPct =
+          typeof frameProps.fill_tint_pct === 'number' ? frameProps.fill_tint_pct : 100;
+        const fillColorCss = fillColor
+          ? cmykWithTintToCssRgb(fillColor.c, fillColor.m, fillColor.y, fillColor.k, fillTintPct)
+          : undefined;
+        const strokePx =
+          strokeWeightPt > 0 ? Math.max(1, strokeWeightPt * (25.4 / 72) * pxScale) : 0;
+
+        const isVerticalRule = f.type === 'rule' && rect.height > rect.width;
+        const frameWidthPx =
+          isVerticalRule && hasStrokeWeight
+            ? Math.max(rect.width * pxScale, strokePx)
+            : Math.max(rect.width * pxScale, 2);
+        const frameHeightPx =
+          f.type === 'rule' && !isVerticalRule && hasStrokeWeight
+            ? Math.max(rect.height * pxScale, strokePx)
+            : Math.max(rect.height * pxScale, f.type === 'rule' ? 2 : 6);
+
         return (
           <div
             key={targetKey}
@@ -812,10 +852,18 @@ export function MaquetacionCanvas({
             style={{
               left: `${rect.left * pxScale}px`,
               top: `${rect.top * pxScale}px`,
-              width: `${Math.max(rect.width * pxScale, 2)}px`,
-              height: `${Math.max(rect.height * pxScale, f.type === 'rule' ? 2 : 6)}px`,
+              width: `${frameWidthPx}px`,
+              height: `${frameHeightPx}px`,
               zIndex: 10 + idx,
               cursor: canEdit ? 'move' : 'pointer',
+              backgroundColor:
+                f.type === 'rule' ? strokeColorCss : f.type === 'box' ? fillColorCss : undefined,
+              border:
+                f.type === 'box' && (hasStrokeWeight || strokeColorCss)
+                  ? strokePx > 0
+                    ? `${strokePx}px solid ${strokeColorCss ?? 'var(--mp-paper-ink)'}`
+                    : 'none'
+                  : undefined,
             }}
             onClick={(e) => {
               e.stopPropagation();

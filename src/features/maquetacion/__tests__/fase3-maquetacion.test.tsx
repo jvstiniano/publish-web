@@ -1,10 +1,11 @@
 import { MantineProvider } from '@mantine/core';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MaquetacionCanvas } from '@/features/maquetacion/components/MaquetacionCanvas';
+import { MaquetacionInspectorPanel } from '@/features/maquetacion/components/MaquetacionInspectorPanel';
 import { parseBrandGrid } from '@/features/maquetacion/utils/canvasGeometry';
 import { formatFolioPreview } from '@/features/maquetacion/utils/documentState';
-import type { ColorRead, FolioConfig, PageDocumentRead } from '@/shared/api/generated';
+import type { CanvasFrame, ColorRead, FolioConfig, PageDocumentRead } from '@/shared/api/generated';
 import { resolver } from '@/shared/ui/theme/resolver';
 import { theme } from '@/shared/ui/theme/theme';
 import '@/shared/i18n';
@@ -166,5 +167,205 @@ describe('Fase 3.1 — formatFolioPreview & 3-slot canvas rendering', () => {
     expect(folioEl).toHaveTextContent('www.larepublica.pe');
     expect(folioEl).toHaveTextContent('La República');
     expect(screen.getByTestId('mq-folio-section-band-folio-1')).toBeInTheDocument();
+  });
+});
+
+describe('Fase 3.2 — Estilo gráfico de filetes y recuadros (API-2)', () => {
+  it('exposes stroke controls for rule frames (without fill) and updates frame.properties', async () => {
+    const ruleFrame: CanvasFrame = {
+      id: 'rule-1',
+      type: 'rule',
+      left: 15,
+      top: 40,
+      width: 120,
+      height: 1,
+      z: 1,
+      excludes_text: false,
+      properties: {},
+    };
+    const onUpdateFrame = vi.fn();
+
+    render(
+      <MantineProvider theme={theme} cssVariablesResolver={resolver}>
+        <MaquetacionInspectorPanel
+          canEdit
+          brandGrid={parseBrandGrid({}, 280, 380)}
+          brandColors={brandColors}
+          selectedPlacement={null}
+          selectedFrame={ruleFrame}
+          selectedExclusion={null}
+          chains={[]}
+          onUpdatePlacementGeometry={vi.fn()}
+          onUpdatePlacementProps={vi.fn()}
+          onDeletePlacement={vi.fn()}
+          onUpdateFrame={onUpdateFrame}
+          onDeleteFrame={vi.fn()}
+          onUpdateExclusion={vi.fn()}
+          onDeleteExclusion={vi.fn()}
+        />
+      </MantineProvider>,
+    );
+
+    const weightInput = screen.getByTestId('mq-frame-stroke-weight');
+    expect(screen.queryByTestId('mq-frame-fill-color')).not.toBeInTheDocument();
+
+    fireEvent.change(weightInput, { target: { value: '2' } });
+    fireEvent.blur(weightInput);
+
+    expect(onUpdateFrame).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'rule-1',
+        properties: expect.objectContaining({ stroke_weight_pt: 2 }),
+      }),
+    );
+
+    const strokeColor = screen.getByTestId('mq-frame-stroke-color');
+    fireEvent.click(strokeColor);
+    fireEvent.click(await screen.findByText('Rojo País'));
+
+    expect(onUpdateFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'rule-1',
+        properties: expect.objectContaining({ stroke_color_id: 12 }),
+      }),
+    );
+  });
+
+  it('exposes stroke, fill color, and tint % controls for box frames', async () => {
+    const boxFrame: CanvasFrame = {
+      id: 'box-1',
+      type: 'box',
+      left: 15,
+      top: 50,
+      width: 90,
+      height: 60,
+      z: 1,
+      excludes_text: false,
+      properties: { fill_color_id: 15, fill_tint_pct: 100 },
+    };
+    const onUpdateFrame = vi.fn();
+
+    render(
+      <MantineProvider theme={theme} cssVariablesResolver={resolver}>
+        <MaquetacionInspectorPanel
+          canEdit
+          brandGrid={parseBrandGrid({}, 280, 380)}
+          brandColors={brandColors}
+          selectedPlacement={null}
+          selectedFrame={boxFrame}
+          selectedExclusion={null}
+          chains={[]}
+          onUpdatePlacementGeometry={vi.fn()}
+          onUpdatePlacementProps={vi.fn()}
+          onDeletePlacement={vi.fn()}
+          onUpdateFrame={onUpdateFrame}
+          onDeleteFrame={vi.fn()}
+          onUpdateExclusion={vi.fn()}
+          onDeleteExclusion={vi.fn()}
+        />
+      </MantineProvider>,
+    );
+
+    const fillSelect = screen.getByTestId('mq-frame-fill-color');
+    fireEvent.click(fillSelect);
+    const fillOptions = await screen.findAllByText('Rojo País');
+    fireEvent.click(fillOptions[fillOptions.length - 1]);
+
+    expect(onUpdateFrame).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'box-1',
+        properties: expect.objectContaining({ fill_color_id: 12 }),
+      }),
+    );
+
+    const tintInput = screen.getByTestId('mq-frame-fill-tint');
+    fireEvent.change(tintInput, { target: { value: '20' } });
+    fireEvent.blur(tintInput);
+
+    expect(onUpdateFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'box-1',
+        properties: expect.objectContaining({ fill_tint_pct: 20 }),
+      }),
+    );
+  });
+
+  it('renders rule stroke color/thickness and box border/fill tint on MaquetacionCanvas', () => {
+    const ruleFrame: CanvasFrame = {
+      id: 'rule-styled',
+      type: 'rule',
+      left: 15,
+      top: 40,
+      width: 120,
+      height: 1,
+      z: 1,
+      excludes_text: false,
+      properties: { stroke_weight_pt: 2, stroke_color_id: 12 },
+    };
+    const boxFrame: CanvasFrame = {
+      id: 'box-styled',
+      type: 'box',
+      left: 15,
+      top: 60,
+      width: 90,
+      height: 50,
+      z: 2,
+      excludes_text: false,
+      properties: {
+        stroke_weight_pt: 1.5,
+        stroke_color_id: 12,
+        fill_color_id: 15,
+        fill_tint_pct: 20,
+      },
+    };
+
+    const doc: PageDocumentRead = {
+      page_id: 62,
+      page_number: '6',
+      page_order: 6,
+      width: 280,
+      height: 380,
+      template_id: null,
+      revision: 'a'.repeat(64),
+      schema_version: 1,
+      frames: [ruleFrame, boxFrame],
+      exclusions: [],
+      chains: [],
+      editor: {},
+      placements: [],
+      z_order: [
+        { kind: 'frame', id: 'rule-styled', z: 1 },
+        { kind: 'frame', id: 'box-styled', z: 2 },
+      ],
+      problems: [],
+    };
+
+    render(
+      <MantineProvider theme={theme} cssVariablesResolver={resolver}>
+        <MaquetacionCanvas
+          pageWidthMm={280}
+          pageHeightMm={380}
+          zoom={1}
+          grid={parseBrandGrid({}, 280, 380)}
+          showGrid={false}
+          snapToGrid={false}
+          smartGuidesEnabled={false}
+          activeTool="select"
+          document={doc}
+          ads={[]}
+          selected={null}
+          canEdit={false}
+          brandColors={brandColors}
+          onSelect={vi.fn()}
+        />
+      </MantineProvider>,
+    );
+
+    const ruleEl = screen.getByTestId('mq-frame-rule-styled');
+    expect(ruleEl.style.backgroundColor).toBe('rgb(255, 13, 25)');
+
+    const boxEl = screen.getByTestId('mq-frame-box-styled');
+    expect(boxEl.style.backgroundColor).toBe('rgb(204, 235, 255)');
+    expect(boxEl.style.borderColor).toBe('rgb(255, 13, 25)');
   });
 });
