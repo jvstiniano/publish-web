@@ -55,9 +55,12 @@ export function HistorialPanel({
     enabled: assetId > 0,
   });
 
+  const versions = useMemo(() => versionsQuery.data?.items ?? [], [versionsQuery.data?.items]);
+  const needsUserDirectory = versions.some((v) => !v.created_by_display_name);
+
   const usersQuery = useQuery({
     ...listUsersOptions({ query: { limit: 200, offset: 0 } }),
-    enabled: assetId > 0,
+    enabled: assetId > 0 && needsUserDirectory,
     retry: false,
   });
 
@@ -69,8 +72,6 @@ export function HistorialPanel({
     }
     return map;
   }, [usersQuery.data?.items]);
-
-  const versions = useMemo(() => versionsQuery.data?.items ?? [], [versionsQuery.data?.items]);
 
   const versionOptions = useMemo(
     () =>
@@ -224,7 +225,8 @@ export function HistorialPanel({
 
                 <Group justify="space-between" align="center" mt={4}>
                   <Text size="xs" c="dimmed">
-                    {usersById.get(version.created_by) ??
+                    {version.created_by_display_name ??
+                      usersById.get(version.created_by) ??
                       t('redaccion.cambios.authorUser', { id: version.created_by })}
                   </Text>
 

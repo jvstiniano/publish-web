@@ -622,4 +622,35 @@ describe('F06 Visual Flatplan & Layout Templates', () => {
     expect(screen.queryByTestId('flatplan-page-preview-icon-2')).not.toBeInTheDocument();
     expect(screen.queryByTestId('flatplan-page-pdf-icon-2')).not.toBeInTheDocument();
   });
+
+  it('displays placements_count and latest_print_output_status badges on flatplan page cards (API-7)', async () => {
+    server.use(
+      http.get(`${API_BASE}/brands/1/workflow-states`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/issues/101/workflow-states`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/issues/101/flatplan`, () =>
+        HttpResponse.json({
+          issue_id: 101,
+          expected_pages: 2,
+          page_count: 2,
+          pages: [
+            makePage(1, {
+              placements_count: 3,
+              latest_print_output_status: 'pending',
+            }),
+            makePage(2, {
+              placements_count: 0,
+              latest_print_output_status: 'failed',
+            }),
+          ],
+        }),
+      ),
+    );
+
+    renderFlatplanApp(<FlatplanPage />);
+
+    expect(await screen.findByTestId('flatplan-page-placements-1')).toHaveTextContent('3 cajas');
+    expect(screen.getByTestId('flatplan-page-output-status-1')).toHaveTextContent('Salida en cola');
+    expect(screen.queryByTestId('flatplan-page-placements-2')).not.toBeInTheDocument();
+    expect(screen.getByTestId('flatplan-page-output-status-2')).toHaveTextContent('Salida fallida');
+  });
 });

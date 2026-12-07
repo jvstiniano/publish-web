@@ -70,12 +70,14 @@ export function MaquetacionOutputPanel({
     retry: false,
     refetchInterval: (query) => {
       const list = query.state.data ?? [];
-      const hasPending = list.some((item) => item.status === 'pending');
+      const hasPending = list.some((item) => item.status.toLowerCase() === 'pending');
       return hasPending ? pollIntervalMs : false;
     },
   });
 
-  const hasPendingOutput = (outputsQuery.data ?? []).some((item) => item.status === 'pending');
+  const hasPendingOutput = (outputsQuery.data ?? []).some(
+    (item) => item.status.toLowerCase() === 'pending',
+  );
 
   useEffect(() => {
     if (!hasPendingOutput) return undefined;
@@ -229,20 +231,22 @@ export function MaquetacionOutputPanel({
         </Text>
       ) : (
         outputs.map((output) => {
+          const normalizedStatus = output.status.toLowerCase();
           const statusColor =
-            output.status === 'ready'
+            normalizedStatus === 'ready'
               ? 'globo'
-              : output.status === 'pending'
+              : normalizedStatus === 'pending'
                 ? 'cielo'
                 : 'alerta';
           const availableInks = output.separations ?? [];
           const queuedTime =
-            output.status === 'pending' ? formatQueuedTimeHHMM(output.created_at) : '';
+            normalizedStatus === 'pending' ? formatQueuedTimeHHMM(output.created_at) : '';
           const createdAtMs = Date.parse(output.created_at);
           const isPendingStalled =
-            output.status === 'pending' &&
+            normalizedStatus === 'pending' &&
             Number.isFinite(createdAtMs) &&
             nowMs - createdAtMs >= PENDING_STALLED_THRESHOLD_MS;
+          const isWorkerTimeout = output.failure_code === 'worker_timeout';
 
           return (
             <Card
@@ -274,7 +278,7 @@ export function MaquetacionOutputPanel({
                   </Group>
                 </Group>
 
-                {output.status === 'pending' && queuedTime && (
+                {normalizedStatus === 'pending' && queuedTime && (
                   <Text size="xs" c="dimmed" data-testid={`mq-output-queued-at-${output.id}`}>
                     En cola desde {queuedTime}
                   </Text>
@@ -294,11 +298,24 @@ export function MaquetacionOutputPanel({
                   </Alert>
                 )}
 
-                {output.failure_detail && (
-                  <Text size="xs" c="alerta">
-                    {output.failure_code ? `${output.failure_code}: ` : ''}
-                    {output.failure_detail}
-                  </Text>
+                {(output.failure_detail || isWorkerTimeout) && (
+                  <Alert
+                    color="alerta"
+                    variant="light"
+                    p="xs"
+                    data-testid={`mq-output-failure-${output.id}`}
+                  >
+                    <Stack gap={2}>
+                      {(isWorkerTimeout || output.failure_code) && (
+                        <Text size="xs" fw={600}>
+                          {isWorkerTimeout
+                            ? 'Tiempo de espera agotado (worker_timeout)'
+                            : output.failure_code}
+                        </Text>
+                      )}
+                      {output.failure_detail && <Text size="xs">{output.failure_detail}</Text>}
+                    </Stack>
+                  </Alert>
                 )}
 
                 {output.report && (
@@ -371,6 +388,18 @@ export function MaquetacionOutputPanel({
                   >
                     Descargar PDF
                   </Button>
+                  {normalizedStatus === 'failed' && canRetry && (
+                    <Button
+                      size="compact-xs"
+                      variant="light"
+                      leftSection={<IconRefresh size={12} />}
+                      loading={isRetrying}
+                      onClick={() => void handleRetry()}
+                      data-testid={`mq-retry-output-item-${output.id}`}
+                    >
+                      Reintentar
+                    </Button>
+                  )}
                 </Group>
               </Stack>
             </Card>

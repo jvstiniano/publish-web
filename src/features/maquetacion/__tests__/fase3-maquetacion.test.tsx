@@ -1,14 +1,68 @@
 import { MantineProvider } from '@mantine/core';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import type { ReactNode } from 'react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MaquetacionCanvas } from '@/features/maquetacion/components/MaquetacionCanvas';
 import { MaquetacionInspectorPanel } from '@/features/maquetacion/components/MaquetacionInspectorPanel';
+import { MaquetacionOutputPanel } from '@/features/maquetacion/components/MaquetacionOutputPanel';
 import { parseBrandGrid } from '@/features/maquetacion/utils/canvasGeometry';
 import { formatFolioPreview } from '@/features/maquetacion/utils/documentState';
-import type { CanvasFrame, ColorRead, FolioConfig, PageDocumentRead } from '@/shared/api/generated';
+import { configureApiClient, resetApiClientForTests } from '@/shared/api/client';
+import type {
+  CanvasFrame,
+  ColorRead,
+  FolioConfig,
+  PageDocumentRead,
+  PrintOutputRead,
+} from '@/shared/api/generated';
+import { sessionStore } from '@/shared/auth/sessionStore';
 import { resolver } from '@/shared/ui/theme/resolver';
 import { theme } from '@/shared/ui/theme/theme';
 import '@/shared/i18n';
+
+const API_BASE = 'http://localhost:8000';
+const server = setupServer();
+
+beforeAll(() => {
+  server.listen();
+  configureApiClient(API_BASE);
+});
+
+afterEach(() => {
+  server.resetHandlers();
+  sessionStore.clearSession();
+  resetApiClientForTests();
+});
+
+afterAll(() => server.close());
+
+beforeEach(() => {
+  const now = Math.floor(Date.now() / 1000);
+  const h = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const p = btoa(
+    JSON.stringify({ sub: '7', username: 'diagramador', adm: true, grp: [], iat: now, exp: now + 900 }),
+  );
+  sessionStore.setTokens({
+    access_token: `${h}.${p}.sig`,
+    refresh_token: 'refresh-tok',
+    token_type: 'bearer',
+    expires_in: 900,
+  });
+});
+
+function renderQueryApp(ui: ReactNode) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <MantineProvider theme={theme} cssVariablesResolver={resolver}>
+      <QueryClientProvider client={qc}>{ui}</QueryClientProvider>
+    </MantineProvider>,
+  );
+}
 
 const brandColors: ColorRead[] = [
   {
@@ -367,5 +421,49 @@ describe('Fase 3.2 — Estilo gráfico de filetes y recuadros (API-2)', () => {
     const boxEl = screen.getByTestId('mq-frame-box-styled');
     expect(boxEl.style.backgroundColor).toBe('rgb(204, 235, 255)');
     expect(boxEl.style.borderColor).toBe('rgb(255, 13, 25)');
+  });
+});
+
+describe('Fase 3.3 — Cola de salida con timeout y diagnóstico (API-3)', () => {
+  it('renders worker_timeout alert with failure_detail and inline Reintentar button', async () => {
+    let retryCalled = false;
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/print-outputs`, () =>
+        HttpResponse.json<PrintOutputRead[]>([
+          {
+            id: 9005,
+            output_number: 1,
+            page_number: '6',
+            state_id: 66,
+            status: 'failed',
+            available: false,
+            stale: false,
+            report: null,
+            separations: [],
+            failure_code: 'worker_timeout',
+            failure_detail: 'El worker de impresión no respondió en 120 s.',
+            created_at: '2026-12-06T18:00:00Z',
+            completed_at: '2026-12-06T18:02:00Z',
+          },
+        ]),
+      ),
+      http.post(`${API_BASE}/issue-pages/42/layout/print-outputs/retry`, () => {
+        retryCalled = true;
+        return HttpResponse.json({ id: 9006 }, { status: 202 });
+      }),
+    );
+
+    renderQueryApp(<MaquetacionOutputPanel pageId={42} pageNumber="6" canRetry />);
+
+    const failureAlert = await screen.findByTestId('mq-output-failure-9005');
+    expect(failureAlert).toHaveTextContent(/Tiempo de espera agotado/i);
+    expect(failureAlert).toHaveTextContent('El worker de impresión no respondió en 120 s.');
+
+    const inlineRetry = screen.getByTestId('mq-retry-output-item-9005');
+    fireEvent.click(inlineRetry);
+
+    await waitFor(() => {
+      expect(retryCalled).toBe(true);
+    });
   });
 });

@@ -572,4 +572,53 @@ describe('R4 Redacción — Control de cambios, Notas, Historial y Enviar a…',
       });
     });
   });
+
+  it('displays created_by_display_name directly in Historial without querying /users', async () => {
+    const user = userEvent.setup();
+    const asset = makeTrackedArticle({ lock: null });
+    registerBaseHandlers(asset);
+
+    let usersRequested = false;
+    server.use(
+      http.get(`${API_BASE}/users`, () => {
+        usersRequested = true;
+        return HttpResponse.json({ items: [], total: 0, limit: 200, offset: 0 });
+      }),
+      http.get(`${API_BASE}/assets/301/versions`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 31,
+              asset_id: 301,
+              major_version: 2,
+              minor_version: 0,
+              is_permanent: true,
+              state_id: 20,
+              slugline: 'cronica-cierre',
+              comment: 'Versión con display name',
+              word_count: 20,
+              char_count: 110,
+              line_count: 4,
+              storage_key: null,
+              file_format: null,
+              file_size_bytes: 0,
+              created_by: 42,
+              created_by_display_name: 'Justo Huaynillo',
+              created_at: '2026-12-06T12:00:00Z',
+            },
+          ],
+          total: 1,
+          limit: 50,
+          offset: 0,
+        }),
+      ),
+    );
+
+    renderWithProviders(<RedaccionEditorPage assetId={301} fitDebounceMs={20} />);
+    await user.click(await screen.findByTestId('redaccion-panel-btn-historial'));
+
+    const card = await screen.findByTestId('redaccion-version-31');
+    expect(card).toHaveTextContent('Justo Huaynillo');
+    expect(usersRequested).toBe(false);
+  });
 });

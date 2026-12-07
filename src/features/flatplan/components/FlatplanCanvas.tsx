@@ -709,6 +709,8 @@ export function FlatplanCanvas({
                   : DEFAULT_WORKFLOW_STATE_COLOR;
                 const hasPreview = Boolean(page.preview_storage_key?.trim());
                 const hasOutputPdf = Boolean(page.output_pdf_storage_key?.trim());
+                const placementsCount = page.placements_count ?? 0;
+                const latestPrintStatus = page.latest_print_output_status?.toLowerCase() ?? null;
                 const sectionColor = section?.color || DEFAULT_SECTION_COLOR;
                 const pageAlerts = commercialAlertsByPageId.get(page.id) ?? [];
                 const isGrabbed = grabbedPageId === page.id;
@@ -872,7 +874,12 @@ export function FlatplanCanvas({
                               {template.name}
                             </Text>
                           )}
-                          {(layoutState || hasPreview || hasOutputPdf) && (
+                          {(layoutState ||
+                            hasPreview ||
+                            hasOutputPdf ||
+                            placementsCount > 0 ||
+                            latestPrintStatus === 'pending' ||
+                            latestPrintStatus === 'failed') && (
                             <Group gap={4} align="center" wrap="wrap" mt={2}>
                               {layoutState && (
                                 <Badge
@@ -886,6 +893,36 @@ export function FlatplanCanvas({
                                   }}
                                 >
                                   {layoutState.name}
+                                </Badge>
+                              )}
+                              {placementsCount > 0 && (
+                                <Badge
+                                  size="xs"
+                                  variant="light"
+                                  color="gray"
+                                  data-testid={`flatplan-page-placements-${page.page_number}`}
+                                >
+                                  {placementsCount} {placementsCount === 1 ? 'caja' : 'cajas'}
+                                </Badge>
+                              )}
+                              {latestPrintStatus === 'pending' && (
+                                <Badge
+                                  size="xs"
+                                  variant="light"
+                                  color="cielo"
+                                  data-testid={`flatplan-page-output-status-${page.page_number}`}
+                                >
+                                  Salida en cola
+                                </Badge>
+                              )}
+                              {latestPrintStatus === 'failed' && (
+                                <Badge
+                                  size="xs"
+                                  variant="light"
+                                  color="alerta"
+                                  data-testid={`flatplan-page-output-status-${page.page_number}`}
+                                >
+                                  Salida fallida
                                 </Badge>
                               )}
                               {hasPreview && (
