@@ -1718,6 +1718,12 @@ export type BrandRead = {
         [key: string]: unknown;
     };
     /**
+     * Folio Config
+     */
+    folio_config: {
+        [key: string]: unknown;
+    } | null;
+    /**
      * Sort Order
      */
     sort_order: number;
@@ -1774,6 +1780,7 @@ export type BrandUpdate = {
     config?: {
         [key: string]: unknown;
     } | null;
+    folio_config?: FolioConfig | null;
     /**
      * Sort Order
      */
@@ -3446,6 +3453,136 @@ export type FlatplanRead = {
 };
 
 /**
+ * FolioConfig
+ *
+ * How folio frames read on this brand's pages. Text tokens of a slot are joined with
+ * ` · `; `even` mirrors `odd` (sides swapped, token order reversed) or is given explicitly.
+ */
+export type FolioConfig = {
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Height Mm
+     */
+    height_mm?: number | null;
+    /**
+     * Paragraph Style Role
+     */
+    paragraph_style_role?: 'kicker' | 'headline' | 'standfirst' | 'body_first' | 'body' | 'subhead' | 'byline' | 'caption' | 'photo_credit' | 'highlight' | 'pull_quote' | 'box_title' | 'box_text' | 'box_bullet' | 'table' | 'section_label' | 'folio';
+    rule_below?: FolioRule | null;
+    odd: FolioSlots;
+    /**
+     * Even
+     */
+    even?: 'mirror' | FolioSlots;
+};
+
+/**
+ * FolioDate
+ *
+ * The issue's publication date; see `editorial.folio_date` for the pattern letters.
+ */
+export type FolioDate = {
+    /**
+     * Type
+     */
+    type: 'date';
+    /**
+     * Pattern
+     */
+    pattern?: string;
+    /**
+     * Locale
+     */
+    locale?: string;
+};
+
+/**
+ * FolioMetadata
+ */
+export type FolioMetadata = {
+    /**
+     * Type
+     */
+    type: 'brand_name' | 'section_name' | 'issue_name';
+};
+
+/**
+ * FolioPageNumber
+ */
+export type FolioPageNumber = {
+    /**
+     * Type
+     */
+    type: 'page_number';
+};
+
+/**
+ * FolioRule
+ */
+export type FolioRule = {
+    /**
+     * Weight Pt
+     */
+    weight_pt: number;
+    /**
+     * Color Id
+     */
+    color_id?: number | null;
+};
+
+/**
+ * FolioSectionBand
+ *
+ * A bar in the page section's color: at the outer edge of a `left` or `right` slot, or
+ * centred behind the `center` slot's text.
+ */
+export type FolioSectionBand = {
+    /**
+     * Type
+     */
+    type: 'section_color_band';
+    /**
+     * Width Mm
+     */
+    width_mm: number;
+};
+
+/**
+ * FolioSlots
+ */
+export type FolioSlots = {
+    /**
+     * Left
+     */
+    left?: Array<FolioPageNumber | FolioDate | FolioMetadata | FolioStaticText | FolioSectionBand>;
+    /**
+     * Center
+     */
+    center?: Array<FolioPageNumber | FolioDate | FolioMetadata | FolioStaticText | FolioSectionBand>;
+    /**
+     * Right
+     */
+    right?: Array<FolioPageNumber | FolioDate | FolioMetadata | FolioStaticText | FolioSectionBand>;
+};
+
+/**
+ * FolioStaticText
+ */
+export type FolioStaticText = {
+    /**
+     * Type
+     */
+    type: 'static_text';
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
  * FontCreate
  */
 export type FontCreate = {
@@ -4525,6 +4662,16 @@ export type PageRead = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Placements Count
+     */
+    placements_count?: number;
+    /**
+     * Latest Print Output Status
+     *
+     * Status of the highest-numbered print output; null without outputs.
+     */
+    latest_print_output_status?: string | null;
 };
 
 /**
@@ -6909,6 +7056,12 @@ export type VersionRead = {
      */
     created_by: number;
     /**
+     * Created By Display Name
+     *
+     * The author's full name; null if the user no longer exists.
+     */
+    created_by_display_name?: string | null;
+    /**
      * Created At
      */
     created_at: string;
@@ -7012,6 +7165,12 @@ export type VersionSummary = {
      * Created By
      */
     created_by: number;
+    /**
+     * Created By Display Name
+     *
+     * The author's full name; null if the user no longer exists.
+     */
+    created_by_display_name?: string | null;
     /**
      * Created At
      */

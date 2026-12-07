@@ -1058,7 +1058,8 @@ export const updateTemplate = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Read Flatplan
  *
- * The issue's pages in `page_order`, with their metadata.
+ * The issue's pages in `page_order`, with their metadata, `placements_count` and
+ * `latest_print_output_status` (a print output pending past its TTL is `failed` first).
  */
 export const readFlatplan = <ThrowOnError extends boolean = false>(options: Options<ReadFlatplanData, ThrowOnError>): RequestResult<ReadFlatplanResponses, ReadFlatplanErrors, ThrowOnError> => (options.client ?? client).get<ReadFlatplanResponses, ReadFlatplanErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1147,6 +1148,8 @@ export const assignRange = <ThrowOnError extends boolean = false>(options: Optio
 
 /**
  * Read Page
+ *
+ * One page, like its flatplan item (a print output pending past its TTL is `failed`).
  */
 export const readPage = <ThrowOnError extends boolean = false>(options: Options<ReadPageData, ThrowOnError>): RequestResult<ReadPageResponses, ReadPageErrors, ThrowOnError> => (options.client ?? client).get<ReadPageResponses, ReadPageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1275,7 +1278,9 @@ export const readAssetFit = <ThrowOnError extends boolean = false>(options: Opti
  *
  * Frames are grouped by `article_field` in reading order. A field is composed by the engine
  * (`method: "engine"`) when its frames name one paragraph style whose font file is stored and
- * whose print license is not `denied`; the answer then carries the lines used and available,
+ * whose print license is not `denied`. A frame without `style_role` uses its field's role
+ * (`highlight` for `highlights`, `caption` for `captions`, other fields by their own name), or
+ * `body` when the brand lacks that role. The answer then carries the lines used and available,
  * `delta_lines` (used minus available, positive is overset) and the characters no frame holds.
  * Otherwise the field keeps the estimate (`method: "estimated"`, lines `null`) and `reason`
  * says why. `status` is `overset`, `short` (under `1 - FIT_SHORT_RATIO` of the lines, or of the
@@ -1528,6 +1533,8 @@ export const changePageState = <ThrowOnError extends boolean = false>(options: O
  *
  * Requires page `read`. Stale outputs stay listed, but only non-stale ready outputs have
  * downloadable PDFs. Available separation previews are listed for ready and rejected outputs.
+ * An attempt pending longer than `PRINT_OUTPUT_PENDING_TTL_SECONDS` is listed as `failed` with
+ * `failure_code` `worker_timeout`.
  */
 export const listPrintOutputs = <ThrowOnError extends boolean = false>(options: Options<ListPrintOutputsData, ThrowOnError>): RequestResult<ListPrintOutputsResponses, ListPrintOutputsErrors, ThrowOnError> => (options.client ?? client).get<ListPrintOutputsResponses, ListPrintOutputsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1541,7 +1548,9 @@ export const listPrintOutputs = <ThrowOnError extends boolean = false>(options: 
  * Queue a new numbered attempt using the current folio, workflow state and canvas revision.
  *
  * Requires page `edit_geometry`. Returns 409 for a non-web-canvas page, a page outside an
- * output-trigger state, or a page that already has a pending, non-stale attempt.
+ * output-trigger state, or a page that already has a pending, non-stale attempt. An attempt
+ * pending longer than `PRINT_OUTPUT_PENDING_TTL_SECONDS` first fails with `worker_timeout`, so
+ * it no longer blocks the retry.
  */
 export const retryPrintOutput = <ThrowOnError extends boolean = false>(options: Options<RetryPrintOutputData, ThrowOnError>): RequestResult<RetryPrintOutputResponses, RetryPrintOutputErrors, ThrowOnError> => (options.client ?? client).post<RetryPrintOutputResponses, RetryPrintOutputErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
