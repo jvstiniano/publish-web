@@ -12,10 +12,12 @@ import {
 import type {
   CanvasAdRead,
   CanvasFrame,
+  ColorRead,
   DocumentPlacement,
   Exclusion,
   PageDocumentRead,
 } from '@/shared/api/generated';
+import type { FolioPreviewResult, FolioPreviewSlotItem } from '@/shared/utils/folio';
 
 export type SelectedCanvasTarget =
   | { kind: 'placement'; id: number }
@@ -60,6 +62,10 @@ export interface MaquetacionCanvasProps {
   /** Formatted folio preview string per MQ-D3. */
   folioPreviewText?: string;
   folioParity?: 'even' | 'odd';
+  /** Structured 3-slot folio preview from BrandRead.folio_config (API-1). */
+  folioPreview?: FolioPreviewResult | null;
+  /** Brand CMYK color catalog for folio rules and frame stroke/fill rendering. */
+  brandColors?: ColorRead[];
   /** Active chain-linking source placement ID (MQ2). */
   linkingFromPlacementId?: number | null;
   onSelect: (target: SelectedCanvasTarget) => void;
@@ -116,6 +122,47 @@ interface DrawSession {
   currentYMm: number;
 }
 
+function renderFolioSlotItems(
+  items: FolioPreviewSlotItem[],
+  frameId: string,
+  pxScale: number,
+) {
+  let sawText = false;
+  return items.map((item, idx) => {
+    if (item.kind === 'section_band') {
+      return (
+        <span
+          key={`band-${idx}`}
+          data-testid={`mq-folio-section-band-${frameId}`}
+          style={{
+            display: 'inline-block',
+            width: `${Math.max(4, item.widthMm * pxScale)}px`,
+            height: '75%',
+            minHeight: 8,
+            backgroundColor: item.color,
+            flexShrink: 0,
+          }}
+        />
+      );
+    }
+    const prefix = sawText ? ' · ' : '';
+    sawText = true;
+    return (
+      <span
+        key={`txt-${idx}`}
+        style={{
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {prefix}
+        {item.text}
+      </span>
+    );
+  });
+}
+
 export function MaquetacionCanvas({
   pageWidthMm,
   pageHeightMm,
@@ -140,6 +187,7 @@ export function MaquetacionCanvas({
   oversetPlacementIds,
   folioPreviewText,
   folioParity = 'even',
+  folioPreview = null,
   linkingFromPlacementId = null,
   onSelect,
   onToggleSelectBox,
@@ -831,22 +879,85 @@ export function MaquetacionCanvas({
                 {boxOrderIndex + 1}
               </span>
             )}
-            {f.type === 'folio' && (
-              <div
-                data-testid={`mq-folio-preview-${f.id}`}
-                style={{
-                  fontSize: Math.max(9, Math.round(3 * pxScale)),
-                  padding: '0 4px',
-                  textAlign: folioParity === 'even' ? 'left' : 'right',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  color: 'var(--mp-paper-ink)',
-                }}
-              >
-                {folioPreviewText ?? 'Folio'}
-              </div>
-            )}
+            {f.type === 'folio' &&
+              (folioPreview ? (
+                <div
+                  data-testid={`mq-folio-preview-${f.id}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6,
+                    height: '100%',
+                    padding: '0 4px',
+                    fontSize: Math.max(9, Math.round(3 * pxScale)),
+                    color: 'var(--mp-paper-ink)',
+                    opacity: folioPreview.enabled ? 1 : 0.45,
+                    borderBottom: folioPreview.ruleBelow
+                      ? `${Math.max(1, folioPreview.ruleBelow.weightPt * (25.4 / 72) * pxScale)}px solid ${
+                          folioPreview.ruleBelow.colorCss ?? 'var(--mp-paper-ink)'
+                        }`
+                      : undefined,
+                  }}
+                >
+                  {folioPreview.enabled ? (
+                    <>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          minWidth: 0,
+                          flex: 1,
+                        }}
+                      >
+                        {renderFolioSlotItems(folioPreview.left, f.id, pxScale)}
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 4,
+                          minWidth: 0,
+                          flex: 1,
+                        }}
+                      >
+                        {renderFolioSlotItems(folioPreview.center, f.id, pxScale)}
+                      </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          gap: 4,
+                          minWidth: 0,
+                          flex: 1,
+                        }}
+                      >
+                        {renderFolioSlotItems(folioPreview.right, f.id, pxScale)}
+                      </div>
+                    </>
+                  ) : (
+                    <span style={{ fontStyle: 'italic' }}>Folio deshabilitado</span>
+                  )}
+                </div>
+              ) : (
+                <div
+                  data-testid={`mq-folio-preview-${f.id}`}
+                  style={{
+                    fontSize: Math.max(9, Math.round(3 * pxScale)),
+                    padding: '0 4px',
+                    textAlign: folioParity === 'even' ? 'left' : 'right',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    color: 'var(--mp-paper-ink)',
+                  }}
+                >
+                  {folioPreviewText ?? 'Folio'}
+                </div>
+              ))}
             {f.type === 'box' && f.excludes_text && (
               <span style={{ fontSize: 9, color: 'var(--mp-warning)', padding: 2, display: 'block' }}>
                 Ciñe texto

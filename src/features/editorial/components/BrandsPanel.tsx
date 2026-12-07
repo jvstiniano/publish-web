@@ -25,18 +25,21 @@ import { useState } from 'react';
 import { Controller, type FieldValues, useForm, type UseFormSetError } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { BrandFolioEditor } from '@/features/editorial/components/BrandFolioEditor';
 import { applyProblemToForm } from '@/shared/api/formErrors';
-import type { BrandRead, GridConfig } from '@/shared/api/generated';
+import type { BrandRead, FolioConfig, GridConfig } from '@/shared/api/generated';
 import {
   cloneBrandMutation,
   createBrandMutation,
   deleteBrandMutation,
   listBrandsOptions,
+  listColorsOptions,
   updateBrandMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { PaginationFooter } from '@/shared/ui/PaginationFooter';
 import { ProblemAlert } from '@/shared/ui/ProblemAlert';
+import { parseFolioConfig } from '@/shared/utils/folio';
 
 const PAGE_LIMIT = 20;
 
@@ -108,8 +111,14 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
   const [editingBrand, setEditingBrand] = useState<BrandRead | null>(null);
   const [cloningBrand, setCloningBrand] = useState<BrandRead | null>(null);
+  const [folioConfig, setFolioConfig] = useState<FolioConfig | null>(null);
 
   const brandsQuery = useQuery(listBrandsOptions({ query: { limit: PAGE_LIMIT, offset } }));
+  const brandColorsQuery = useQuery({
+    ...listColorsOptions({ path: { brand_id: editingBrand?.id ?? 0 } }),
+    enabled: Boolean(editingBrand && drawerOpened),
+    retry: false,
+  });
 
   const {
     control,
@@ -206,6 +215,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
   const handleOpenCreate = () => {
     setActionError(null);
     setEditingBrand(null);
+    setFolioConfig(null);
     reset({
       name: '',
       code: '',
@@ -225,6 +235,7 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
   const handleOpenEdit = (brand: BrandRead) => {
     setActionError(null);
     setEditingBrand(brand);
+    setFolioConfig(parseFolioConfig(brand.folio_config));
     const grid = readGridConfig(brand.grid_config);
     reset({
       name: brand.name,
@@ -270,7 +281,13 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
     };
 
     if (editingBrand) {
-      updateMut.mutate({ path: { brand_id: editingBrand.id }, body: payload });
+      updateMut.mutate({
+        path: { brand_id: editingBrand.id },
+        body: {
+          ...payload,
+          folio_config: folioConfig,
+        },
+      });
       return;
     }
     createMut.mutate({ body: payload });
@@ -635,6 +652,17 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
                   )}
                 />
               </Group>
+              {editingBrand && (
+                <>
+                  <Divider label="Folio editorial" labelPosition="left" mt="xs" />
+                  <BrandFolioEditor
+                    value={folioConfig}
+                    onChange={setFolioConfig}
+                    colors={brandColorsQuery.data ?? []}
+                    brandName={editingBrand.name}
+                  />
+                </>
+              )}
               <Group justify="flex-end" mt="md">
                 <Button variant="default" onClick={closeDrawer}>
                   {t('common.cancel')}
@@ -683,6 +711,17 @@ export function BrandsPanel({ selectedBrandId, onSelectBrand }: BrandsPanelProps
                   />
                 )}
               />
+              {editingBrand && (
+                <>
+                  <Divider label="Folio editorial" labelPosition="left" mt="xs" />
+                  <BrandFolioEditor
+                    value={folioConfig}
+                    onChange={setFolioConfig}
+                    colors={brandColorsQuery.data ?? []}
+                    brandName={editingBrand.name}
+                  />
+                </>
+              )}
               <Group justify="flex-end" mt="md">
                 <Button variant="default" onClick={() => setCloningBrand(null)}>
                   {t('common.cancel')}

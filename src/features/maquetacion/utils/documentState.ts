@@ -276,40 +276,10 @@ export function removePlacementFromChains(chains: number[][], placementId: numbe
     .filter((c) => c.length >= 2);
 }
 
-/**
- * Formats the folio preview string mirrored by page parity per MQ-D3:
- * - Even page (left-aligned): `12 | Jueves, 3 de diciembre de 2026 | La República`
- * - Odd page (right-aligned): `La República | Jueves, 3 de diciembre de 2026 | 12`
- */
-export function formatFolioPreview(
-  pageNumber: string,
-  pageOrder: number,
-  issueDateIso: string | null | undefined,
-  brandName: string | null | undefined,
-): { text: string; parity: 'even' | 'odd' } {
-  const parity: 'even' | 'odd' = pageOrder % 2 === 0 ? 'even' : 'odd';
-
-  let formattedDate = '';
-  if (issueDateIso) {
-    const parsed = new Date(`${issueDateIso.slice(0, 10)}T12:00:00Z`);
-    if (!Number.isNaN(parsed.getTime())) {
-      const raw = new Intl.DateTimeFormat('es-ES', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(parsed);
-      formattedDate = raw.charAt(0).toUpperCase() + raw.slice(1);
-    }
-  }
-
-  const parts = [pageNumber, formattedDate, brandName ?? ''].filter((p) => p.trim().length > 0);
-  if (parity === 'odd') {
-    parts.reverse();
-  }
-  return {
-    text: parts.join(' | '),
-    parity,
-  };
-}
+export {
+  formatFolioPreview,
+  parseFolioConfig,
+  type FolioPreviewResult,
+  type FolioPreviewSlotItem,
+  type FormatFolioPreviewOptions,
+} from '@/shared/utils/folio';

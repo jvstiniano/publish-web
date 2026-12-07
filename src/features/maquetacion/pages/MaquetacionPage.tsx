@@ -80,6 +80,7 @@ import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/gen
 import {
   listBrandSectionsOptions,
   listBrandStatesOptions,
+  listColorsOptions,
   listIssueSectionsOptions,
   listIssueStatesOptions,
   listStylesOptions,
@@ -190,6 +191,12 @@ export function MaquetacionPage({
 
   const brandQuery = useQuery({
     ...readBrandOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
+    enabled: Boolean(effectiveBrandId),
+    retry: false,
+  });
+
+  const brandColorsQuery = useQuery({
+    ...listColorsOptions({ path: { brand_id: effectiveBrandId ?? 0 } }),
     enabled: Boolean(effectiveBrandId),
     retry: false,
   });
@@ -1608,6 +1615,12 @@ export function MaquetacionPage({
     };
   }, [pageNumberLabel]);
 
+  const currentSection = useMemo(() => {
+    const secId = pageQuery.data?.section_id;
+    if (secId == null) return null;
+    return availableSections.find((s) => s.id === secId) ?? null;
+  }, [availableSections, pageQuery.data?.section_id]);
+
   const folioPreview = useMemo(
     () =>
       formatFolioPreview(
@@ -1615,8 +1628,25 @@ export function MaquetacionPage({
         pageOrder,
         issueQuery.data?.publication_date,
         brandQuery.data?.name,
+        {
+          folioConfig: brandQuery.data?.folio_config,
+          sectionName: currentSection?.name,
+          sectionColor: currentSection?.color,
+          issueName: issueQuery.data?.name,
+          brandColors: brandColorsQuery.data ?? [],
+        },
       ),
-    [brandQuery.data?.name, issueQuery.data?.publication_date, pageNumberLabel, pageOrder],
+    [
+      brandColorsQuery.data,
+      brandQuery.data?.folio_config,
+      brandQuery.data?.name,
+      currentSection?.color,
+      currentSection?.name,
+      issueQuery.data?.name,
+      issueQuery.data?.publication_date,
+      pageNumberLabel,
+      pageOrder,
+    ],
   );
 
   const isLoading = canvasQuery.isLoading || docQuery.isLoading;
@@ -2038,6 +2068,8 @@ export function MaquetacionPage({
             oversetPlacementIds={previewsAndFit.oversetPlacementIds}
             folioPreviewText={folioPreview.text}
             folioParity={folioPreview.parity}
+            folioPreview={folioPreview}
+            brandColors={brandColorsQuery.data ?? []}
             linkingFromPlacementId={linkingFromPlacementId}
             onSelect={handleSelectTarget}
             onToggleSelectBox={handleToggleSelectBox}
