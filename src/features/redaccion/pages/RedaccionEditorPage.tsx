@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
   Alert,
+  Anchor,
   Badge,
   Box,
   Button,
@@ -40,6 +41,7 @@ import {
 } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { buildMaquetacionPath } from '@/features/maquetacion/constants';
 import { CambiosPanel } from '@/features/redaccion/components/CambiosPanel';
 import { FieldTipTapEditor } from '@/features/redaccion/components/FieldTipTapEditor';
 import { FitBar } from '@/features/redaccion/components/FitBar';
@@ -116,6 +118,10 @@ const CORE_STYLE_ROLE_LABELS: Record<(typeof CORE_STYLE_ROLES)[number], string> 
   byline: 'Firma (byline)',
   pull_quote: 'Destacado (pull_quote)',
 };
+
+function isArticleFieldValue(value: string | null | undefined): value is ArticleField {
+  return typeof value === 'string' && (ARTICLE_FIELDS as readonly string[]).includes(value);
+}
 
 function formatTimeHHMM(iso: string): string {
   const date = new Date(iso);
@@ -220,6 +226,8 @@ export function RedaccionEditorPage({
   const [activeSidePanel, setActiveSidePanel] = useState<RedaccionSidePanel>(null);
   const [shortcutsModalOpened, setShortcutsModalOpened] = useState(false);
   const [fitRefreshToken, setFitRefreshToken] = useState(0);
+  const [geometryChangedAssetId, setGeometryChangedAssetId] = useState<number | null>(null);
+  const geometryChangedNotice = geometryChangedAssetId === assetId;
 
   useLiveEvents({
     brandId: asset?.brand_id ?? null,
@@ -254,6 +262,23 @@ export function RedaccionEditorPage({
   const selectedPagePlacements = useMemo(
     () => articlePlacements.placements.filter((p) => p.issue_page_id === activePageId),
     [activePageId, articlePlacements.placements],
+  );
+
+  const placedPagesInfo = useMemo(
+    () =>
+      articlePlacements.pages.map((page) => ({
+        ...page,
+        fields: Array.from(
+          new Set(
+            articlePlacements.placements
+              .filter((p) => p.issue_page_id === page.issuePageId)
+              .map((p) => p.article_field)
+              .filter((f): f is string => Boolean(f)),
+          ),
+        ),
+        href: buildMaquetacionPath(page.issuePageId, asset?.issue_id, asset?.brand_id),
+      })),
+    [articlePlacements.pages, articlePlacements.placements, asset?.brand_id, asset?.issue_id],
   );
 
   const typography = useBrandTypography(asset?.brand_id, articlePlacements.placements);
@@ -295,6 +320,13 @@ export function RedaccionEditorPage({
     debounceMs: previewDebounceMs,
     onPlacementNotFound: handlePlacementNotFound,
   });
+
+  const handleRefreshGeometry = useCallback(async () => {
+    setGeometryChangedAssetId(null);
+    await reloadPlacements();
+    setFitRefreshToken((n) => n + 1);
+    maquetaPreview.refreshPagePreview();
+  }, [maquetaPreview, reloadPlacements]);
 
   const isDirty = useMemo(() => {
     if (!localBlocks || !serverBlocks) return false;
@@ -580,6 +612,27 @@ export function RedaccionEditorPage({
       }
 
       if (event === 'placement.changed' || event === 'page.changed') {
+        if (event === 'placement.changed' && articlePlacements.pages.length > 0) {
+          const payload = (data ?? {}) as Record<string, unknown>;
+          const eventPageId =
+            typeof payload.page_id === 'number'
+              ? payload.page_id
+              : typeof payload.issue_page_id === 'number'
+                ? payload.issue_page_id
+                : null;
+          const eventAssetId =
+            typeof payload.asset_id === 'number' ? payload.asset_id : null;
+          const matchesPage =
+            eventPageId === null ||
+            articlePlacements.pages.some((p) => p.issuePageId === eventPageId);
+          const matchesAsset = eventAssetId === null || eventAssetId === asset.id;
+          if (matchesPage && matchesAsset) {
+            setGeometryChangedAssetId(asset.id);
+            if (activeView === 'maqueta') {
+              return;
+            }
+          }
+        }
         void articlePlacements.reloadPlacements();
         setFitRefreshToken((n) => n + 1);
         if (activeView === 'maqueta') {
@@ -1223,7 +1276,45 @@ export function RedaccionEditorPage({
               {t('redaccion.editor.notAnArticle')}
             </Alert>
           ) : localBlocks ? (
-            <Tabs
+            <>
+              {placedPagesInfo.length > 0 ? (
+                <Paper px="sm" py={6} mb="sm" withBorder data-testid="redaccion-placed-pages">
+                  <Group gap="xs" align="center" wrap="wrap">
+                    <Text size="xs" fw={600} c="dimmed">
+                      {t('redaccion.maqueta.placedPagesTitle')}:
+                    </Text>
+                    {placedPagesInfo.map((page) => (
+                      <Group key={page.issuePageId} gap={4} wrap="nowrap">
+                        <Anchor
+                          component="a"
+                          size="xs"
+                          fw={600}
+                          href={page.href}
+                          aria-label={t('redaccion.maqueta.openPageInMaquetacion', {
+                            page: page.pageNumber,
+                          })}
+                          data-testid={`redaccion-placed-page-link-${page.issuePageId}`}
+                        >
+                          {t('redaccion.maqueta.pageLabel', { number: page.pageNumber })}
+                        </Anchor>
+                        {page.fields.map((field) => (
+                          <Badge
+                            key={`${page.issuePageId}-${field}`}
+                            size="xs"
+                            variant="light"
+                            color="gray"
+                          >
+                            {isArticleFieldValue(field)
+                              ? t(`redaccion.editor.fields.${field}`)
+                              : field}
+                          </Badge>
+                        ))}
+                      </Group>
+                    ))}
+                  </Group>
+                </Paper>
+              ) : null}
+              <Tabs
               value={activeView}
               onChange={(val) => {
                 if (val === 'articulo' || val === 'maqueta') {
@@ -1360,7 +1451,9 @@ export function RedaccionEditorPage({
                       isPageLoading={maquetaPreview.isPageLoading}
                       isFramesLoading={maquetaPreview.isFramesLoading}
                       isEngineUnavailable={maquetaPreview.isEngineUnavailable}
+                      geometryChanged={geometryChangedNotice}
                       onRefresh={maquetaPreview.refreshPagePreview}
+                      onRefreshGeometry={() => void handleRefreshGeometry()}
                     />
                   </Tabs.Panel>
                 </Box>
@@ -1418,6 +1511,7 @@ export function RedaccionEditorPage({
                 ) : null}
               </Group>
             </Tabs>
+            </>
           ) : null}
         </Stack>
       </Box>

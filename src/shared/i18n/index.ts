@@ -155,6 +155,10 @@ const resources = {
           pageContextLabel: 'Página de contexto',
           pagePreviewAlt: 'Vista previa de la página',
           framePreviewAlt: 'Vista previa compuesta de {{field}}',
+          geometryChangedBanner: 'Maquetación cambió la geometría de esta caja',
+          geometryChangedAction: 'Actualizar',
+          placedPagesTitle: 'Colocaciones en páginas',
+          openPageInMaquetacion: 'Abrir Pág. {{page}} en Maquetación',
         },
         cambios: {
           panelTitle: 'Cambios',

@@ -28,7 +28,9 @@ export interface MaquetaViewProps {
   isPageLoading: boolean;
   isFramesLoading: boolean;
   isEngineUnavailable: boolean;
+  geometryChanged?: boolean;
   onRefresh: () => void;
+  onRefreshGeometry?: () => void;
 }
 
 function isArticleField(value: string | null): value is ArticleField {
@@ -53,7 +55,9 @@ export function MaquetaView({
   isPageLoading,
   isFramesLoading,
   isEngineUnavailable,
+  geometryChanged = false,
   onRefresh,
+  onRefreshGeometry,
 }: MaquetaViewProps) {
   const { t } = useTranslation();
 
@@ -109,6 +113,31 @@ export function MaquetaView({
 
   return (
     <Stack gap="md" data-testid="redaccion-maqueta-view">
+      {geometryChanged && (
+        <Alert
+          role="status"
+          aria-live="polite"
+          color="sol"
+          variant="light"
+          icon={<IconAlertTriangle size={16} />}
+          data-testid="redaccion-geometry-changed-banner"
+        >
+          <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+            <Text size="sm">{t('redaccion.maqueta.geometryChangedBanner')}</Text>
+            <Button
+              size="xs"
+              variant="light"
+              color="sol"
+              leftSection={<IconRefresh size={14} />}
+              onClick={onRefreshGeometry ?? onRefresh}
+              data-testid="redaccion-geometry-changed-refresh"
+            >
+              {t('redaccion.maqueta.geometryChangedAction')}
+            </Button>
+          </Group>
+        </Alert>
+      )}
+
       <Group justify="space-between" align="center" wrap="wrap" gap="xs">
         <Group gap="xs" align="center">
           {pages.length > 1 && selectedPageId !== null ? (
