@@ -13,6 +13,7 @@ import {
   Stack,
   Tabs,
   Text,
+  Textarea,
   TextInput,
   Tooltip,
 } from '@mantine/core';
@@ -31,9 +32,10 @@ import {
   IconZoomIn,
   IconZoomOut,
 } from '@tabler/icons-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { EditorialContext } from '@/app/context/editorialContextStore';
+import { AnnotationsPanel } from '@/features/annotations/components/AnnotationsPanel';
 import {
   MaquetacionCanvas,
   type SelectedCanvasTarget,
@@ -81,8 +83,10 @@ import {
   type CanvasDocumentV1,
 } from '@/features/maquetacion/utils/documentState';
 import '@/features/maquetacion/maquetacion.css';
-import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
+import type { AnnotationRead, CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
 import {
+  createAnnotationMutation,
+  listAnnotationsOptions,
   listAssetsOptions,
   listBrandSectionsOptions,
   listBrandStatesOptions,
@@ -224,6 +228,40 @@ export function MaquetacionPage({
     retry: false,
   });
 
+  const pageAnnotationsQuery = useQuery({
+    ...listAnnotationsOptions({ query: { issue_page_id: pageId, limit: 100 } }),
+    enabled: pageId > 0,
+    retry: false,
+  });
+
+  const stickyNotes = useMemo(
+    () =>
+      (pageAnnotationsQuery.data?.items ?? []).filter(
+        (note) => note.annotation_type === 'sticky_note' && !note.is_resolved,
+      ),
+    [pageAnnotationsQuery.data?.items],
+  );
+
+  const createNoteMutation = useMutation({
+    ...createAnnotationMutation(),
+    onSuccess: async () => {
+      await invalidateQueryById(queryClient, 'listAnnotations');
+      setPendingNotePoint(null);
+      setPendingNoteMessage('');
+      setActiveTool('select');
+      setLiveStatusMessage('Nota adhesiva creada en la página');
+      notifications.show({
+        title: 'Nota añadida',
+        message: 'La nota adhesiva se guardó en la página.',
+        color: 'globo',
+      });
+    },
+    onError: (err) => {
+      const problem = normalizeProblem(err);
+      setActionError(problem.detail ?? problem.title);
+    },
+  });
+
   const issueSectionsQuery = useQuery({
     ...listIssueSectionsOptions({ path: { issue_id: effectiveIssueId ?? 0 } }),
     enabled: Boolean(effectiveIssueId),
@@ -343,6 +381,10 @@ export function MaquetacionPage({
   const [isApplyingTemplate, setIsApplyingTemplate] = useState<boolean>(false);
   const [isPlacingAsset, setIsPlacingAsset] = useState<boolean>(false);
   const [isSendingState, setIsSendingState] = useState<boolean>(false);
+  const [updatedAssetIds, setUpdatedAssetIds] = useState<Set<number>>(() => new Set());
+  const [pendingNotePoint, setPendingNotePoint] = useState<{ xMm: number; yMm: number } | null>(null);
+  const [pendingNoteMessage, setPendingNoteMessage] = useState<string>('');
+  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
 
   // Local editable v1 document synced from server
   const serverDoc = useMemo(
@@ -1535,6 +1577,12 @@ export function MaquetacionPage({
         );
         if (changedAssetId != null && placedIds.has(changedAssetId)) {
           previewsAndFit.refreshAsset(changedAssetId);
+          setUpdatedAssetIds((prev) => {
+            if (prev.has(changedAssetId)) return prev;
+            const next = new Set(prev);
+            next.add(changedAssetId);
+            return next;
+          });
           void invalidateQueryById(queryClient, 'readCanvasLinkedAssets');
         }
         return;
@@ -1607,6 +1655,11 @@ export function MaquetacionPage({
       if (lower === 't') {
         setActiveTool('text');
         setLiveStatusMessage('Herramienta Texto');
+        return;
+      }
+      if (lower === 'n') {
+        setActiveTool('note');
+        setLiveStatusMessage('Herramienta Nota adhesiva');
         return;
       }
       if (event.key === '\\' && canInteractEdit) {
@@ -2197,6 +2250,16 @@ export function MaquetacionPage({
             folioPreview={folioPreview}
             brandColors={brandColorsQuery.data ?? []}
             linkingFromPlacementId={linkingFromPlacementId}
+            stickyNotes={stickyNotes}
+            selectedNoteId={selectedNoteId}
+            onPlaceNoteAtPoint={(xMm, yMm) => {
+              setPendingNotePoint({ xMm, yMm });
+              setPendingNoteMessage('');
+            }}
+            onSelectNote={(note: AnnotationRead) => {
+              setSelectedNoteId(note.id);
+              setActivePanel('notes');
+            }}
             onSelect={handleSelectTarget}
             onToggleSelectBox={handleToggleSelectBox}
             onDropImageOnBox={(assetId, frame) => void handleConvertBoxToImage(assetId, frame)}
@@ -2276,6 +2339,9 @@ export function MaquetacionPage({
               </Tabs.Tab>
               <Tabs.Tab value="output" fz="xs">
                 Salida
+              </Tabs.Tab>
+              <Tabs.Tab value="notes" fz="xs" data-testid="mq-tab-notes">
+                {stickyNotes.length > 0 ? `Notas (${stickyNotes.length})` : 'Notas'}
               </Tabs.Tab>
             </Tabs.List>
           </Tabs>
@@ -2381,11 +2447,22 @@ export function MaquetacionPage({
                 placements={docQuery.data?.placements ?? []}
                 fitByAssetId={previewsAndFit.fitByAssetId}
                 canEdit={canInteractEdit}
+                updatedAssetIds={updatedAssetIds}
                 onUpdateLink={(p) => void handleUpdateLink(p)}
                 onSelectPlacement={(placementId) =>
                   setSelected({ kind: 'placement', id: placementId })
                 }
                 onOpenInRedaccion={onOpenInRedaccion}
+                onRefreshAssetPreview={(assetId) => {
+                  previewsAndFit.refreshAsset(assetId);
+                  void invalidateQueryById(queryClient, 'readCanvasLinkedAssets');
+                  setUpdatedAssetIds((prev) => {
+                    if (!prev.has(assetId)) return prev;
+                    const next = new Set(prev);
+                    next.delete(assetId);
+                    return next;
+                  });
+                }}
               />
             )}
 
@@ -2411,6 +2488,17 @@ export function MaquetacionPage({
                 canRetry={canEditGeometry}
                 pollIntervalMs={printPollIntervalMs}
               />
+            )}
+
+            {activePanel === 'notes' && (
+              <div data-testid="mq-notes-panel">
+                <AnnotationsPanel
+                  issuePageId={pageId}
+                  pageWidthMm={pageWidthMm}
+                  pageHeightMm={pageHeightMm}
+                  brandId={effectiveBrandId}
+                />
+              </div>
             )}
           </div>
         </aside>
@@ -2559,6 +2647,69 @@ export function MaquetacionPage({
               {boxArticleMode === 'new'
                 ? `Crear y ubicar (${eligibleTextBoxItems.length})`
                 : `Colocar en cajas (${eligibleTextBoxItems.length})`}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={pendingNotePoint !== null}
+        onClose={() => {
+          if (!createNoteMutation.isPending) {
+            setPendingNotePoint(null);
+            setPendingNoteMessage('');
+          }
+        }}
+        title="Nueva nota adhesiva"
+        size="sm"
+        data-testid="mq-sticky-note-modal"
+      >
+        <Stack gap="sm">
+          {pendingNotePoint && (
+            <Text size="xs" c="dimmed">
+              Posición en página: X {pendingNotePoint.xMm} mm · Y {pendingNotePoint.yMm} mm
+            </Text>
+          )}
+          <Textarea
+            label="Nota"
+            placeholder="Ej. Recortar foto a 2 columnas"
+            required
+            minRows={3}
+            value={pendingNoteMessage}
+            onChange={(e) => setPendingNoteMessage(e.currentTarget.value)}
+            data-testid="mq-sticky-note-message"
+          />
+          <Group justify="flex-end" gap="xs">
+            <Button
+              variant="subtle"
+              disabled={createNoteMutation.isPending}
+              onClick={() => {
+                setPendingNotePoint(null);
+                setPendingNoteMessage('');
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              color="conecta"
+              loading={createNoteMutation.isPending}
+              disabled={!pendingNoteMessage.trim() || !pendingNotePoint}
+              onClick={() => {
+                if (!pendingNotePoint || !pendingNoteMessage.trim()) return;
+                createNoteMutation.mutate({
+                  body: {
+                    issue_page_id: pageId,
+                    annotation_type: 'sticky_note',
+                    severity: 'info',
+                    message: pendingNoteMessage.trim(),
+                    anchor_x: pendingNotePoint.xMm,
+                    anchor_y: pendingNotePoint.yMm,
+                  },
+                });
+              }}
+              data-testid="mq-sticky-note-submit"
+            >
+              Guardar nota
             </Button>
           </Group>
         </Stack>

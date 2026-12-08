@@ -1,13 +1,14 @@
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MaquetacionPage } from '@/features/maquetacion/pages/MaquetacionPage';
 import { configureApiClient, resetApiClientForTests } from '@/shared/api/client';
+import { emitLiveEvent } from '@/shared/api/liveEvents';
 import type {
   CanvasFrame,
   CanvasRead,
@@ -925,5 +926,215 @@ describe('Fase 4 — T2: Crear artículo desde cajas (4.2) y Colocar artículo e
     fireEvent.click(screen.getByTestId('mq-frame-box-img'));
     const articlePlaceBtn = await screen.findByTestId('mq-place-asset-8');
     expect(articlePlaceBtn).not.toHaveTextContent('Colocar en recuadro');
+  });
+});
+
+describe('Fase 4 — T3: Panel Elementos enriquecido (4.5) y Notas adhesivas (4.6)', () => {
+  it('4.5: shows resolved asset name, article_field, live lock, and SSE content_changed refresh action', async () => {
+    const doc = makeDoc({
+      placements: [
+        {
+          id: 701,
+          page_id: 42,
+          placed_asset_id: 8,
+          ad_booking_id: null,
+          placement_type: 'article_frame',
+          element_guid: 'g-701',
+          element_name: null,
+          frame_id: null,
+          frame_order: 1,
+          layer_name: null,
+          pos_left: 20,
+          pos_top: 40,
+          width: 100,
+          height: 60,
+          columns_count: 2,
+          content_dx: 0,
+          content_dy: 0,
+          scale_x: 1,
+          scale_y: 1,
+          char_capacity: 500,
+          overset_height: 0,
+          overset_chars: 0,
+          overset_lines: 0,
+          gutter_mm: 4,
+          article_field: 'body',
+          pinned_major_version: null,
+          pinned_minor_version: null,
+          style_role: 'body',
+          style_variant: null,
+          style_overrides: {},
+          geometry_snapshot: {},
+          updated_at: '2026-12-01T10:00:00Z',
+          content_version: null,
+        },
+      ],
+    });
+
+    let composeCalls = 0;
+
+    registerBaseHandlers(doc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas/linked-assets`, () =>
+        HttpResponse.json([
+          {
+            placement_id: 701,
+            asset_id: 8,
+            asset_type: 'article',
+            major_version: 2,
+            minor_version: 1,
+            fit: null,
+          },
+        ]),
+      ),
+      http.get(`${API_BASE}/assets/8/lock`, () =>
+        HttpResponse.json({
+          asset_id: 8,
+          user_id: 2,
+          full_name: 'Ana Redactora',
+          lock_mode: 'edit',
+          app_name: 'redaccion',
+          locked_at: '2026-12-07T10:00:00Z',
+          expires_at: '2026-12-07T10:30:00Z',
+        }),
+      ),
+      http.post(`${API_BASE}/compose/preview`, () => {
+        composeCalls += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('mq-placement-701')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('tab', { name: 'Vínculos' }));
+
+    const item = await screen.findByTestId('mq-link-item-701');
+    await waitFor(() => expect(item).toHaveTextContent('Nota de política'));
+    expect(screen.getByTestId('mq-link-field-701')).toHaveTextContent('Cuerpo');
+    await waitFor(() =>
+      expect(screen.getByTestId('mq-link-lock-701')).toHaveTextContent('Ana Redactora'),
+    );
+
+    act(() => {
+      emitLiveEvent('asset.content_changed', { asset_id: 8 });
+    });
+
+    expect(await screen.findByTestId('mq-link-updated-701')).toHaveTextContent(
+      'Contenido actualizado',
+    );
+    const refreshBtn = screen.getByTestId('mq-link-refresh-preview-701');
+    const composeBeforeClick = composeCalls;
+    fireEvent.click(refreshBtn);
+
+    await waitFor(() => expect(composeCalls).toBeGreaterThan(composeBeforeClick));
+    await waitFor(() =>
+      expect(screen.queryByTestId('mq-link-updated-701')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('4.6: creates sticky_note at mm coords on canvas click, renders pin, and hides pin when resolved', async () => {
+    const doc = makeDoc();
+    let notes: Array<Record<string, unknown>> = [];
+    let createdPayload: Record<string, unknown> | null = null;
+
+    registerBaseHandlers(doc);
+    server.use(
+      http.get(`${API_BASE}/annotations`, () =>
+        HttpResponse.json({
+          items: notes,
+          total: notes.length,
+        }),
+      ),
+      http.post(`${API_BASE}/annotations`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        createdPayload = body;
+        const created = {
+          id: 301,
+          issue_page_id: body.issue_page_id,
+          asset_id: null,
+          ad_booking_id: null,
+          author_user_id: 7,
+          recipient_user_id: null,
+          annotation_type: body.annotation_type ?? 'sticky_note',
+          severity: body.severity ?? 'info',
+          message: body.message,
+          color: null,
+          page_number: 6,
+          anchor_x: body.anchor_x ?? 0,
+          anchor_y: body.anchor_y ?? 0,
+          box_left: null,
+          box_top: null,
+          box_width: null,
+          box_height: null,
+          is_resolved: false,
+          resolved_by_user_id: null,
+          resolved_at: null,
+          expires_at: null,
+          created_at: '2026-12-07T10:00:00Z',
+          updated_at: '2026-12-07T10:00:00Z',
+        };
+        notes = [created];
+        return HttpResponse.json(created, { status: 201 });
+      }),
+      http.post(`${API_BASE}/annotations/301/resolve`, () => {
+        notes = notes.map((n) => ({ ...n, is_resolved: true }));
+        return HttpResponse.json(notes[0]);
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    const stage = await screen.findByTestId('maquetacion-page-stage');
+    stage.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 1000,
+        bottom: 1400,
+        width: 1000,
+        height: 1400,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const noteTool = await screen.findByTestId('mq-tool-note');
+    fireEvent.click(noteTool);
+    fireEvent.click(stage, { clientX: 113, clientY: 75 });
+
+    const messageInput = await screen.findByTestId('mq-sticky-note-message');
+    fireEvent.change(messageInput, {
+      target: { value: 'Recortar foto a 2 col.' },
+    });
+    fireEvent.click(screen.getByTestId('mq-sticky-note-submit'));
+
+    await waitFor(() =>
+      expect(createdPayload).toEqual(
+        expect.objectContaining({
+          issue_page_id: 42,
+          annotation_type: 'sticky_note',
+        }),
+      ),
+    );
+    expect(Number(createdPayload?.anchor_x)).toBeGreaterThan(0);
+    expect(Number(createdPayload?.anchor_y)).toBeGreaterThan(0);
+
+    const pinBtn = await screen.findByTestId('mq-sticky-note-pin-301');
+    expect(pinBtn.tagName).toBe('BUTTON');
+    fireEvent.click(pinBtn);
+
+    // Clicking the pin opens the Notas tab where it can be resolved
+    await waitFor(() => expect(screen.getByTestId('mq-notes-panel')).toBeInTheDocument());
+    const resolveBtn = await screen.findByRole('button', { name: /Resolver/i });
+    fireEvent.click(resolveBtn);
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('mq-sticky-note-pin-301')).not.toBeInTheDocument(),
+    );
   });
 });

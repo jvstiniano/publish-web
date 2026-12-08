@@ -1,43 +1,97 @@
 import { Badge, Button, Card, Group, Loader, Stack, Text } from '@mantine/core';
-import { IconAlertTriangle, IconExternalLink, IconRefresh } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import type { ComposeFitRead, DocumentPlacement } from '@/shared/api/generated';
-import { readCanvasLinkedAssetsOptions } from '@/shared/api/generated/@tanstack/react-query.gen';
+import { IconAlertTriangle, IconExternalLink, IconLock, IconRefresh } from '@tabler/icons-react';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { ARTICLE_FIELD_LABELS } from '@/features/maquetacion/constants';
+import type { ComposeFitRead, DocumentPlacement, LockRead } from '@/shared/api/generated';
+import {
+  readAssetOptions,
+  readCanvasLinkedAssetsOptions,
+  readLockOptions,
+} from '@/shared/api/generated/@tanstack/react-query.gen';
 
 export interface MaquetacionLinksPanelProps {
   pageId: number;
   placements: DocumentPlacement[];
   fitByAssetId: Record<number, ComposeFitRead>;
   canEdit: boolean;
+  updatedAssetIds?: ReadonlySet<number>;
   onUpdateLink: (placement: DocumentPlacement) => void;
   onSelectPlacement: (placementId: number) => void;
   onOpenInRedaccion?: (assetId: number) => void;
+  onRefreshAssetPreview?: (assetId: number) => void;
 }
 
 /**
- * Panel Vínculos (§4.6):
- * - Lists placed assets with version, pinned status (`content_version.pinned`), and ΔL fit readout.
- * - Flags outdated pinned links with warning and **Actualizar vínculo** action (unpins to latest).
+ * Panel Elementos / Vínculos (§4.5):
+ * - Lists placed assets with resolved name, article field, version, pinned status,
+ *   ΔL/overset summary, live lock status, and SSE content_changed preview refresh.
  */
 export function MaquetacionLinksPanel({
   pageId,
   placements,
   fitByAssetId,
   canEdit,
+  updatedAssetIds,
   onUpdateLink,
   onSelectPlacement,
   onOpenInRedaccion,
+  onRefreshAssetPreview,
 }: MaquetacionLinksPanelProps) {
   const linkedQuery = useQuery({
     ...readCanvasLinkedAssetsOptions({ path: { page_id: pageId } }),
     retry: false,
   });
 
+  const linkedList = useMemo(() => linkedQuery.data ?? [], [linkedQuery.data]);
+
+  const uniqueAssetIds = useMemo(
+    () => Array.from(new Set(linkedList.map((link) => link.asset_id))),
+    [linkedList],
+  );
+
+  const assetQueries = useQueries({
+    queries: uniqueAssetIds.map((assetId) => ({
+      ...readAssetOptions({ path: { asset_id: assetId } }),
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+
+  const lockQueries = useQueries({
+    queries: uniqueAssetIds.map((assetId) => ({
+      ...readLockOptions({ path: { asset_id: assetId } }),
+      retry: false,
+      staleTime: 10_000,
+    })),
+  });
+
+  const assetNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    uniqueAssetIds.forEach((assetId, idx) => {
+      const name = assetQueries[idx]?.data?.name;
+      if (name) {
+        map.set(assetId, name);
+      }
+    });
+    return map;
+  }, [assetQueries, uniqueAssetIds]);
+
+  const lockByAssetId = useMemo(() => {
+    const map = new Map<number, LockRead>();
+    uniqueAssetIds.forEach((assetId, idx) => {
+      const lock = lockQueries[idx]?.data;
+      if (lock) {
+        map.set(assetId, lock);
+      }
+    });
+    return map;
+  }, [lockQueries, uniqueAssetIds]);
+
   if (linkedQuery.isLoading) {
     return <Loader size="xs" color="conecta" />;
   }
 
-  const linkedList = linkedQuery.data ?? [];
   const placementById = new Map(placements.map((p) => [p.id, p]));
 
   return (
@@ -65,8 +119,16 @@ export function MaquetacionLinksPanel({
               (pinnedMajor === link.major_version && pinnedMinor < link.minor_version));
 
           const fit = fitByAssetId[link.asset_id];
-          const fieldFit = fit?.fields?.find((f) => f.placement_ids.includes(link.placement_id)) ?? fit?.fields?.[0];
+          const fieldFit =
+            fit?.fields?.find((f) => f.placement_ids.includes(link.placement_id)) ?? fit?.fields?.[0];
           const deltaLines = fieldFit?.delta_lines ?? null;
+          const oversetLines = placement?.overset_lines ?? 0;
+          const displayName =
+            assetNameById.get(link.asset_id) ||
+            placement?.element_name ||
+            `Activo #${link.asset_id}`;
+          const activeLock = lockByAssetId.get(link.asset_id);
+          const hasUpdatedContent = Boolean(updatedAssetIds?.has(link.asset_id));
 
           return (
             <Card
@@ -80,8 +142,8 @@ export function MaquetacionLinksPanel({
             >
               <Stack gap={6}>
                 <Group justify="space-between" wrap="nowrap" gap={4}>
-                  <Text size="xs" fw={600} truncate>
-                    {placement?.element_name ?? `Activo #${link.asset_id}`}
+                  <Text size="xs" fw={600} truncate title={displayName}>
+                    {displayName}
                   </Text>
                   <Badge size="xs" variant="light" color="gray">
                     {link.asset_type === 'article' ? 'Artículo' : 'Imagen'}
@@ -89,6 +151,16 @@ export function MaquetacionLinksPanel({
                 </Group>
 
                 <Group gap={6} wrap="wrap">
+                  {placement?.article_field && (
+                    <Badge
+                      size="xs"
+                      variant="outline"
+                      color="conecta"
+                      data-testid={`mq-link-field-${link.placement_id}`}
+                    >
+                      {ARTICLE_FIELD_LABELS[placement.article_field] ?? placement.article_field}
+                    </Badge>
+                  )}
                   <Badge size="xs" variant="outline" color="gray">
                     v{pinnedMajor}.{pinnedMinor}
                   </Badge>
@@ -103,7 +175,7 @@ export function MaquetacionLinksPanel({
                       Vigente
                     </Badge>
                   )}
-                  {deltaLines != null && (
+                  {deltaLines != null ? (
                     <Badge
                       size="xs"
                       variant="light"
@@ -112,8 +184,57 @@ export function MaquetacionLinksPanel({
                     >
                       ΔL {deltaLines > 0 ? `+${deltaLines}` : deltaLines}
                     </Badge>
-                  )}
+                  ) : oversetLines > 0 ? (
+                    <Badge
+                      size="xs"
+                      variant="light"
+                      color="alerta"
+                      data-testid={`mq-link-overset-${link.placement_id}`}
+                    >
+                      +{oversetLines} lín. desborde
+                    </Badge>
+                  ) : null}
                 </Group>
+
+                {activeLock && (
+                  <Badge
+                    size="xs"
+                    variant="light"
+                    color="sol"
+                    leftSection={<IconLock size={11} aria-hidden="true" />}
+                    data-testid={`mq-link-lock-${link.placement_id}`}
+                  >
+                    Bloqueado por {activeLock.full_name || 'otro usuario'}
+                  </Badge>
+                )}
+
+                {hasUpdatedContent && (
+                  <Group gap={6} wrap="wrap" align="center">
+                    <Badge
+                      size="xs"
+                      variant="filled"
+                      color="cielo"
+                      data-testid={`mq-link-updated-${link.placement_id}`}
+                    >
+                      Contenido actualizado
+                    </Badge>
+                    {onRefreshAssetPreview && (
+                      <Button
+                        size="compact-xs"
+                        variant="light"
+                        color="cielo"
+                        leftSection={<IconRefresh size={12} />}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRefreshAssetPreview(link.asset_id);
+                        }}
+                        data-testid={`mq-link-refresh-preview-${link.placement_id}`}
+                      >
+                        Actualizar vista previa
+                      </Button>
+                    )}
+                  </Group>
+                )}
 
                 {isOutdated && (
                   <Group gap={4} wrap="nowrap" data-testid={`mq-link-outdated-${link.placement_id}`}>

@@ -19,7 +19,8 @@ export type MaquetacionTool =
   | 'rule'
   | 'box'
   | 'folio'
-  | 'exclusion';
+  | 'exclusion'
+  | 'note';
 
 export type MaquetacionPanelTab =
   | 'inspector'
@@ -27,7 +28,8 @@ export type MaquetacionPanelTab =
   | 'content'
   | 'links'
   | 'preflight'
-  | 'output';
+  | 'output'
+  | 'notes';
 
 export function buildMaquetacionPath(
   pageId: number,

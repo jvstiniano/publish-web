@@ -1,3 +1,4 @@
+import { IconPin } from '@tabler/icons-react';
 import { useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import {
   ELEMENT_LABEL_LABELS,
@@ -15,6 +16,7 @@ import {
   type SmartGuide,
 } from '@/features/maquetacion/utils/canvasGeometry';
 import type {
+  AnnotationRead,
   CanvasAdRead,
   CanvasFrame,
   ColorRead,
@@ -74,6 +76,11 @@ export interface MaquetacionCanvasProps {
   brandColors?: ColorRead[];
   /** Active chain-linking source placement ID (MQ2). */
   linkingFromPlacementId?: number | null;
+  /** Unresolved non-printable sticky notes anchored on the page. */
+  stickyNotes?: AnnotationRead[];
+  selectedNoteId?: number | null;
+  onPlaceNoteAtPoint?: (xMm: number, yMm: number) => void;
+  onSelectNote?: (note: AnnotationRead) => void;
   onSelect: (target: SelectedCanvasTarget) => void;
   onToggleSelectBox?: (frameId: string, additive: boolean) => void;
   onDropImageOnBox?: (assetId: number, frame: CanvasFrame) => void;
@@ -197,6 +204,10 @@ export function MaquetacionCanvas({
   folioPreview = null,
   brandColors = [],
   linkingFromPlacementId = null,
+  stickyNotes = [],
+  selectedNoteId = null,
+  onPlaceNoteAtPoint,
+  onSelectNote,
   onSelect,
   onToggleSelectBox,
   onDropImageOnBox,
@@ -508,6 +519,15 @@ export function MaquetacionCanvas({
     }
   };
 
+  const clientToMm = (clientX: number, clientY: number): { xMm: number; yMm: number } | null => {
+    if (!stageRef.current) return null;
+    const bounds = stageRef.current.getBoundingClientRect();
+    return {
+      xMm: roundMm(Math.max(0, (clientX - bounds.left) / pxScale)),
+      yMm: roundMm(Math.max(0, (clientY - bounds.top) / pxScale)),
+    };
+  };
+
   const handleStageClick = (event: MouseEvent<HTMLDivElement>) => {
     if (suppressNextStageClickRef.current) {
       suppressNextStageClickRef.current = false;
@@ -522,10 +542,9 @@ export function MaquetacionCanvas({
         activeTool === 'folio' ||
         activeTool === 'exclusion')
     ) {
-      const bounds = stageRef.current.getBoundingClientRect();
-      const xMm = roundMm(Math.max(0, (event.clientX - bounds.left) / pxScale));
-      const yMm = roundMm(Math.max(0, (event.clientY - bounds.top) / pxScale));
-      onCreateAtPoint(activeTool, xMm, yMm);
+      const pt = clientToMm(event.clientX, event.clientY);
+      if (!pt) return;
+      onCreateAtPoint(activeTool, pt.xMm, pt.yMm);
       return;
     }
     onSelect(null);
@@ -543,6 +562,17 @@ export function MaquetacionCanvas({
       style={{
         width: `${pageWidthPx}px`,
         height: `${pageHeightPx}px`,
+        cursor: activeTool === 'note' ? 'crosshair' : undefined,
+      }}
+      onClickCapture={(e) => {
+        if (activeTool !== 'note' || !onPlaceNoteAtPoint) return;
+        const targetEl = e.target as HTMLElement | null;
+        if (targetEl?.closest('[data-testid="mq-sticky-notes-layer"]')) return;
+        const pt = clientToMm(e.clientX, e.clientY);
+        if (!pt) return;
+        e.stopPropagation();
+        e.preventDefault();
+        onPlaceNoteAtPoint(pt.xMm, pt.yMm);
       }}
       onClick={handleStageClick}
       onPointerDown={handleStagePointerDown}
@@ -1256,6 +1286,59 @@ export function MaquetacionCanvas({
             zIndex: 8500,
           }}
         />
+      )}
+
+      {/* Non-printable sticky notes overlay */}
+      {stickyNotes.length > 0 && (
+        <div
+          data-testid="mq-sticky-notes-layer"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            zIndex: 8200,
+          }}
+        >
+          {stickyNotes.map((note) => {
+            const isSelectedNote = selectedNoteId === note.id;
+            return (
+              <button
+                key={`note-pin-${note.id}`}
+                type="button"
+                data-testid={`mq-sticky-note-pin-${note.id}`}
+                aria-label={`Nota: ${note.message.slice(0, 60)}`}
+                title={note.message}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectNote?.(note);
+                }}
+                style={{
+                  position: 'absolute',
+                  left: `${note.anchor_x * pxScale}px`,
+                  top: `${note.anchor_y * pxScale}px`,
+                  transform: 'translate(-50%, -100%)',
+                  minWidth: 24,
+                  minHeight: 24,
+                  padding: '2px 5px',
+                  borderRadius: 999,
+                  border: isSelectedNote
+                    ? '2px solid var(--mp-info, #228be6)'
+                    : '1px solid var(--mantine-color-yellow-7, #f08c00)',
+                  backgroundColor: 'var(--mantine-color-yellow-2, #fff3bf)',
+                  color: '#493800',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  pointerEvents: 'auto',
+                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
+                }}
+              >
+                <IconPin size={14} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {/* Smart alignment guides */}

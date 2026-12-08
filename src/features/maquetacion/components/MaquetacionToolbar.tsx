@@ -2,6 +2,7 @@ import {
   IconCursorText,
   IconHash,
   IconLine,
+  IconNote,
   IconPointer,
   IconPointerBolt,
   IconSquare,
@@ -38,6 +39,13 @@ const TOOL_ITEMS: ToolItem[] = [
     label: 'Texto (doble clic abre Redacción)',
     shortcut: 'T',
     icon: <IconCursorText size={18} aria-hidden="true" />,
+    group: 'selection',
+  },
+  {
+    id: 'note',
+    label: 'Nota adhesiva',
+    shortcut: 'N',
+    icon: <IconNote size={18} aria-hidden="true" />,
     group: 'selection',
   },
   {
