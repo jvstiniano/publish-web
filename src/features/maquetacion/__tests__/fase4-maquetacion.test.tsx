@@ -1,0 +1,644 @@
+import { MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import type { ReactNode } from 'react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { MaquetacionPage } from '@/features/maquetacion/pages/MaquetacionPage';
+import { configureApiClient, resetApiClientForTests } from '@/shared/api/client';
+import type {
+  CanvasFrame,
+  CanvasRead,
+  PageDocumentRead,
+  ReservationRead,
+  StateRead,
+  StyleRead,
+} from '@/shared/api/generated';
+import { sessionStore } from '@/shared/auth/sessionStore';
+import { resolver } from '@/shared/ui/theme/resolver';
+import { theme } from '@/shared/ui/theme/theme';
+import '@/shared/i18n';
+
+const API_BASE = 'http://localhost:8000';
+const server = setupServer();
+
+const REV_1 = 'a'.repeat(64);
+const RES_ID = '55555555-5555-4555-8555-555555555555';
+
+function makeJwt(): string {
+  const now = Math.floor(Date.now() / 1000);
+  const h = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const p = btoa(
+    JSON.stringify({
+      sub: '7',
+      username: 'diagramador',
+      adm: true,
+      grp: [],
+      iat: now,
+      exp: now + 900,
+    }),
+  );
+  return `${h}.${p}.sig`;
+}
+
+function renderWithProviders(ui: ReactNode) {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <MantineProvider theme={theme} cssVariablesResolver={resolver}>
+      <Notifications />
+      <QueryClientProvider client={qc}>{ui}</QueryClientProvider>
+    </MantineProvider>,
+  );
+}
+
+function makeStyle(id: number, role: string, variant = 'default'): StyleRead {
+  return {
+    id,
+    brand_id: 1,
+    role,
+    variant,
+    source_name: null,
+    font_id: 1,
+    size_pt: 10,
+    leading_pt: 12,
+    tracking: 0,
+    horizontal_scale: 100,
+    alignment: 'left',
+    capitalization: 'normal',
+    first_line_indent_pt: 0,
+    left_indent_pt: 0,
+    right_indent_pt: 0,
+    space_before_pt: 0,
+    space_after_pt: 4,
+    hyphenation: true,
+    orphans: 2,
+    widows: 2,
+    color_id: null,
+    next_style_id: null,
+    bounds: {},
+    rules: [],
+    created_at: '2026-12-01T10:00:00Z',
+    updated_at: '2026-12-01T10:00:00Z',
+  };
+}
+
+function makeState(overrides: Partial<StateRead> & Pick<StateRead, 'id' | 'name' | 'asset_type'>): StateRead {
+  return {
+    brand_id: 1,
+    issue_id: 10,
+    code: null,
+    color: '#228be6',
+    sort_order: overrides.id,
+    next_state_id: null,
+    is_output_trigger: false,
+    create_permanent_version: false,
+    remove_intermediate_versions: false,
+    auto_send_to_next: false,
+    advance_on_first_placement: false,
+    relative_deadline_mins: 0,
+    created_at: '2026-12-01T10:00:00Z',
+    ...overrides,
+  };
+}
+
+const activeReservation: ReservationRead = {
+  page_id: 42,
+  reservation_id: RES_ID,
+  expires_at: '2026-12-03T18:30:00Z',
+};
+
+function makeBox(id: string, left = 20, top = 30, width = 80, height = 50, elementLabel?: string): CanvasFrame {
+  return {
+    id,
+    type: 'box',
+    left,
+    top,
+    width,
+    height,
+    z: 1,
+    excludes_text: false,
+    properties: elementLabel ? { element_label: elementLabel } : {},
+  };
+}
+
+function makeDoc(overrides: Partial<PageDocumentRead> = {}): PageDocumentRead {
+  return {
+    page_id: 42,
+    page_number: '6',
+    page_order: 6,
+    width: 280,
+    height: 380,
+    template_id: null,
+    revision: REV_1,
+    schema_version: 1,
+    frames: [],
+    exclusions: [],
+    chains: [],
+    editor: {},
+    placements: [],
+    z_order: [],
+    problems: [],
+    ...overrides,
+  };
+}
+
+function registerBaseHandlers(doc: PageDocumentRead) {
+  const sampleCanvas: CanvasRead = {
+    page_id: 42,
+    width: 280,
+    height: 380,
+    template_id: null,
+    revision: doc.revision,
+    web_canvas_state: {
+      schema_version: 1,
+      frames: doc.frames,
+      exclusions: doc.exclusions,
+      chains: doc.chains,
+      slots: [],
+      editor: {},
+    },
+  };
+
+  server.use(
+    http.get(`${API_BASE}/brands/1`, () =>
+      HttpResponse.json({
+        id: 1,
+        name: 'La República',
+        code: 'LR',
+        grid_config: {
+          columns: 6,
+          gutter_mm: 4,
+          margin_top_mm: 18,
+          margin_bottom_mm: 18,
+          margin_left_mm: 14,
+          margin_right_mm: 14,
+        },
+        created_at: '2026-12-01T10:00:00Z',
+      }),
+    ),
+    http.get(`${API_BASE}/brands/1/admins`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/brands/1/colors`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/brands/1/effective-permissions`, () =>
+      HttpResponse.json({
+        permissions: ['read', 'edit_geometry', 'change_state_forward', 'change_state_backward'],
+      }),
+    ),
+    http.get(`${API_BASE}/issues/10`, () =>
+      HttpResponse.json({
+        id: 10,
+        channel_id: 1,
+        brand_id: 1,
+        name: 'Edición Lima',
+        issue_date: '2026-11-22',
+        publication_date: '2026-11-22',
+        is_current: true,
+        reading_order_reversed: false,
+        created_at: '2026-12-01T10:00:00Z',
+      }),
+    ),
+    http.get(`${API_BASE}/issues/10/flatplan/pages/42`, () =>
+      HttpResponse.json({
+        id: 42,
+        issue_id: 10,
+        section_id: 3,
+        template_id: null,
+        layout_asset_id: null,
+        state_id: 1,
+        page_number: doc.page_number,
+        page_order: doc.page_order,
+        is_spread_with_next: false,
+        layout_engine: 'web_canvas',
+        width: 280,
+        height: 380,
+        is_color: true,
+        web_canvas_state: {},
+        preview_storage_key: null,
+        output_pdf_storage_key: null,
+        metadata: {},
+      }),
+    ),
+    http.get(`${API_BASE}/issues/10/workflow-states`, () =>
+      HttpResponse.json([
+        makeState({ id: 1, name: 'En diseño', asset_type: 'layout', sort_order: 1 }),
+        makeState({ id: 10, name: 'En caja', asset_type: 'article', sort_order: 1 }),
+        makeState({ id: 11, name: 'Lista', asset_type: 'image', advance_on_first_placement: true }),
+      ]),
+    ),
+    http.get(`${API_BASE}/issues/10/sections`, () =>
+      HttpResponse.json([
+        {
+          id: 3,
+          brand_id: 1,
+          issue_id: 10,
+          name: 'Política',
+          code: 'POL',
+          color: '#d92d20',
+          created_at: '2026-12-01T10:00:00Z',
+        },
+      ]),
+    ),
+    http.get(`${API_BASE}/workflow-states/1/transitions`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/brands/1/paragraph-styles`, () =>
+      HttpResponse.json([
+        makeStyle(1, 'headline'),
+        makeStyle(2, 'subhead'),
+        makeStyle(3, 'body'),
+        makeStyle(4, 'caption'),
+        makeStyle(5, 'byline'),
+        makeStyle(6, 'pull_quote'),
+      ]),
+    ),
+    http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () => HttpResponse.json(sampleCanvas)),
+    http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(doc)),
+    http.get(`${API_BASE}/issue-pages/42/layout/canvas/ads`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/issue-pages/42/layout/canvas/linked-assets`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/issue-pages/42/print-outputs`, () => HttpResponse.json([])),
+    http.get(`${API_BASE}/annotations`, () => HttpResponse.json({ items: [], total: 0 })),
+    http.put(`${API_BASE}/issue-pages/42/layout/canvas/reservation`, () =>
+      HttpResponse.json(activeReservation),
+    ),
+    http.delete(`${API_BASE}/issue-pages/42/layout/canvas/reservation/:resId`, () =>
+      new HttpResponse(null, { status: 204 }),
+    ),
+    http.get(`${API_BASE}/issue-pages/42/layout/content`, () =>
+      HttpResponse.json({
+        page_id: 42,
+        dossiers: { items: [], total: 0, limit: 50, offset: 0 },
+        approved_ads: [],
+      }),
+    ),
+    http.get(`${API_BASE}/assets`, () =>
+      HttpResponse.json({
+        items: [
+          {
+            id: 8,
+            name: 'Nota de política',
+            asset_type: 'article',
+            state_id: 10,
+          },
+          {
+            id: 15,
+            name: 'indira-image.jpg',
+            asset_type: 'image',
+            state_id: 11,
+          },
+        ],
+        total: 2,
+        limit: 50,
+        offset: 0,
+      }),
+    ),
+    http.get(`${API_BASE}/assets/:assetId`, ({ params }) =>
+      HttpResponse.json({
+        id: Number(params.assetId),
+        name: Number(params.assetId) === 15 ? 'indira-image.jpg' : 'Nota de política',
+        asset_type: Number(params.assetId) === 15 ? 'image' : 'article',
+        state_id: 10,
+      }),
+    ),
+    http.get(`${API_BASE}/assets/:assetId/renditions`, () => HttpResponse.json([])),
+    http.post(`${API_BASE}/compose/preview`, () => new HttpResponse(null, { status: 204 })),
+    http.post(`${API_BASE}/compose/fit`, () =>
+      HttpResponse.json({
+        asset_id: 8,
+        source: 'saved',
+        elapsed_ms: 8,
+        fields: [],
+      }),
+    ),
+  );
+}
+
+beforeAll(() => {
+  server.listen();
+  configureApiClient(API_BASE);
+});
+
+afterEach(() => {
+  server.resetHandlers();
+  sessionStore.clearSession();
+  resetApiClientForTests();
+});
+
+afterAll(() => server.close());
+
+beforeEach(() => {
+  sessionStore.setTokens({
+    access_token: makeJwt(),
+    refresh_token: 'refresh-tok',
+    token_type: 'bearer',
+    expires_in: 900,
+  });
+});
+
+describe('Fase 4 — T1: Rotulado de marcos (4.1), Fotos pendientes (4.4) y Campo editable (4.9)', () => {
+  it('4.1: assigns element_label in Inspector, persists to canvas, and renders chip on canvas', async () => {
+    const box = makeBox('box-1');
+    let currentDoc = makeDoc({ frames: [box] });
+    let savedElementLabel: unknown = null;
+
+    registerBaseHandlers(currentDoc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(currentDoc)),
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () =>
+        HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: {
+            schema_version: 1,
+            frames: currentDoc.frames,
+            exclusions: [],
+            chains: [],
+            slots: [],
+            editor: {},
+          },
+        }),
+      ),
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as {
+          web_canvas_state: { frames: CanvasFrame[] };
+        };
+        const updatedFrame = body.web_canvas_state.frames[0];
+        savedElementLabel = (updatedFrame?.properties as Record<string, unknown> | undefined)?.element_label;
+        currentDoc = makeDoc({
+          revision: 'b'.repeat(64),
+          frames: body.web_canvas_state.frames,
+        });
+        return HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+    );
+
+    const first = renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('mq-frame-box-1')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('mq-reserve-btn'));
+    await waitFor(() => expect(screen.getByTestId('mq-release-btn')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('mq-frame-box-1'));
+    const labelSelect = await screen.findByTestId('mq-frame-element-label');
+    fireEvent.click(labelSelect);
+    const titleOptions = await screen.findAllByText('Título');
+    fireEvent.click(titleOptions[titleOptions.length - 1]);
+
+    await waitFor(() => expect(savedElementLabel).toBe('headline'));
+    expect(screen.getByTestId('mq-frame-label-box-1')).toHaveTextContent('Título');
+
+    first.unmount();
+
+    // Reload page and confirm role persists in canvas & Inspector
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('mq-frame-label-box-1')).toHaveTextContent('Título'));
+    fireEvent.click(screen.getByTestId('mq-frame-box-1'));
+    const persistedSelect = (await screen.findByTestId('mq-frame-element-label')) as HTMLInputElement;
+    expect(persistedSelect.value).toBe('Título');
+  });
+
+  it('4.4: shows X SVG + "Foto pendiente" and Preflight warning, clearing on image drop', async () => {
+    const imgBox = makeBox('box-img', 30, 40, 90, 70, 'image');
+    let currentDoc = makeDoc({ frames: [imgBox] });
+
+    registerBaseHandlers(currentDoc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(currentDoc)),
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () =>
+        HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: {
+            schema_version: 1,
+            frames: currentDoc.frames,
+            exclusions: [],
+            chains: [],
+            slots: [],
+            editor: {},
+          },
+        }),
+      ),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async () => {
+        currentDoc = makeDoc({
+          revision: 'b'.repeat(64),
+          frames: currentDoc.frames,
+          placements: [
+            {
+              id: 801,
+              page_id: 42,
+              placed_asset_id: 15,
+              ad_booking_id: null,
+              placement_type: 'image_frame',
+              element_guid: 'g-801',
+              element_name: 'indira-image.jpg',
+              frame_id: null,
+              frame_order: 1,
+              layer_name: null,
+              pos_left: 30,
+              pos_top: 40,
+              width: 90,
+              height: 70,
+              columns_count: 1,
+              content_dx: 0,
+              content_dy: 0,
+              scale_x: 1,
+              scale_y: 1,
+              char_capacity: 0,
+              overset_height: 0,
+              overset_chars: 0,
+              overset_lines: 0,
+              gutter_mm: 0,
+              article_field: null,
+              pinned_major_version: null,
+              pinned_minor_version: null,
+              style_role: null,
+              style_variant: null,
+              style_overrides: {},
+              geometry_snapshot: {},
+              updated_at: '2026-12-07T10:00:00Z',
+              content_version: null,
+            },
+          ],
+        });
+        return HttpResponse.json({ id: 801, placement_id: 801 }, { status: 201 });
+      }),
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as {
+          web_canvas_state: { frames: CanvasFrame[] };
+        };
+        currentDoc = makeDoc({
+          ...currentDoc,
+          revision: 'c'.repeat(64),
+          frames: body.web_canvas_state.frames,
+        });
+        return HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    const frameEl = await screen.findByTestId('mq-frame-box-img');
+    expect(screen.getByTestId('mq-frame-planned-image-box-img')).toHaveTextContent('Foto pendiente');
+    const svgEl = frameEl.querySelector('svg');
+    expect(svgEl).toHaveAttribute('aria-hidden', 'true');
+    expect(svgEl?.querySelectorAll('line').length).toBe(2);
+
+    // Open Preflight and verify warning selects frame
+    fireEvent.click(screen.getByRole('tab', { name: /Comprobación/i }));
+    const warningBtn = await screen.findByTestId('mq-preflight-planned-image-box-img');
+    expect(warningBtn.tagName).toBe('BUTTON');
+    expect(warningBtn).toHaveTextContent('Foto pendiente sin asignar');
+    fireEvent.click(warningBtn);
+    await waitFor(() => expect(frameEl.className).toContain('mq-item--selected'));
+
+    // Reserve page and drop image onto the planned box
+    fireEvent.click(screen.getByTestId('mq-reserve-btn'));
+    await waitFor(() => expect(screen.getByTestId('mq-release-btn')).toBeInTheDocument());
+
+    fireEvent.drop(frameEl, {
+      dataTransfer: {
+        getData: (key: string) => {
+          if (key === 'application/x-mypublish-asset-id') return '15';
+          if (key === 'application/x-mypublish-asset-type') return 'image';
+          return '';
+        },
+      },
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('mq-preflight-planned-image-box-img')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('mq-placement-801')).toBeInTheDocument();
+  });
+
+  it('4.9: changes article_field in Inspector, sends PATCH with article_field, and recomposes preview', async () => {
+    let placementField = 'body';
+    let placementStyleRole: string | null = 'body';
+    const patchBodies: Array<Record<string, unknown>> = [];
+    let composeCountAfterPatch = 0;
+    let patched = false;
+
+    const docWithArticle = makeDoc({
+      placements: [
+        {
+          id: 701,
+          page_id: 42,
+          placed_asset_id: 8,
+          ad_booking_id: null,
+          placement_type: 'article_frame',
+          element_guid: 'g-701',
+          element_name: 'Nota de política',
+          frame_id: null,
+          frame_order: 1,
+          layer_name: null,
+          pos_left: 20,
+          pos_top: 40,
+          width: 100,
+          height: 60,
+          columns_count: 2,
+          content_dx: 0,
+          content_dy: 0,
+          scale_x: 1,
+          scale_y: 1,
+          char_capacity: 500,
+          overset_height: 0,
+          overset_chars: 0,
+          overset_lines: 0,
+          gutter_mm: 4,
+          article_field: placementField,
+          pinned_major_version: null,
+          pinned_minor_version: null,
+          style_role: placementStyleRole,
+          style_variant: null,
+          style_overrides: {},
+          geometry_snapshot: {},
+          updated_at: '2026-12-01T10:00:00Z',
+          content_version: null,
+        },
+      ],
+    });
+
+    registerBaseHandlers(docWithArticle);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () =>
+        HttpResponse.json({
+          ...docWithArticle,
+          placements: [
+            {
+              ...docWithArticle.placements[0],
+              article_field: placementField,
+              style_role: placementStyleRole,
+            },
+          ],
+        }),
+      ),
+      http.patch(`${API_BASE}/issue-pages/42/layout/canvas/placements/701`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        patchBodies.push(body);
+        if (typeof body.article_field === 'string') placementField = body.article_field;
+        if ('style_role' in body) placementStyleRole = (body.style_role as string | null) ?? null;
+        patched = true;
+        return HttpResponse.json({
+          ...docWithArticle.placements[0],
+          article_field: placementField,
+          style_role: placementStyleRole,
+        });
+      }),
+      http.post(`${API_BASE}/compose/preview`, async () => {
+        if (patched) composeCountAfterPatch += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    const placementEl = await screen.findByTestId('mq-placement-701');
+    fireEvent.click(screen.getByTestId('mq-reserve-btn'));
+    await waitFor(() => expect(screen.getByTestId('mq-release-btn')).toBeInTheDocument());
+
+    fireEvent.click(placementEl);
+    const fieldSelect = await screen.findByTestId('mq-placement-field-select');
+    fireEvent.click(fieldSelect);
+    const bajadaOptions = await screen.findAllByText('Bajada');
+    fireEvent.click(bajadaOptions[bajadaOptions.length - 1]);
+
+    await waitFor(() =>
+      expect(patchBodies).toContainEqual(
+        expect.objectContaining({
+          article_field: 'standfirst',
+          style_role: 'subhead',
+        }),
+      ),
+    );
+    await waitFor(() => expect(composeCountAfterPatch).toBeGreaterThanOrEqual(1));
+    expect(screen.getByTestId('mq-placement-article-field')).toHaveTextContent('Bajada');
+  });
+});

@@ -117,7 +117,7 @@ export function useMaquetacionPreviewsAndFit(
       placements
         .map(
           (p) =>
-            `${p.id}:${p.placement_type}:${p.placed_asset_id ?? 0}:${p.updated_at}:${p.width}x${p.height}:${p.style_role ?? ''}:${refreshTickByAsset[p.placed_asset_id ?? 0] ?? 0}`,
+            `${p.id}:${p.placement_type}:${p.placed_asset_id ?? 0}:${p.updated_at}:${p.width}x${p.height}:${p.article_field ?? ''}:${p.style_role ?? ''}:${refreshTickByAsset[p.placed_asset_id ?? 0] ?? 0}`,
         )
         .join('|'),
     [placements, refreshTickByAsset],

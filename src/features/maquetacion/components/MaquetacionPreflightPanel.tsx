@@ -1,12 +1,14 @@
-import { Alert, Badge, Card, Group, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Card, Group, Stack, Text, UnstyledButton } from '@mantine/core';
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import type { FitOverflowSummary } from '@/features/maquetacion/hooks/useMaquetacionPreviewsAndFit';
-import type { DocumentProblem } from '@/shared/api/generated';
+import type { CanvasFrame, DocumentProblem } from '@/shared/api/generated';
 
 export interface MaquetacionPreflightPanelProps {
   problems: DocumentProblem[];
   overflows: FitOverflowSummary[];
+  plannedImageFrames?: CanvasFrame[];
   onSelectPlacement?: (placementId: number) => void;
+  onSelectFrame?: (frameId: string) => void;
 }
 
 const PROBLEM_LABELS: Record<DocumentProblem['code'], string> = {
@@ -17,15 +19,17 @@ const PROBLEM_LABELS: Record<DocumentProblem['code'], string> = {
 
 /**
  * Panel Comprobación (§4.7):
- * Shows `problems` from `GET .../layout/document` plus fit overflows (§4.5).
+ * Shows `problems` from `GET .../layout/document`, fit overflows (§4.5), and planned image boxes (§4.4).
  * Informative only — never blocks editing or sending.
  */
 export function MaquetacionPreflightPanel({
   problems,
   overflows,
+  plannedImageFrames = [],
   onSelectPlacement,
+  onSelectFrame,
 }: MaquetacionPreflightPanelProps) {
-  const totalCount = problems.length + overflows.length;
+  const totalCount = problems.length + overflows.length + plannedImageFrames.length;
 
   return (
     <Stack gap="xs" data-testid="mq-preflight-panel">
@@ -53,6 +57,39 @@ export function MaquetacionPreflightPanel({
         </Alert>
       ) : (
         <>
+          {plannedImageFrames.map((frame) => (
+            <UnstyledButton
+              key={`planned-img-${frame.id}`}
+              type="button"
+              onClick={() => onSelectFrame?.(frame.id)}
+              data-testid={`mq-preflight-planned-image-${frame.id}`}
+              style={{ width: '100%', textAlign: 'left' }}
+            >
+              <Card withBorder padding="xs" radius="sm">
+                <Group gap={6} wrap="nowrap" align="flex-start">
+                  <IconAlertTriangle
+                    size={14}
+                    color="var(--mp-warning, #e67700)"
+                    style={{ flexShrink: 0, marginTop: 2 }}
+                  />
+                  <Stack gap={2} style={{ minWidth: 0 }}>
+                    <Group gap={4}>
+                      <Badge size="xs" color="sol" variant="light">
+                        Foto pendiente
+                      </Badge>
+                      <Text size="xs" c="dimmed">
+                        {frame.id}
+                      </Text>
+                    </Group>
+                    <Text size="xs">
+                      Foto pendiente sin asignar ({Math.round(frame.width)}×{Math.round(frame.height)} mm)
+                    </Text>
+                  </Stack>
+                </Group>
+              </Card>
+            </UnstyledButton>
+          ))}
+
           {problems.map((problem, idx) => (
             <Card
               key={`${problem.code}-${problem.ref}-${idx}`}

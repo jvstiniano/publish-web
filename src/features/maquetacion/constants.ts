@@ -48,3 +48,92 @@ export function buildMaquetacionPath(
 export function clampZoom(zoom: number): number {
   return Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom)) * 100) / 100;
 }
+
+export const ARTICLE_FIELD_LABELS: Record<string, string> = {
+  kicker: 'Volanta',
+  headline: 'Título',
+  standfirst: 'Bajada',
+  byline: 'Firma',
+  body: 'Cuerpo',
+  captions: 'Epígrafes',
+  highlights: 'Destacados',
+};
+
+export const ELEMENT_LABEL_LABELS: Record<string, string> = {
+  ...ARTICLE_FIELD_LABELS,
+  image: 'Foto',
+};
+
+export const ARTICLE_FIELD_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'kicker', label: 'Volanta' },
+  { value: 'headline', label: 'Título' },
+  { value: 'standfirst', label: 'Bajada' },
+  { value: 'byline', label: 'Firma' },
+  { value: 'body', label: 'Cuerpo' },
+  { value: 'captions', label: 'Epígrafes' },
+  { value: 'highlights', label: 'Destacados' },
+];
+
+export const ELEMENT_LABEL_OPTIONS: Array<{ value: string; label: string }> = [
+  ...ARTICLE_FIELD_OPTIONS,
+  { value: 'image', label: 'Foto' },
+];
+
+export function getBoxElementLabel(
+  frame: { properties?: Record<string, unknown> } | null | undefined,
+): string | null {
+  const raw = frame?.properties?.element_label;
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+export function resolveDefaultStyleRole(
+  articleField?: string | null,
+  availableRoles?: string[],
+): string {
+  const normalized = articleField?.trim().toLowerCase();
+  const hasRole = (role: string) => Boolean(availableRoles?.includes(role));
+  switch (normalized) {
+    case 'highlights':
+    case 'destacado':
+    case 'destacados':
+      return 'pull_quote';
+    case 'title':
+    case 'headline':
+    case 'titular':
+    case 'titulo':
+    case 'título':
+      return 'headline';
+    case 'bajada':
+    case 'standfirst':
+      return hasRole('standfirst') ? 'standfirst' : 'subhead';
+    case 'kicker':
+    case 'volanta':
+      return hasRole('kicker') ? 'kicker' : 'subhead';
+    case 'subtitle':
+    case 'subhead':
+      return 'subhead';
+    case 'byline':
+    case 'firma':
+      return 'byline';
+    case 'caption':
+    case 'captions':
+    case 'epigrafe':
+    case 'epígrafe':
+    case 'epigrafes':
+    case 'epígrafes':
+      return 'caption';
+    default:
+      return 'body';
+  }
+}
+
+export function resolveDefaultStyleVariant(
+  styles: Array<{ role: string; variant: string }> | undefined,
+  role?: string | null,
+): string | undefined {
+  if (!styles || !role) return undefined;
+  const matching = styles.filter((s) => s.role === role);
+  if (matching.length === 0) return undefined;
+  if (matching.some((s) => s.variant === 'default')) return undefined;
+  return matching[0]?.variant;
+}

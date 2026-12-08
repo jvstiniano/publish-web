@@ -1,5 +1,10 @@
 import { useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
-import { PX_PER_MM, type MaquetacionTool } from '@/features/maquetacion/constants';
+import {
+  ELEMENT_LABEL_LABELS,
+  PX_PER_MM,
+  getBoxElementLabel,
+  type MaquetacionTool,
+} from '@/features/maquetacion/constants';
 import {
   buildZOrderedItems,
   computeColumnRects,
@@ -808,6 +813,7 @@ export function MaquetacionCanvas({
           (selected?.kind === 'frame' && selected.id === f.id) || boxOrderIndex >= 0;
 
         const frameProps = (f.properties ?? {}) as Record<string, unknown>;
+        const elementLabel = f.type === 'box' ? getBoxElementLabel(f) : null;
         const hasStrokeWeight = typeof frameProps.stroke_weight_pt === 'number';
         const strokeWeightPt = hasStrokeWeight
           ? Math.max(0, frameProps.stroke_weight_pt as number)
@@ -1006,6 +1012,79 @@ export function MaquetacionCanvas({
                   {folioPreviewText ?? 'Folio'}
                 </div>
               ))}
+            {f.type === 'box' && elementLabel === 'image' && (
+              <>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="100"
+                    y2="100"
+                    stroke="var(--mp-border-strong, #868e96)"
+                    strokeWidth="1"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                  <line
+                    x1="100"
+                    y1="0"
+                    x2="0"
+                    y2="100"
+                    stroke="var(--mp-border-strong, #868e96)"
+                    strokeWidth="1"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                <span
+                  data-testid={`mq-frame-planned-image-${f.id}`}
+                  style={{
+                    position: 'absolute',
+                    top: 4,
+                    right: 4,
+                    fontSize: 10,
+                    fontWeight: 600,
+                    padding: '1px 5px',
+                    borderRadius: 3,
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    color: 'var(--mp-paper-ink, #1f2937)',
+                    border: '1px solid var(--mp-border, #cbd5e1)',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  Foto pendiente
+                </span>
+              </>
+            )}
+            {f.type === 'box' && elementLabel && elementLabel !== 'image' && (
+              <span
+                data-testid={`mq-frame-label-${f.id}`}
+                style={{
+                  position: 'absolute',
+                  top: 4,
+                  right: 4,
+                  fontSize: 10,
+                  fontWeight: 600,
+                  padding: '1px 5px',
+                  borderRadius: 3,
+                  backgroundColor: 'var(--mp-surface-subtle, rgba(241, 245, 249, 0.95))',
+                  color: 'var(--mp-paper-ink, #1f2937)',
+                  border: '1px solid var(--mp-border, #cbd5e1)',
+                  pointerEvents: 'none',
+                }}
+              >
+                {ELEMENT_LABEL_LABELS[elementLabel] ?? elementLabel}
+              </span>
+            )}
             {f.type === 'box' && f.excludes_text && (
               <span style={{ fontSize: 9, color: 'var(--mp-warning)', padding: 2, display: 'block' }}>
                 Ciñe texto

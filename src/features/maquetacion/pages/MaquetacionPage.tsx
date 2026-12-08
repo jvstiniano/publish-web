@@ -49,7 +49,10 @@ import { MaquetacionTemplatesPanel } from '@/features/maquetacion/components/Maq
 import { MaquetacionToolbar } from '@/features/maquetacion/components/MaquetacionToolbar';
 import {
   clampZoom,
+  getBoxElementLabel,
   MAQUETACION_DRAFT_DEBOUNCE_MS,
+  resolveDefaultStyleRole,
+  resolveDefaultStyleVariant,
   ZOOM_STEP,
   type MaquetacionPanelTab,
   type MaquetacionTool,
@@ -109,58 +112,6 @@ import { invalidateQueryById } from '@/shared/api/queryUtils';
 import { useIsBrandAdmin, usePermissions } from '@/shared/permissions/usePermissions';
 
 const CORE_STYLE_ROLES = ['headline', 'subhead', 'body', 'caption', 'byline', 'pull_quote'] as const;
-
-function resolveDefaultStyleRole(
-  articleField?: string | null,
-  availableRoles?: string[],
-): string {
-  const normalized = articleField?.trim().toLowerCase();
-  const hasRole = (role: string) => Boolean(availableRoles?.includes(role));
-  switch (normalized) {
-    case 'highlights':
-    case 'destacado':
-    case 'destacados':
-      return 'pull_quote';
-    case 'title':
-    case 'headline':
-    case 'titular':
-    case 'titulo':
-    case 'título':
-      return 'headline';
-    case 'bajada':
-    case 'standfirst':
-      return hasRole('standfirst') ? 'standfirst' : 'subhead';
-    case 'kicker':
-    case 'volanta':
-      return hasRole('kicker') ? 'kicker' : 'subhead';
-    case 'subtitle':
-    case 'subhead':
-      return 'subhead';
-    case 'byline':
-    case 'firma':
-      return 'byline';
-    case 'caption':
-    case 'captions':
-    case 'epigrafe':
-    case 'epígrafe':
-    case 'epigrafes':
-    case 'epígrafes':
-      return 'caption';
-    default:
-      return 'body';
-  }
-}
-
-function resolveDefaultStyleVariant(
-  styles: Array<{ role: string; variant: string }> | undefined,
-  role?: string | null,
-): string | undefined {
-  if (!styles || !role) return undefined;
-  const matching = styles.filter((s) => s.role === role);
-  if (matching.length === 0) return undefined;
-  if (matching.some((s) => s.variant === 'default')) return undefined;
-  return matching[0]?.variant;
-}
 
 export interface MaquetacionPageProps {
   pageId: number;
@@ -595,6 +546,7 @@ export function MaquetacionPage({
         height?: number;
         columns_count?: number;
         gutter_mm?: number | null;
+        article_field?: string | null;
         style_role?: string | null;
         style_variant?: string | null;
         content_dx?: number;
@@ -1044,6 +996,14 @@ export function MaquetacionPage({
         .map((id) => effectiveDocState.frames.find((f) => f.id === id && f.type === 'box'))
         .filter((f): f is CanvasFrame => Boolean(f)),
     [effectiveDocState.frames, selectedBoxIds],
+  );
+
+  const plannedImageFrames = useMemo(
+    () =>
+      effectiveDocState.frames.filter(
+        (f) => f.type === 'box' && getBoxElementLabel(f) === 'image',
+      ),
+    [effectiveDocState.frames],
   );
 
   const handleOpenCreateArticleModal = useCallback(() => {
@@ -2297,9 +2257,14 @@ export function MaquetacionPage({
               <MaquetacionPreflightPanel
                 problems={docQuery.data?.problems ?? []}
                 overflows={previewsAndFit.overflowSummaries}
+                plannedImageFrames={plannedImageFrames}
                 onSelectPlacement={(placementId) =>
                   setSelected({ kind: 'placement', id: placementId })
                 }
+                onSelectFrame={(frameId) => {
+                  handleSelectTarget({ kind: 'frame', id: frameId });
+                  setSelectedBoxIds([frameId]);
+                }}
               />
             )}
 

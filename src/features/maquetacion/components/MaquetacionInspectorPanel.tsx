@@ -12,6 +12,14 @@ import {
 } from '@mantine/core';
 import type { KeyboardEvent } from 'react';
 import { IconExternalLink, IconLink, IconTrash } from '@tabler/icons-react';
+import {
+  ARTICLE_FIELD_LABELS,
+  ARTICLE_FIELD_OPTIONS,
+  ELEMENT_LABEL_OPTIONS,
+  getBoxElementLabel,
+  resolveDefaultStyleRole,
+  resolveDefaultStyleVariant,
+} from '@/features/maquetacion/constants';
 import type { BrandGridSpec, RectMm } from '@/features/maquetacion/utils/canvasGeometry';
 import type {
   CanvasFrame,
@@ -38,6 +46,7 @@ export interface MaquetacionInspectorPanelProps {
     patch: {
       columns_count?: number;
       gutter_mm?: number | null;
+      article_field?: string | null;
       style_role?: string | null;
       style_variant?: string | null;
       content_dx?: number;
@@ -55,16 +64,6 @@ export interface MaquetacionInspectorPanelProps {
   onStartLinkChain?: (placement: DocumentPlacement) => void;
   onQuickImageFit?: (placement: DocumentPlacement, mode: 'fill' | 'fit' | 'reset') => void;
 }
-
-const ARTICLE_FIELD_LABELS: Record<string, string> = {
-  headline: 'Título',
-  standfirst: 'Bajada',
-  byline: 'Firma',
-  body: 'Cuerpo',
-  captions: 'Epígrafes',
-  highlights: 'Destacados',
-  kicker: 'Volanta',
-};
 
 function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter') {
@@ -231,6 +230,47 @@ export function MaquetacionInspectorPanel({
         {isArticle && !isAd && (
           <>
             <Divider label="Composición" labelPosition="left" />
+            <Select
+              label="Campo"
+              size="xs"
+              disabled={!canEdit}
+              placeholder="Sin campo"
+              comboboxProps={{ withinPortal: false }}
+              value={selectedPlacement.article_field ?? null}
+              data={
+                selectedPlacement.article_field &&
+                !ARTICLE_FIELD_OPTIONS.some((o) => o.value === selectedPlacement.article_field)
+                  ? [
+                      ...ARTICLE_FIELD_OPTIONS,
+                      {
+                        value: selectedPlacement.article_field,
+                        label: selectedPlacement.article_field,
+                      },
+                    ]
+                  : ARTICLE_FIELD_OPTIONS
+              }
+              onChange={(val) => {
+                if (!val || val === selectedPlacement.article_field) return;
+                const prevDefaultRole = resolveDefaultStyleRole(
+                  selectedPlacement.article_field,
+                  styleRoles,
+                );
+                const nextDefaultRole = resolveDefaultStyleRole(val, styleRoles);
+                const shouldSuggestStyle =
+                  !selectedPlacement.style_role || selectedPlacement.style_role === prevDefaultRole;
+                if (shouldSuggestStyle) {
+                  const nextVariant = resolveDefaultStyleVariant(brandStyles, nextDefaultRole);
+                  onUpdatePlacementProps(selectedPlacement, {
+                    article_field: val,
+                    style_role: nextDefaultRole,
+                    style_variant: nextVariant ?? null,
+                  });
+                } else {
+                  onUpdatePlacementProps(selectedPlacement, { article_field: val });
+                }
+              }}
+              data-testid="mq-placement-field-select"
+            />
             <Group grow gap="xs">
               <NumberInput
                 label="Columnas"
@@ -659,6 +699,18 @@ export function MaquetacionInspectorPanel({
 
         {selectedFrame.type === 'box' && (
           <>
+            <Select
+              label="Rol del marco"
+              size="xs"
+              clearable
+              disabled={!canEdit}
+              placeholder="Sin rol"
+              data={ELEMENT_LABEL_OPTIONS}
+              value={getBoxElementLabel(selectedFrame)}
+              comboboxProps={{ withinPortal: false }}
+              onChange={(val) => updateFrameProps({ element_label: val ?? null })}
+              data-testid="mq-frame-element-label"
+            />
             <Group grow gap="xs">
               <Select
                 label="Color de relleno"
