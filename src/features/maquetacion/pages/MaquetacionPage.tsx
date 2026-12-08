@@ -85,6 +85,7 @@ import {
   listIssueStatesOptions,
   listStylesOptions,
   listTransitionsOptions,
+  readAssetOptions,
   readBrandOptions,
   readCanvasAdsOptions,
   readCanvasOptions,
@@ -109,8 +110,12 @@ import { useIsBrandAdmin, usePermissions } from '@/shared/permissions/usePermiss
 
 const CORE_STYLE_ROLES = ['headline', 'subhead', 'body', 'caption', 'byline', 'pull_quote'] as const;
 
-function resolveDefaultStyleRole(articleField?: string | null): string {
+function resolveDefaultStyleRole(
+  articleField?: string | null,
+  availableRoles?: string[],
+): string {
   const normalized = articleField?.trim().toLowerCase();
+  const hasRole = (role: string) => Boolean(availableRoles?.includes(role));
   switch (normalized) {
     case 'highlights':
     case 'destacado':
@@ -122,12 +127,14 @@ function resolveDefaultStyleRole(articleField?: string | null): string {
     case 'titulo':
     case 'título':
       return 'headline';
-    case 'subtitle':
-    case 'subhead':
     case 'bajada':
     case 'standfirst':
+      return hasRole('standfirst') ? 'standfirst' : 'subhead';
     case 'kicker':
     case 'volanta':
+      return hasRole('kicker') ? 'kicker' : 'subhead';
+    case 'subtitle':
+    case 'subhead':
       return 'subhead';
     case 'byline':
     case 'firma':
@@ -142,6 +149,17 @@ function resolveDefaultStyleRole(articleField?: string | null): string {
     default:
       return 'body';
   }
+}
+
+function resolveDefaultStyleVariant(
+  styles: Array<{ role: string; variant: string }> | undefined,
+  role?: string | null,
+): string | undefined {
+  if (!styles || !role) return undefined;
+  const matching = styles.filter((s) => s.role === role);
+  if (matching.length === 0) return undefined;
+  if (matching.some((s) => s.variant === 'default')) return undefined;
+  return matching[0]?.variant;
 }
 
 export interface MaquetacionPageProps {
@@ -778,8 +796,15 @@ export function MaquetacionPage({
             : `el-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
         const effectiveStyleRole =
-          req.styleRole ??
-          (req.assetType !== 'image' ? resolveDefaultStyleRole(req.articleField) : undefined);
+          req.assetType !== 'image'
+            ? req.articleField
+              ? resolveDefaultStyleRole(req.articleField, availableStyleRoles)
+              : (req.styleRole ?? resolveDefaultStyleRole(req.articleField, availableStyleRoles))
+            : req.styleRole;
+        const effectiveStyleVariant =
+          req.assetType !== 'image'
+            ? resolveDefaultStyleVariant(brandStylesQuery.data, effectiveStyleRole)
+            : undefined;
 
         const targetWidth = req.widthMm ?? 90;
         const targetHeight = req.heightMm ?? 70;
@@ -836,6 +861,7 @@ export function MaquetacionPage({
                 }),
             ...(req.articleField ? { article_field: req.articleField } : {}),
             ...(effectiveStyleRole ? { style_role: effectiveStyleRole } : {}),
+            ...(effectiveStyleVariant ? { style_variant: effectiveStyleVariant } : {}),
           },
           throwOnError: false,
         });
@@ -1593,6 +1619,12 @@ export function MaquetacionPage({
     return docQuery.data?.placements.find((p) => p.id === selected.id) ?? null;
   }, [docQuery.data?.placements, selected]);
 
+  const selectedPlacementAssetQuery = useQuery({
+    ...readAssetOptions({ path: { asset_id: selectedPlacement?.placed_asset_id ?? 0 } }),
+    enabled: Boolean(selectedPlacement?.placed_asset_id && !selectedPlacement.element_name),
+    retry: false,
+  });
+
   const selectedFrame = useMemo(() => {
     if (selected?.kind !== 'frame') return null;
     return effectiveDocState.frames.find((f) => f.id === selected.id) ?? null;
@@ -2160,10 +2192,14 @@ export function MaquetacionPage({
                 brandGrid={brandGrid}
                 brandColors={brandColorsQuery.data ?? []}
                 selectedPlacement={selectedPlacement}
+                selectedPlacementAssetName={
+                  selectedPlacement?.element_name || selectedPlacementAssetQuery.data?.name || null
+                }
                 selectedFrame={selectedFrame}
                 selectedExclusion={selectedExclusion}
                 chains={effectiveDocState.chains}
                 styleRoles={availableStyleRoles}
+                brandStyles={brandStylesQuery.data ?? []}
                 onUpdatePlacementGeometry={(p, rect) => void handleMovePlacementCommit(p, rect)}
                 onUpdatePlacementProps={(p, patch) => void persistPlacementPatch(p, patch)}
                 onDeletePlacement={(p) => void handleDeletePlacement(p)}

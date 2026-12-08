@@ -466,4 +466,66 @@ describe('Fase 3.3 — Cola de salida con timeout y diagnóstico (API-3)', () =>
       expect(retryCalled).toBe(true);
     });
   });
+
+  it('shows placed article name and article_field label in MaquetacionInspectorPanel', () => {
+    const placement = {
+      id: 13,
+      issue_page_id: 42,
+      layout_asset_id: 100,
+      placed_asset_id: 901,
+      ad_booking_id: null,
+      placement_type: 'article_frame',
+      element_guid: 'el-13',
+      element_name: null,
+      frame_id: null,
+      frame_order: 0,
+      layer_name: null,
+      pos_left: 15,
+      pos_top: 20,
+      width: 90,
+      height: 70,
+      columns_count: 2,
+      content_dx: 0,
+      content_dy: 0,
+      scale_x: 1,
+      scale_y: 1,
+      char_capacity: 500,
+      overset_height: 0,
+      overset_chars: 0,
+      overset_lines: 0,
+      gutter_mm: 4,
+      article_field: 'headline',
+      style_role: 'headline',
+      style_variant: null,
+      style_overrides: null,
+      pinned_major_version: null,
+      pinned_minor_version: null,
+      content_version: null,
+    } as unknown as import('@/shared/api/generated').DocumentPlacement;
+
+    render(
+      <MantineProvider theme={theme} cssVariablesResolver={resolver}>
+        <MaquetacionInspectorPanel
+          canEdit
+          brandGrid={parseBrandGrid({}, 280, 380)}
+          brandColors={brandColors}
+          selectedPlacement={placement}
+          selectedPlacementAssetName="Crónica central"
+          selectedFrame={null}
+          selectedExclusion={null}
+          chains={[]}
+          onUpdatePlacementGeometry={vi.fn()}
+          onUpdatePlacementProps={vi.fn()}
+          onDeletePlacement={vi.fn()}
+          onUpdateFrame={vi.fn()}
+          onDeleteFrame={vi.fn()}
+          onUpdateExclusion={vi.fn()}
+          onDeleteExclusion={vi.fn()}
+        />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByTestId('mq-placement-asset-info')).toHaveTextContent('Crónica central');
+    expect(screen.getByTestId('mq-placement-article-field')).toHaveTextContent('Título');
+  });
 });

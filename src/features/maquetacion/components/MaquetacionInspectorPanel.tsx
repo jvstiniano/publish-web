@@ -18,6 +18,7 @@ import type {
   ColorRead,
   DocumentPlacement,
   Exclusion,
+  StyleRead,
 } from '@/shared/api/generated';
 
 export interface MaquetacionInspectorPanelProps {
@@ -25,10 +26,12 @@ export interface MaquetacionInspectorPanelProps {
   brandGrid: BrandGridSpec;
   brandColors?: ColorRead[];
   selectedPlacement: DocumentPlacement | null;
+  selectedPlacementAssetName?: string | null;
   selectedFrame: CanvasFrame | null;
   selectedExclusion: Exclusion | null;
   chains: number[][];
   styleRoles?: string[];
+  brandStyles?: StyleRead[];
   onUpdatePlacementGeometry: (placement: DocumentPlacement, nextRect: RectMm) => void;
   onUpdatePlacementProps: (
     placement: DocumentPlacement,
@@ -53,6 +56,16 @@ export interface MaquetacionInspectorPanelProps {
   onQuickImageFit?: (placement: DocumentPlacement, mode: 'fill' | 'fit' | 'reset') => void;
 }
 
+const ARTICLE_FIELD_LABELS: Record<string, string> = {
+  headline: 'Título',
+  standfirst: 'Bajada',
+  byline: 'Firma',
+  body: 'Cuerpo',
+  captions: 'Epígrafes',
+  highlights: 'Destacados',
+  kicker: 'Volanta',
+};
+
 function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter') {
     event.preventDefault();
@@ -66,10 +79,12 @@ export function MaquetacionInspectorPanel({
   brandGrid,
   brandColors = [],
   selectedPlacement,
+  selectedPlacementAssetName = null,
   selectedFrame,
   selectedExclusion,
   chains,
   styleRoles = ['headline', 'subhead', 'body', 'caption', 'pull_quote', 'byline', 'folio'],
+  brandStyles = [],
   onUpdatePlacementGeometry,
   onUpdatePlacementProps,
   onDeletePlacement,
@@ -86,6 +101,10 @@ export function MaquetacionInspectorPanel({
     const isImage = selectedPlacement.placement_type === 'image_frame';
     const isArticle = selectedPlacement.placement_type === 'article_frame';
     const placementChain = chains.find((c) => c.includes(selectedPlacement.id));
+    const displayAssetName =
+      selectedPlacementAssetName ||
+      selectedPlacement.element_name ||
+      (selectedPlacement.placed_asset_id ? `Activo #${selectedPlacement.placed_asset_id}` : null);
 
     return (
       <Stack gap="xs" data-testid="mq-placement-inspector">
@@ -97,6 +116,31 @@ export function MaquetacionInspectorPanel({
             {selectedPlacement.placement_type}
           </Badge>
         </Group>
+
+        {(displayAssetName || selectedPlacement.article_field) && (
+          <Group
+            justify="space-between"
+            align="center"
+            gap="xs"
+            wrap="nowrap"
+            data-testid="mq-placement-asset-info"
+          >
+            <Text size="xs" fw={500} truncate title={displayAssetName ?? undefined}>
+              {displayAssetName}
+            </Text>
+            {selectedPlacement.article_field && (
+              <Badge
+                size="xs"
+                variant="outline"
+                color="gray"
+                data-testid="mq-placement-article-field"
+              >
+                {ARTICLE_FIELD_LABELS[selectedPlacement.article_field] ??
+                  selectedPlacement.article_field}
+              </Badge>
+            )}
+          </Group>
+        )}
 
         {isAd && (
           <Text size="xs" c="dimmed">
@@ -230,24 +274,88 @@ export function MaquetacionInspectorPanel({
                   ? [...styleRoles, selectedPlacement.style_role]
                   : styleRoles
               }
-              onChange={(val) =>
-                onUpdatePlacementProps(selectedPlacement, { style_role: val ?? null })
-              }
-            />
-
-            <TextInput
-              label="Variante de estilo"
-              size="xs"
-              disabled={!canEdit}
-              defaultValue={selectedPlacement.style_variant ?? ''}
-              onKeyDown={blurOnEnter}
-              onBlur={(e) => {
-                const next = e.currentTarget.value.trim() || null;
-                if (next !== selectedPlacement.style_variant) {
-                  onUpdatePlacementProps(selectedPlacement, { style_variant: next });
+              onChange={(val) => {
+                const nextRole = val ?? null;
+                if (!nextRole) {
+                  onUpdatePlacementProps(selectedPlacement, { style_role: null, style_variant: null });
+                  return;
+                }
+                const roleStyles = brandStyles.filter((s) => s.role === nextRole);
+                const currentVariantValid =
+                  selectedPlacement.style_variant != null &&
+                  roleStyles.some((s) => s.variant === selectedPlacement.style_variant);
+                if (roleStyles.length > 0 && !currentVariantValid) {
+                  const defaultOrFirst =
+                    roleStyles.find((s) => s.variant === 'default')?.variant ?? roleStyles[0].variant;
+                  onUpdatePlacementProps(selectedPlacement, {
+                    style_role: nextRole,
+                    style_variant: defaultOrFirst === 'default' ? null : defaultOrFirst,
+                  });
+                } else {
+                  onUpdatePlacementProps(selectedPlacement, { style_role: nextRole });
                 }
               }}
             />
+
+            {(() => {
+              const roleStyles = brandStyles.filter(
+                (s) => s.role === (selectedPlacement.style_role ?? ''),
+              );
+              if (roleStyles.length > 0) {
+                const options = Array.from(
+                  new Map(
+                    roleStyles.map((s) => [
+                      s.variant,
+                      {
+                        value: s.variant,
+                        label: `${s.variant} (${s.size_pt} pt)`,
+                      },
+                    ]),
+                  ).values(),
+                );
+                if (
+                  selectedPlacement.style_variant &&
+                  !options.some((o) => o.value === selectedPlacement.style_variant)
+                ) {
+                  options.push({
+                    value: selectedPlacement.style_variant,
+                    label: selectedPlacement.style_variant,
+                  });
+                }
+                return (
+                  <Select
+                    label="Variante de estilo"
+                    size="xs"
+                    searchable
+                    clearable
+                    disabled={!canEdit}
+                    placeholder="Selecciona variante…"
+                    value={selectedPlacement.style_variant ?? null}
+                    data={options}
+                    onChange={(val) =>
+                      onUpdatePlacementProps(selectedPlacement, {
+                        style_variant: val ?? null,
+                      })
+                    }
+                  />
+                );
+              }
+              return (
+                <TextInput
+                  label="Variante de estilo"
+                  size="xs"
+                  disabled={!canEdit}
+                  defaultValue={selectedPlacement.style_variant ?? ''}
+                  onKeyDown={blurOnEnter}
+                  onBlur={(e) => {
+                    const next = e.currentTarget.value.trim() || null;
+                    if (next !== selectedPlacement.style_variant) {
+                      onUpdatePlacementProps(selectedPlacement, { style_variant: next });
+                    }
+                  }}
+                />
+              );
+            })()}
 
             {placementChain && (
               <Text size="xs" c="dimmed" data-testid="mq-chain-info">
