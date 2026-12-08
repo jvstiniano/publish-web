@@ -443,7 +443,8 @@ describe('Fase 4 — T1: Rotulado de marcos (4.1), Fotos pendientes (4.4) y Camp
           placements: [
             {
               id: 801,
-              page_id: 42,
+              issue_page_id: 42,
+              layout_asset_id: null,
               placed_asset_id: 15,
               ad_booking_id: null,
               placement_type: 'image_frame',
@@ -549,7 +550,8 @@ describe('Fase 4 — T1: Rotulado de marcos (4.1), Fotos pendientes (4.4) y Camp
       placements: [
         {
           id: 701,
-          page_id: 42,
+          issue_page_id: 42,
+          layout_asset_id: null,
           placed_asset_id: 8,
           ad_booking_id: null,
           placement_type: 'article_frame',
@@ -654,7 +656,7 @@ describe('Fase 4 — T2: Crear artículo desde cajas (4.2) y Colocar artículo e
 
     let currentDoc = makeDoc({ frames: [boxH, boxS, boxB1, boxB2, boxImg] });
     const placedBodies: Array<Record<string, unknown>> = [];
-    let savedStates: Array<{ frames: CanvasFrame[]; chains: number[][] }> = [];
+    const savedStates: Array<{ frames: CanvasFrame[]; chains: number[][] }> = [];
     let createAssetCalls = 0;
     let nextPlacementId = 900;
 
@@ -695,7 +697,8 @@ describe('Fase 4 — T2: Crear artículo desde cajas (4.2) y Colocar artículo e
             ...currentDoc.placements,
             {
               id,
-              page_id: 42,
+              issue_page_id: 42,
+              layout_asset_id: null,
               placed_asset_id: Number(body.asset_id),
               ad_booking_id: null,
               placement_type: 'article_frame',
@@ -935,7 +938,8 @@ describe('Fase 4 — T3: Panel Elementos enriquecido (4.5) y Notas adhesivas (4.
       placements: [
         {
           id: 701,
-          page_id: 42,
+          issue_page_id: 42,
+          layout_asset_id: null,
           placed_asset_id: 8,
           ad_booking_id: null,
           placement_type: 'article_frame',
@@ -1121,8 +1125,9 @@ describe('Fase 4 — T3: Panel Elementos enriquecido (4.5) y Notas adhesivas (4.
         }),
       ),
     );
-    expect(Number(createdPayload?.anchor_x)).toBeGreaterThan(0);
-    expect(Number(createdPayload?.anchor_y)).toBeGreaterThan(0);
+    const savedPayload = createdPayload as Record<string, unknown> | null;
+    expect(Number(savedPayload?.anchor_x)).toBeGreaterThan(0);
+    expect(Number(savedPayload?.anchor_y)).toBeGreaterThan(0);
 
     const pinBtn = await screen.findByTestId('mq-sticky-note-pin-301');
     expect(pinBtn.tagName).toBe('BUTTON');

@@ -242,26 +242,6 @@ export function MaquetacionPage({
     [pageAnnotationsQuery.data?.items],
   );
 
-  const createNoteMutation = useMutation({
-    ...createAnnotationMutation(),
-    onSuccess: async () => {
-      await invalidateQueryById(queryClient, 'listAnnotations');
-      setPendingNotePoint(null);
-      setPendingNoteMessage('');
-      setActiveTool('select');
-      setLiveStatusMessage('Nota adhesiva creada en la página');
-      notifications.show({
-        title: 'Nota añadida',
-        message: 'La nota adhesiva se guardó en la página.',
-        color: 'globo',
-      });
-    },
-    onError: (err) => {
-      const problem = normalizeProblem(err);
-      setActionError(problem.detail ?? problem.title);
-    },
-  });
-
   const issueSectionsQuery = useQuery({
     ...listIssueSectionsOptions({ path: { issue_id: effectiveIssueId ?? 0 } }),
     enabled: Boolean(effectiveIssueId),
@@ -385,6 +365,39 @@ export function MaquetacionPage({
   const [pendingNotePoint, setPendingNotePoint] = useState<{ xMm: number; yMm: number } | null>(null);
   const [pendingNoteMessage, setPendingNoteMessage] = useState<string>('');
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
+
+  const createNoteMutation = useMutation({
+    ...createAnnotationMutation(),
+    onSuccess: async () => {
+      await invalidateQueryById(queryClient, 'listAnnotations');
+      setPendingNotePoint(null);
+      setPendingNoteMessage('');
+      setActiveTool('select');
+      setLiveStatusMessage('Nota adhesiva creada en la página');
+      notifications.show({
+        title: 'Nota añadida',
+        message: 'La nota adhesiva se guardó en la página.',
+        color: 'globo',
+      });
+    },
+    onError: (err) => {
+      const problem = normalizeProblem(err);
+      setActionError(problem.detail ?? problem.title);
+    },
+  });
+
+  const existingArticlesQuery = useQuery({
+    ...listAssetsOptions({
+      query: {
+        brand_id: effectiveBrandId ?? undefined,
+        issue_id: effectiveIssueId ?? undefined,
+        asset_type: 'article',
+        limit: 100,
+      },
+    }),
+    enabled: createArticleModalOpen && boxArticleMode === 'existing',
+    retry: false,
+  });
 
   // Local editable v1 document synced from server
   const serverDoc = useMemo(
@@ -1052,19 +1065,6 @@ export function MaquetacionPage({
       ),
     [effectiveDocState.frames],
   );
-
-  const existingArticlesQuery = useQuery({
-    ...listAssetsOptions({
-      query: {
-        brand_id: effectiveBrandId ?? undefined,
-        issue_id: effectiveIssueId ?? undefined,
-        asset_type: 'article',
-        limit: 100,
-      },
-    }),
-    enabled: createArticleModalOpen && boxArticleMode === 'existing',
-    retry: false,
-  });
 
   const handleOpenCreateArticleModal = useCallback(() => {
     setBoxArticleMode('new');

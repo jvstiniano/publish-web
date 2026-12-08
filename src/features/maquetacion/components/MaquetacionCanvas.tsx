@@ -1325,7 +1325,7 @@ export function MaquetacionCanvas({
                     ? '2px solid var(--mp-info, #228be6)'
                     : '1px solid var(--mantine-color-yellow-7, #f08c00)',
                   backgroundColor: 'var(--mantine-color-yellow-2, #fff3bf)',
-                  color: '#493800',
+                  color: 'var(--mp-paper-ink)',
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
