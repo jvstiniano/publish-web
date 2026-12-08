@@ -8,6 +8,7 @@ import {
   Loader,
   Menu,
   Modal,
+  SegmentedControl,
   Select,
   Stack,
   Tabs,
@@ -48,6 +49,7 @@ import { MaquetacionPreflightPanel } from '@/features/maquetacion/components/Maq
 import { MaquetacionTemplatesPanel } from '@/features/maquetacion/components/MaquetacionTemplatesPanel';
 import { MaquetacionToolbar } from '@/features/maquetacion/components/MaquetacionToolbar';
 import {
+  ARTICLE_FIELD_OPTIONS,
   clampZoom,
   getBoxElementLabel,
   MAQUETACION_DRAFT_DEBOUNCE_MS,
@@ -81,6 +83,7 @@ import {
 import '@/features/maquetacion/maquetacion.css';
 import type { CanvasFrame, DocumentPlacement, Exclusion } from '@/shared/api/generated';
 import {
+  listAssetsOptions,
   listBrandSectionsOptions,
   listBrandStatesOptions,
   listColorsOptions,
@@ -324,10 +327,12 @@ export function MaquetacionPage({
   const [selected, setSelected] = useState<SelectedCanvasTarget>(null);
   const [selectedBoxIds, setSelectedBoxIds] = useState<string[]>([]);
   const [createArticleModalOpen, setCreateArticleModalOpen] = useState<boolean>(false);
+  const [boxArticleMode, setBoxArticleMode] = useState<'new' | 'existing'>('new');
+  const [selectedExistingArticleId, setSelectedExistingArticleId] = useState<string | null>(null);
   const [newArticleTitle, setNewArticleTitle] = useState<string>('');
   const [newArticleSlugline, setNewArticleSlugline] = useState<string>('');
   const [newArticleSectionId, setNewArticleSectionId] = useState<string | null>(null);
-  const [newArticleField, setNewArticleField] = useState<string>('body');
+  const [boxFieldsById, setBoxFieldsById] = useState<Record<string, string>>({});
   const [isCreatingFromBoxes, setIsCreatingFromBoxes] = useState<boolean>(false);
   const [linkingFromPlacementId, setLinkingFromPlacementId] = useState<number | null>(null);
   const [liveStatusMessage, setLiveStatusMessage] = useState<string>('');
@@ -1006,18 +1011,150 @@ export function MaquetacionPage({
     [effectiveDocState.frames],
   );
 
+  const existingArticlesQuery = useQuery({
+    ...listAssetsOptions({
+      query: {
+        brand_id: effectiveBrandId ?? undefined,
+        issue_id: effectiveIssueId ?? undefined,
+        asset_type: 'article',
+        limit: 100,
+      },
+    }),
+    enabled: createArticleModalOpen && boxArticleMode === 'existing',
+    retry: false,
+  });
+
   const handleOpenCreateArticleModal = useCallback(() => {
+    setBoxArticleMode('new');
+    setSelectedExistingArticleId(null);
     setNewArticleTitle('');
     setNewArticleSlugline('');
     setNewArticleSectionId(
       pageQuery.data?.section_id != null ? String(pageQuery.data.section_id) : null,
     );
-    setNewArticleField('body');
+    const initialFields: Record<string, string> = {};
+    for (const box of selectedBoxFrames) {
+      const label = getBoxElementLabel(box);
+      initialFields[box.id] = label ?? 'body';
+    }
+    setBoxFieldsById(initialFields);
     setCreateArticleModalOpen(true);
-  }, [pageQuery.data]);
+  }, [pageQuery.data, selectedBoxFrames]);
+
+  const placeArticleInBoxes = useCallback(
+    async (
+      assetId: number,
+      items: Array<{ box: CanvasFrame; field: string }>,
+      activeReservationId?: string,
+    ): Promise<number[]> => {
+      if (items.length === 0) return [];
+      const activeResId =
+        activeReservationId ?? (await reservation.ensureReservation())?.reservation_id;
+      if (!activeResId) return [];
+
+      const createdByField = new Map<string, number[]>();
+      const createdPlacementIds: number[] = [];
+
+      for (const { box, field } of items) {
+        const latestCanvas = await readCanvas({ path: { page_id: pageId }, throwOnError: false });
+        if (latestCanvas.data?.revision) {
+          revisionRef.current = latestCanvas.data.revision;
+        }
+        const rev = revisionRef.current;
+        if (!rev) break;
+
+        const styleRole = resolveDefaultStyleRole(field, availableStyleRoles);
+        const styleVariant = resolveDefaultStyleVariant(brandStylesQuery.data, styleRole);
+        const elementGuid =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `el-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+        const placedRes = await placeCanvasAsset({
+          path: { page_id: pageId },
+          body: {
+            revision: rev,
+            reservation_id: activeResId,
+            asset_id: assetId,
+            element_guid: elementGuid,
+            pos_left: box.left,
+            pos_top: box.top,
+            width: box.width,
+            height: box.height,
+            article_field: field,
+            style_role: styleRole,
+            ...(styleVariant ? { style_variant: styleVariant } : {}),
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in placedRes && placedRes.error !== undefined) {
+          const problem = normalizeProblem(placedRes.error, placedRes.response?.status ?? 500);
+          setActionError(problem.detail ?? problem.title);
+          return [];
+        }
+
+        if (placedRes.data?.id) {
+          createdPlacementIds.push(placedRes.data.id);
+          const group = createdByField.get(field) ?? [];
+          group.push(placedRes.data.id);
+          createdByField.set(field, group);
+        }
+      }
+
+      const latestAfterPlace = await readCanvas({ path: { page_id: pageId }, throwOnError: false });
+      if (latestAfterPlace.data?.revision) {
+        revisionRef.current = latestAfterPlace.data.revision;
+      }
+
+      const newChains = Array.from(createdByField.values()).filter((ids) => ids.length >= 2);
+      const placedBoxSet = new Set(items.map((item) => item.box.id));
+      const before = effectiveDocState;
+      const nextDoc: CanvasDocumentV1 = {
+        ...before,
+        frames: before.frames.filter((f) => !placedBoxSet.has(f.id)),
+        chains: newChains.length > 0 ? [...before.chains, ...newChains] : before.chains,
+      };
+      await persistDocument(nextDoc, true);
+      await reloadPageQueries();
+
+      return createdPlacementIds;
+    },
+    [
+      availableStyleRoles,
+      brandStylesQuery.data,
+      effectiveDocState,
+      pageId,
+      persistDocument,
+      reloadPageQueries,
+      reservation,
+    ],
+  );
+
+  const eligibleTextBoxItems = useMemo(
+    () =>
+      selectedBoxFrames
+        .map((box) => ({
+          box,
+          field: boxFieldsById[box.id] ?? getBoxElementLabel(box) ?? 'body',
+        }))
+        .filter((item) => item.field !== 'image'),
+    [boxFieldsById, selectedBoxFrames],
+  );
+
+  const hasExcludedImageBoxes = useMemo(
+    () =>
+      selectedBoxFrames.some(
+        (box) => (boxFieldsById[box.id] ?? getBoxElementLabel(box)) === 'image',
+      ),
+    [boxFieldsById, selectedBoxFrames],
+  );
 
   const handleCreateArticleFromBoxes = useCallback(async () => {
-    if (!effectiveBrandId || selectedBoxFrames.length === 0 || !newArticleTitle.trim()) return;
+    if (eligibleTextBoxItems.length === 0) return;
+    if (boxArticleMode === 'new' && (!effectiveBrandId || !newArticleTitle.trim())) return;
+    if (boxArticleMode === 'existing' && !selectedExistingArticleId) return;
+
     const activeRes = await reservation.ensureReservation();
     if (!activeRes) return;
 
@@ -1030,103 +1167,65 @@ export function MaquetacionPage({
     setActionError(null);
     setConflictNotice(null);
     try {
-      const createdRes = await createAsset({
-        body: {
-          brand_id: effectiveBrandId,
-          issue_id: effectiveIssueId ?? undefined,
-          section_id: newArticleSectionId ? Number(newArticleSectionId) : undefined,
-          asset_type: 'article',
-          name: newArticleTitle.trim(),
-          slugline: newArticleSlugline.trim() || undefined,
-        },
-        throwOnError: false,
-      });
+      let targetAssetId: number;
+      let targetAssetName: string;
 
-      if ('error' in createdRes && createdRes.error !== undefined) {
-        const problem = normalizeProblem(createdRes.error, createdRes.response?.status ?? 500);
-        setActionError(problem.detail ?? problem.title);
-        return;
-      }
-
-      const createdAsset = createdRes.data;
-      if (!createdAsset) return;
-
-      const createdPlacementIds: number[] = [];
-      const styleRole = resolveDefaultStyleRole(newArticleField);
-
-      for (const box of selectedBoxFrames) {
-        const latestCanvas = await readCanvas({ path: { page_id: pageId }, throwOnError: false });
-        if (latestCanvas.data?.revision) {
-          revisionRef.current = latestCanvas.data.revision;
-        }
-        const rev = revisionRef.current;
-        if (!rev) break;
-
-        const elementGuid =
-          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `el-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-        const placedRes = await placeCanvasAsset({
-          path: { page_id: pageId },
+      if (boxArticleMode === 'new') {
+        const createdRes = await createAsset({
           body: {
-            revision: rev,
-            reservation_id: activeRes.reservation_id,
-            asset_id: createdAsset.id,
-            element_guid: elementGuid,
-            pos_left: box.left,
-            pos_top: box.top,
-            width: box.width,
-            height: box.height,
-            article_field: newArticleField,
-            style_role: styleRole,
+            brand_id: effectiveBrandId!,
+            issue_id: effectiveIssueId ?? undefined,
+            section_id: newArticleSectionId ? Number(newArticleSectionId) : undefined,
+            asset_type: 'article',
+            name: newArticleTitle.trim(),
+            slugline: newArticleSlugline.trim() || undefined,
           },
           throwOnError: false,
         });
 
-        if ('error' in placedRes && placedRes.error !== undefined) {
-          const problem = normalizeProblem(placedRes.error, placedRes.response?.status ?? 500);
+        if ('error' in createdRes && createdRes.error !== undefined) {
+          const problem = normalizeProblem(createdRes.error, createdRes.response?.status ?? 500);
           setActionError(problem.detail ?? problem.title);
           return;
         }
 
-        if (placedRes.data?.id) {
-          createdPlacementIds.push(placedRes.data.id);
-        }
+        const createdAsset = createdRes.data;
+        if (!createdAsset) return;
+        targetAssetId = createdAsset.id;
+        targetAssetName = createdAsset.name;
+      } else {
+        targetAssetId = Number(selectedExistingArticleId);
+        const existingAsset = existingArticlesQuery.data?.items?.find(
+          (a) => a.id === targetAssetId,
+        );
+        targetAssetName = existingAsset?.name ?? `Artículo #${targetAssetId}`;
       }
 
-      const latestAfterPlace = await readCanvas({ path: { page_id: pageId }, throwOnError: false });
-      if (latestAfterPlace.data?.revision) {
-        revisionRef.current = latestAfterPlace.data.revision;
-      }
+      const createdPlacementIds = await placeArticleInBoxes(
+        targetAssetId,
+        eligibleTextBoxItems,
+        activeRes.reservation_id,
+      );
+      if (createdPlacementIds.length === 0) return;
 
-      const selectedSet = new Set(selectedBoxFrames.map((b) => b.id));
-      const before = effectiveDocState;
-      const nextDoc: CanvasDocumentV1 = {
-        ...before,
-        frames: before.frames.filter((f) => !selectedSet.has(f.id)),
-        chains:
-          createdPlacementIds.length > 1
-            ? [...before.chains, createdPlacementIds]
-            : before.chains,
-      };
-      await persistDocument(nextDoc, true);
-      await Promise.all([
-        reloadPageQueries(),
-        invalidateQueryById(queryClient, 'listAssets'),
-      ]);
+      if (boxArticleMode === 'new') {
+        await invalidateQueryById(queryClient, 'listAssets');
+      }
 
       setCreateArticleModalOpen(false);
-      setSelectedBoxIds([]);
-      setSelected(
-        createdPlacementIds[0]
-          ? { kind: 'placement', id: createdPlacementIds[0] }
-          : null,
+      setSelectedBoxIds((prev) =>
+        prev.filter((id) => !eligibleTextBoxItems.some((item) => item.box.id === id)),
       );
-      setLiveStatusMessage(`Artículo "${createdAsset.name}" creado desde ${selectedBoxFrames.length} recuadros`);
+      setSelected({ kind: 'placement', id: createdPlacementIds[0] });
+      setLiveStatusMessage(
+        `Artículo "${targetAssetName}" colocado en ${eligibleTextBoxItems.length} recuadros`,
+      );
       notifications.show({
-        title: 'Artículo creado desde cajas',
-        message: `Se creó "${createdAsset.name}" con ${createdPlacementIds.length} caja(s).`,
+        title:
+          boxArticleMode === 'new'
+            ? 'Artículo creado desde cajas'
+            : 'Artículo colocado en cajas',
+        message: `"${targetAssetName}" ubicado en ${createdPlacementIds.length} caja(s).`,
         color: 'conecta',
       });
     } catch (err) {
@@ -1136,20 +1235,55 @@ export function MaquetacionPage({
       setIsCreatingFromBoxes(false);
     }
   }, [
+    boxArticleMode,
     effectiveBrandId,
-    effectiveDocState,
     effectiveIssueId,
-    newArticleField,
+    eligibleTextBoxItems,
+    existingArticlesQuery.data?.items,
     newArticleSectionId,
     newArticleSlugline,
     newArticleTitle,
-    pageId,
-    persistDocument,
+    placeArticleInBoxes,
     queryClient,
-    reloadPageQueries,
     reservation,
-    selectedBoxFrames,
+    selectedExistingArticleId,
   ]);
+
+  const handleConvertBoxToArticle = useCallback(
+    async (assetId: number, box: CanvasFrame) => {
+      const label = getBoxElementLabel(box);
+      if (label === 'image') {
+        notifications.show({
+          title: 'Recuadro reservado para foto',
+          message: 'Cambia el rol del marco o suelta una imagen.',
+          color: 'sol',
+        });
+        return;
+      }
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      setIsPlacingAsset(true);
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const field = label ?? 'body';
+        const createdIds = await placeArticleInBoxes(assetId, [{ box, field }]);
+        if (createdIds.length > 0) {
+          setSelectedBoxIds((prev) => prev.filter((id) => id !== box.id));
+          setSelected({ kind: 'placement', id: createdIds[0] });
+          setLiveStatusMessage(`Artículo #${assetId} colocado en recuadro`);
+        }
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        setActionError(problem.detail ?? problem.title);
+      } finally {
+        setIsPlacingAsset(false);
+      }
+    },
+    [placeArticleInBoxes],
+  );
 
   const handleConvertBoxToImage = useCallback(
     async (assetId: number, box: CanvasFrame) => {
@@ -2066,6 +2200,7 @@ export function MaquetacionPage({
             onSelect={handleSelectTarget}
             onToggleSelectBox={handleToggleSelectBox}
             onDropImageOnBox={(assetId, frame) => void handleConvertBoxToImage(assetId, frame)}
+            onDropArticleOnBox={(assetId, frame) => void handleConvertBoxToArticle(assetId, frame)}
             onMovePlacementCommit={(p, rect) => void handleMovePlacementCommit(p, rect)}
             onDirectSelectDragCommit={(p, dxMm, dyMm) =>
               void persistPlacementPatch(p, {
@@ -2236,6 +2371,7 @@ export function MaquetacionPage({
                 isPlacing={isPlacingAsset}
                 onPlaceAsset={(req) => void handlePlaceAsset(req)}
                 onPlaceImageInBox={(assetId, frame) => void handleConvertBoxToImage(assetId, frame)}
+                onPlaceArticleInBox={(assetId, frame) => void handleConvertBoxToArticle(assetId, frame)}
               />
             )}
 
@@ -2285,49 +2421,121 @@ export function MaquetacionPage({
         onClose={() => {
           if (!isCreatingFromBoxes) setCreateArticleModalOpen(false);
         }}
-        title="Crear artículo desde cajas"
-        size="sm"
+        title={
+          boxArticleMode === 'new'
+            ? 'Crear artículo desde cajas'
+            : 'Colocar artículo existente en cajas'
+        }
+        size="md"
       >
         <Stack gap="sm">
-          <TextInput
-            label="Título"
-            placeholder="Ej. Crónica central"
-            required
-            value={newArticleTitle}
-            onChange={(e) => setNewArticleTitle(e.currentTarget.value)}
-            data-testid="mq-create-article-title"
-          />
-          <TextInput
-            label="Slugline"
-            placeholder="cronica-central"
-            value={newArticleSlugline}
-            onChange={(e) => setNewArticleSlugline(e.currentTarget.value)}
-            data-testid="mq-create-article-slugline"
-          />
-          <Select
-            label="Sección"
-            clearable
-            placeholder="Sin sección"
-            value={newArticleSectionId}
-            onChange={setNewArticleSectionId}
-            data={availableSections.map((s) => ({ value: String(s.id), label: s.name }))}
-            data-testid="mq-create-article-section"
-          />
-          <Select
-            label="Campo"
-            value={newArticleField}
-            onChange={(val) => setNewArticleField(val ?? 'body')}
+          <SegmentedControl
+            size="xs"
+            value={boxArticleMode}
+            onChange={(val) => setBoxArticleMode((val as 'new' | 'existing') ?? 'new')}
             data={[
-              { value: 'body', label: 'Cuerpo' },
-              { value: 'headline', label: 'Título' },
-              { value: 'standfirst', label: 'Bajada' },
-              { value: 'byline', label: 'Firma' },
-              { value: 'captions', label: 'Epígrafes' },
-              { value: 'highlights', label: 'Destacados' },
-              { value: 'kicker', label: 'Volanta' },
+              { value: 'new', label: 'Nuevo artículo' },
+              { value: 'existing', label: 'Artículo existente' },
             ]}
-            data-testid="mq-create-article-field"
+            data-testid="mq-box-article-mode"
           />
+
+          {boxArticleMode === 'new' ? (
+            <>
+              <TextInput
+                label="Título"
+                placeholder="Ej. Crónica central"
+                required
+                value={newArticleTitle}
+                onChange={(e) => setNewArticleTitle(e.currentTarget.value)}
+                data-testid="mq-create-article-title"
+              />
+              <TextInput
+                label="Slugline"
+                placeholder="cronica-central"
+                value={newArticleSlugline}
+                onChange={(e) => setNewArticleSlugline(e.currentTarget.value)}
+                data-testid="mq-create-article-slugline"
+              />
+              <Select
+                label="Sección"
+                clearable
+                placeholder="Sin sección"
+                value={newArticleSectionId}
+                onChange={setNewArticleSectionId}
+                comboboxProps={{ withinPortal: false }}
+                data={availableSections.map((s) => ({ value: String(s.id), label: s.name }))}
+                data-testid="mq-create-article-section"
+              />
+            </>
+          ) : (
+            <Select
+              label="Artículo de la edición"
+              searchable
+              placeholder="Busca un artículo…"
+              value={selectedExistingArticleId}
+              onChange={setSelectedExistingArticleId}
+              comboboxProps={{ withinPortal: false }}
+              data={(existingArticlesQuery.data?.items ?? []).map((a) => ({
+                value: String(a.id),
+                label: a.name,
+              }))}
+              data-testid="mq-existing-article-select"
+            />
+          )}
+
+          {hasExcludedImageBoxes && (
+            <Alert color="sol" variant="light" data-testid="mq-create-article-image-excluded">
+              <Text size="xs">
+                Las cajas marcadas como Foto se excluyen de la creación de artículo
+              </Text>
+            </Alert>
+          )}
+
+          <Stack gap="xs">
+            <Text size="xs" fw={600} c="dimmed">
+              Cajas seleccionadas ({selectedBoxFrames.length})
+            </Text>
+            {selectedBoxFrames.map((box, index) => {
+              const currentField = boxFieldsById[box.id] ?? getBoxElementLabel(box) ?? 'body';
+              const isImageBox = currentField === 'image';
+              return (
+                <Group
+                  key={box.id}
+                  justify="space-between"
+                  align="center"
+                  gap="xs"
+                  wrap="nowrap"
+                >
+                  <Text size="xs" style={{ minWidth: 0 }} truncate>
+                    #{index + 1} · {Math.round(box.width)}×{Math.round(box.height)} mm
+                  </Text>
+                  {isImageBox ? (
+                    <Badge size="xs" color="sol" variant="light">
+                      Foto — excluida
+                    </Badge>
+                  ) : (
+                    <Select
+                      size="xs"
+                      aria-label={`Campo para caja ${index + 1}`}
+                      value={currentField}
+                      data={ARTICLE_FIELD_OPTIONS}
+                      comboboxProps={{ withinPortal: false }}
+                      onChange={(val) =>
+                        setBoxFieldsById((prev) => ({
+                          ...prev,
+                          [box.id]: val ?? 'body',
+                        }))
+                      }
+                      data-testid={`mq-box-field-select-${box.id}`}
+                      style={{ width: 150 }}
+                    />
+                  )}
+                </Group>
+              );
+            })}
+          </Stack>
+
           <Group justify="flex-end" gap="xs" mt="xs">
             <Button
               variant="subtle"
@@ -2339,11 +2547,18 @@ export function MaquetacionPage({
             <Button
               color="conecta"
               loading={isCreatingFromBoxes}
-              disabled={!newArticleTitle.trim()}
+              disabled={
+                eligibleTextBoxItems.length === 0 ||
+                (boxArticleMode === 'new'
+                  ? !newArticleTitle.trim()
+                  : !selectedExistingArticleId)
+              }
               onClick={() => void handleCreateArticleFromBoxes()}
               data-testid="mq-create-article-submit"
             >
-              Crear y ubicar ({selectedBoxFrames.length})
+              {boxArticleMode === 'new'
+                ? `Crear y ubicar (${eligibleTextBoxItems.length})`
+                : `Colocar en cajas (${eligibleTextBoxItems.length})`}
             </Button>
           </Group>
         </Stack>

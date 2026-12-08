@@ -642,3 +642,288 @@ describe('Fase 4 — T1: Rotulado de marcos (4.1), Fotos pendientes (4.4) y Camp
     expect(screen.getByTestId('mq-placement-article-field')).toHaveTextContent('Bajada');
   });
 });
+
+describe('Fase 4 — T2: Crear artículo desde cajas (4.2) y Colocar artículo existente en cajas (4.3)', () => {
+  it('4.2: creates 1 article with per-box fields, excludes image boxes, and chains only matching fields', async () => {
+    const boxH = makeBox('box-h', 14, 20, 120, 25, 'headline');
+    const boxS = makeBox('box-s', 14, 50, 120, 20, 'standfirst');
+    const boxB1 = makeBox('box-b1', 14, 75, 58, 120, 'body');
+    const boxB2 = makeBox('box-b2', 76, 75, 58, 120, 'body');
+    const boxImg = makeBox('box-img', 140, 20, 100, 80, 'image');
+
+    let currentDoc = makeDoc({ frames: [boxH, boxS, boxB1, boxB2, boxImg] });
+    const placedBodies: Array<Record<string, unknown>> = [];
+    let savedStates: Array<{ frames: CanvasFrame[]; chains: number[][] }> = [];
+    let createAssetCalls = 0;
+    let nextPlacementId = 900;
+
+    registerBaseHandlers(currentDoc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(currentDoc)),
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () =>
+        HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: {
+            schema_version: 1,
+            frames: currentDoc.frames,
+            exclusions: [],
+            chains: currentDoc.chains,
+            slots: [],
+            editor: {},
+          },
+        }),
+      ),
+      http.post(`${API_BASE}/assets`, async ({ request }) => {
+        createAssetCalls += 1;
+        const body = (await request.json()) as { name: string };
+        return HttpResponse.json({ id: 501, name: body.name, asset_type: 'article' }, { status: 201 });
+      }),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        placedBodies.push(body);
+        nextPlacementId += 1;
+        const id = nextPlacementId;
+        currentDoc = makeDoc({
+          ...currentDoc,
+          revision: `r-${id}`.padEnd(64, '0'),
+          placements: [
+            ...currentDoc.placements,
+            {
+              id,
+              page_id: 42,
+              placed_asset_id: Number(body.asset_id),
+              ad_booking_id: null,
+              placement_type: 'article_frame',
+              element_guid: String(body.element_guid ?? `g-${id}`),
+              element_name: 'Nota desde cajas',
+              frame_id: null,
+              frame_order: currentDoc.placements.length + 1,
+              layer_name: null,
+              pos_left: Number(body.pos_left),
+              pos_top: Number(body.pos_top),
+              width: Number(body.width),
+              height: Number(body.height),
+              columns_count: 1,
+              content_dx: 0,
+              content_dy: 0,
+              scale_x: 1,
+              scale_y: 1,
+              char_capacity: 400,
+              overset_height: 0,
+              overset_chars: 0,
+              overset_lines: 0,
+              gutter_mm: 4,
+              article_field: (body.article_field as string | null) ?? 'body',
+              pinned_major_version: null,
+              pinned_minor_version: null,
+              style_role: (body.style_role as string | null) ?? null,
+              style_variant: null,
+              style_overrides: {},
+              geometry_snapshot: {},
+              updated_at: '2026-12-07T10:00:00Z',
+              content_version: null,
+            },
+          ],
+        });
+        return HttpResponse.json({ id, placement_id: id }, { status: 201 });
+      }),
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as {
+          web_canvas_state: { frames: CanvasFrame[]; chains: number[][] };
+        };
+        savedStates.push(body.web_canvas_state);
+        currentDoc = makeDoc({
+          ...currentDoc,
+          revision: 'f'.repeat(64),
+          frames: body.web_canvas_state.frames,
+          chains: body.web_canvas_state.chains,
+        });
+        return HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('mq-frame-box-h')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('mq-reserve-btn'));
+    await waitFor(() => expect(screen.getByTestId('mq-release-btn')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('mq-frame-box-h'));
+    fireEvent.click(screen.getByTestId('mq-frame-box-s'), { shiftKey: true });
+    fireEvent.click(screen.getByTestId('mq-frame-box-b1'), { shiftKey: true });
+    fireEvent.click(screen.getByTestId('mq-frame-box-b2'), { shiftKey: true });
+    fireEvent.click(screen.getByTestId('mq-frame-box-img'), { shiftKey: true });
+
+    const createBtn = await screen.findByTestId('mq-create-article-from-boxes-btn');
+    fireEvent.click(createBtn);
+
+    const exclusionAlert = await screen.findByTestId('mq-create-article-image-excluded');
+    expect(exclusionAlert).toHaveTextContent(
+      'Las cajas marcadas como Foto se excluyen de la creación de artículo',
+    );
+    expect((screen.getByTestId('mq-box-field-select-box-h') as HTMLInputElement).value).toBe('Título');
+    expect((screen.getByTestId('mq-box-field-select-box-s') as HTMLInputElement).value).toBe('Bajada');
+    expect((screen.getByTestId('mq-box-field-select-box-b1') as HTMLInputElement).value).toBe('Cuerpo');
+
+    fireEvent.change(screen.getByTestId('mq-create-article-title'), {
+      target: { value: 'Nota multi-caja' },
+    });
+    fireEvent.click(screen.getByTestId('mq-create-article-submit'));
+
+    await waitFor(() => expect(savedStates.length).toBeGreaterThan(0));
+    expect(createAssetCalls).toBe(1);
+    expect(placedBodies).toHaveLength(4);
+    expect(placedBodies.map((b) => b.article_field)).toEqual([
+      'headline',
+      'standfirst',
+      'body',
+      'body',
+    ]);
+    expect(placedBodies.map((b) => b.style_role)).toEqual([
+      'headline',
+      'subhead',
+      'body',
+      'body',
+    ]);
+
+    const finalState = savedStates[savedStates.length - 1];
+    expect(finalState.chains).toEqual([[903, 904]]);
+    expect(finalState.frames.map((f) => f.id)).toEqual(['box-img']);
+  });
+
+  it('4.3: places an existing article via modal and via drop/content panel respecting box role', async () => {
+    const boxH = makeBox('box-h', 14, 20, 120, 25, 'headline');
+    const boxB1 = makeBox('box-b1', 14, 55, 58, 120, 'body');
+    const boxB2 = makeBox('box-b2', 76, 55, 58, 120, 'body');
+    const boxKicker = makeBox('box-k', 14, 5, 60, 12, 'kicker');
+    const boxByline = makeBox('box-by', 80, 5, 50, 12, 'byline');
+    const boxImg = makeBox('box-img', 150, 20, 80, 60, 'image');
+
+    let currentDoc = makeDoc({ frames: [boxH, boxB1, boxB2, boxKicker, boxByline, boxImg] });
+    const placedBodies: Array<Record<string, unknown>> = [];
+    const savedStates: Array<{ frames: CanvasFrame[]; chains: number[][] }> = [];
+    let createAssetCalls = 0;
+    let nextPlacementId = 950;
+
+    registerBaseHandlers(currentDoc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(currentDoc)),
+      http.get(`${API_BASE}/issue-pages/42/layout/canvas`, () =>
+        HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: {
+            schema_version: 1,
+            frames: currentDoc.frames,
+            exclusions: [],
+            chains: currentDoc.chains,
+            slots: [],
+            editor: {},
+          },
+        }),
+      ),
+      http.post(`${API_BASE}/assets`, () => {
+        createAssetCalls += 1;
+        return HttpResponse.json({ id: 999 }, { status: 201 });
+      }),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        placedBodies.push(body);
+        nextPlacementId += 1;
+        const id = nextPlacementId;
+        return HttpResponse.json({ id, placement_id: id }, { status: 201 });
+      }),
+      http.put(`${API_BASE}/issue-pages/42/layout/canvas`, async ({ request }) => {
+        const body = (await request.json()) as {
+          web_canvas_state: { frames: CanvasFrame[]; chains: number[][] };
+        };
+        savedStates.push(body.web_canvas_state);
+        currentDoc = makeDoc({
+          ...currentDoc,
+          revision: `e-${savedStates.length}`.padEnd(64, '0'),
+          frames: body.web_canvas_state.frames,
+          chains: body.web_canvas_state.chains,
+        });
+        return HttpResponse.json({
+          page_id: 42,
+          width: 280,
+          height: 380,
+          template_id: null,
+          revision: currentDoc.revision,
+          web_canvas_state: body.web_canvas_state,
+        });
+      }),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('mq-frame-box-h')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('mq-reserve-btn'));
+    await waitFor(() => expect(screen.getByTestId('mq-release-btn')).toBeInTheDocument());
+
+    // 1. Place existing article into 3 selected boxes via modal
+    fireEvent.click(screen.getByTestId('mq-frame-box-h'));
+    fireEvent.click(screen.getByTestId('mq-frame-box-b1'), { shiftKey: true });
+    fireEvent.click(screen.getByTestId('mq-frame-box-b2'), { shiftKey: true });
+    fireEvent.click(await screen.findByTestId('mq-create-article-from-boxes-btn'));
+
+    fireEvent.click(await screen.findByText('Artículo existente'));
+    const existingSelect = await screen.findByTestId('mq-existing-article-select');
+    fireEvent.click(existingSelect);
+    const articleOptions = await screen.findAllByText('Nota de política');
+    fireEvent.click(articleOptions[articleOptions.length - 1]);
+
+    fireEvent.click(screen.getByTestId('mq-create-article-submit'));
+
+    await waitFor(() => expect(savedStates.length).toBeGreaterThanOrEqual(1));
+    expect(createAssetCalls).toBe(0);
+    expect(placedBodies.slice(0, 3).map((b) => b.asset_id)).toEqual([8, 8, 8]);
+    expect(placedBodies.slice(0, 3).map((b) => b.article_field)).toEqual(['headline', 'body', 'body']);
+    expect(savedStates[0].chains).toEqual([[952, 953]]);
+
+    // 2. Drop an article onto box-k (kicker)
+    const kickerEl = screen.getByTestId('mq-frame-box-k');
+    fireEvent.drop(kickerEl, {
+      dataTransfer: {
+        getData: (key: string) => {
+          if (key === 'application/x-mypublish-asset-id') return '8';
+          if (key === 'application/x-mypublish-asset-type') return 'article';
+          return '';
+        },
+      },
+    });
+    await waitFor(() => expect(placedBodies.length).toBe(4));
+    expect(placedBodies[3].article_field).toBe('kicker');
+
+    // 3. Content panel: selecting box-by (byline) offers "Colocar en recuadro", while box-img (image) does not
+    fireEvent.click(screen.getByTestId('mq-frame-box-by'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Contenido' }));
+    const bylinePlaceBtn = await screen.findByTestId('mq-place-asset-8');
+    expect(bylinePlaceBtn).toHaveTextContent('Colocar en recuadro');
+    fireEvent.click(bylinePlaceBtn);
+    await waitFor(() => expect(placedBodies.length).toBe(5));
+    expect(placedBodies[4].article_field).toBe('byline');
+
+    fireEvent.click(screen.getByTestId('mq-frame-box-img'));
+    const articlePlaceBtn = await screen.findByTestId('mq-place-asset-8');
+    expect(articlePlaceBtn).not.toHaveTextContent('Colocar en recuadro');
+  });
+});

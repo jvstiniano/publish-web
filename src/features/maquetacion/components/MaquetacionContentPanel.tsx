@@ -23,6 +23,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { CanvasSlotView } from '@/features/maquetacion/components/MaquetacionCanvas';
+import { getBoxElementLabel } from '@/features/maquetacion/constants';
 import type { CanvasFrame, StateRead } from '@/shared/api/generated';
 import {
   listAssetsOptions,
@@ -62,6 +63,7 @@ export interface MaquetacionContentPanelProps {
   isPlacing: boolean;
   onPlaceAsset: (req: PlaceAssetRequest) => void;
   onPlaceImageInBox?: (assetId: number, frame: CanvasFrame) => void;
+  onPlaceArticleInBox?: (assetId: number, frame: CanvasFrame) => void;
 }
 
 /**
@@ -80,6 +82,7 @@ export function MaquetacionContentPanel({
   isPlacing,
   onPlaceAsset,
   onPlaceImageInBox,
+  onPlaceArticleInBox,
 }: MaquetacionContentPanelProps) {
   const [search, setSearch] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
@@ -206,8 +209,16 @@ export function MaquetacionContentPanel({
               node
             );
 
-          const canPlaceInSelectedBox =
+          const selectedBoxLabel = getBoxElementLabel(selectedBoxFrame);
+          const canPlaceImageInSelectedBox =
             !isArticle && selectedBoxFrame != null && onPlaceImageInBox != null;
+          const canPlaceArticleInSelectedBox =
+            isArticle &&
+            selectedBoxFrame != null &&
+            selectedBoxLabel !== 'image' &&
+            onPlaceArticleInBox != null;
+          const canPlaceInSelectedBox =
+            canPlaceImageInSelectedBox || canPlaceArticleInSelectedBox;
 
           const placeButton = (
             <Button
@@ -217,8 +228,12 @@ export function MaquetacionContentPanel({
               disabled={placeDisabled}
               loading={isPlacing}
               onClick={() => {
-                if (canPlaceInSelectedBox) {
+                if (canPlaceImageInSelectedBox && selectedBoxFrame) {
                   onPlaceImageInBox(asset.id, selectedBoxFrame);
+                  return;
+                }
+                if (canPlaceArticleInSelectedBox && selectedBoxFrame) {
+                  onPlaceArticleInBox(asset.id, selectedBoxFrame);
                   return;
                 }
                 onPlaceAsset({

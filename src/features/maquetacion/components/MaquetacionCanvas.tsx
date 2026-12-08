@@ -77,6 +77,7 @@ export interface MaquetacionCanvasProps {
   onSelect: (target: SelectedCanvasTarget) => void;
   onToggleSelectBox?: (frameId: string, additive: boolean) => void;
   onDropImageOnBox?: (assetId: number, frame: CanvasFrame) => void;
+  onDropArticleOnBox?: (assetId: number, frame: CanvasFrame) => void;
   onMovePlacementCommit?: (placement: DocumentPlacement, nextRect: RectMm) => void;
   onMoveFrameCommit?: (frame: CanvasFrame, nextRect: RectMm) => void;
   onMoveExclusionCommit?: (exclusion: Exclusion, nextRect: RectMm) => void;
@@ -199,6 +200,7 @@ export function MaquetacionCanvas({
   onSelect,
   onToggleSelectBox,
   onDropImageOnBox,
+  onDropArticleOnBox,
   onMovePlacementCommit,
   onMoveFrameCommit,
   onMoveExclusionCommit,
@@ -900,15 +902,24 @@ export function MaquetacionCanvas({
             onDrop={
               f.type === 'box'
                 ? (e) => {
-                    if (!canEdit || !onDropImageOnBox) return;
+                    if (!canEdit) return;
                     const rawAssetId = Number(
                       e.dataTransfer.getData('application/x-mypublish-asset-id'),
                     );
                     const assetType = e.dataTransfer.getData('application/x-mypublish-asset-type');
-                    if (Number.isFinite(rawAssetId) && rawAssetId > 0 && assetType === 'image') {
+                    if (!Number.isFinite(rawAssetId) || rawAssetId <= 0) return;
+                    if (assetType === 'image' && onDropImageOnBox) {
                       e.preventDefault();
                       e.stopPropagation();
                       onDropImageOnBox(rawAssetId, f);
+                    } else if (
+                      assetType === 'article' &&
+                      onDropArticleOnBox &&
+                      getBoxElementLabel(f) !== 'image'
+                    ) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onDropArticleOnBox(rawAssetId, f);
                     }
                   }
                 : undefined
