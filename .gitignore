@@ -32,3 +32,4 @@ playwright/.cache
 # Local workspace tools
 .atl/
 start_VSCode.bat
+docs/*
