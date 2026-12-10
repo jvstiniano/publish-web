@@ -1,5 +1,6 @@
 import { IconPin } from '@tabler/icons-react';
 import { useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import type { SmartImagePlacementConfig } from '@/features/maquetacion/components/MaquetacionContentPanel';
 import {
   ELEMENT_LABEL_LABELS,
   PX_PER_MM,
@@ -83,7 +84,11 @@ export interface MaquetacionCanvasProps {
   onSelectNote?: (note: AnnotationRead) => void;
   onSelect: (target: SelectedCanvasTarget) => void;
   onToggleSelectBox?: (frameId: string, additive: boolean) => void;
-  onDropImageOnBox?: (assetId: number, frame: CanvasFrame) => void;
+  onDropImageOnBox?: (
+    assetId: number,
+    frame: CanvasFrame,
+    smartImage?: SmartImagePlacementConfig,
+  ) => void;
   onDropArticleOnBox?: (assetId: number, frame: CanvasFrame) => void;
   onMovePlacementCommit?: (placement: DocumentPlacement, nextRect: RectMm) => void;
   onMoveFrameCommit?: (frame: CanvasFrame, nextRect: RectMm) => void;
@@ -98,6 +103,7 @@ export interface MaquetacionCanvasProps {
     yMm: number,
     slotId?: string,
     assetType?: string,
+    smartImage?: SmartImagePlacementConfig,
   ) => void;
   onDirectSelectDragCommit?: (
     placement: DocumentPlacement,
@@ -589,10 +595,19 @@ export function MaquetacionCanvas({
         const rawAssetId = Number(e.dataTransfer.getData('application/x-mypublish-asset-id'));
         if (!Number.isFinite(rawAssetId) || rawAssetId <= 0) return;
         const assetType = e.dataTransfer.getData('application/x-mypublish-asset-type') || undefined;
+        let smartImage: SmartImagePlacementConfig | undefined;
+        const rawSmart = e.dataTransfer.getData('application/x-mypublish-smart-image');
+        if (rawSmart) {
+          try {
+            smartImage = JSON.parse(rawSmart) as SmartImagePlacementConfig;
+          } catch {
+            smartImage = undefined;
+          }
+        }
         const bounds = stageRef.current.getBoundingClientRect();
         const xMm = roundMm(Math.max(0, (e.clientX - bounds.left) / pxScale));
         const yMm = roundMm(Math.max(0, (e.clientY - bounds.top) / pxScale));
-        onDropAssetOnCanvas(rawAssetId, xMm, yMm, undefined, assetType);
+        onDropAssetOnCanvas(rawAssetId, xMm, yMm, undefined, assetType, smartImage);
       }}
     >
       {/* Template slots (empty placeholders) */}
@@ -951,7 +966,16 @@ export function MaquetacionCanvas({
                     if (assetType === 'image' && onDropImageOnBox) {
                       e.preventDefault();
                       e.stopPropagation();
-                      onDropImageOnBox(rawAssetId, f);
+                      let smartImage: SmartImagePlacementConfig | undefined;
+                      const rawSmart = e.dataTransfer.getData('application/x-mypublish-smart-image');
+                      if (rawSmart) {
+                        try {
+                          smartImage = JSON.parse(rawSmart) as SmartImagePlacementConfig;
+                        } catch {
+                          smartImage = undefined;
+                        }
+                      }
+                      onDropImageOnBox(rawAssetId, f, smartImage);
                     } else if (
                       assetType === 'article' &&
                       onDropArticleOnBox &&

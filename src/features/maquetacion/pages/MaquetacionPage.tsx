@@ -43,6 +43,7 @@ import {
 import {
   MaquetacionContentPanel,
   type PlaceAssetRequest,
+  type SmartImagePlacementConfig,
 } from '@/features/maquetacion/components/MaquetacionContentPanel';
 import { MaquetacionInspectorPanel } from '@/features/maquetacion/components/MaquetacionInspectorPanel';
 import { MaquetacionLinksPanel } from '@/features/maquetacion/components/MaquetacionLinksPanel';
@@ -109,6 +110,7 @@ import {
   deleteCanvasPlacement,
   placeCanvasAsset,
   readCanvas,
+  resetSmartImageText,
   saveCanvas,
   updateCanvasPlacement,
 } from '@/shared/api/generated/sdk.gen';
@@ -614,6 +616,7 @@ export function MaquetacionPage({
         scale_y?: number;
         pinned_major_version?: number | null;
         pinned_minor_version?: number | null;
+        text_override?: string | null;
       },
       fromUndo = false,
     ): Promise<boolean> => {
@@ -873,6 +876,16 @@ export function MaquetacionPage({
             ...(req.articleField ? { article_field: req.articleField } : {}),
             ...(effectiveStyleRole ? { style_role: effectiveStyleRole } : {}),
             ...(effectiveStyleVariant ? { style_variant: effectiveStyleVariant } : {}),
+            ...(req.smartImage && (req.smartImage.caption || req.smartImage.credit)
+              ? {
+                  smart_image: {
+                    caption: req.smartImage.caption,
+                    credit: req.smartImage.credit,
+                    position: req.smartImage.position ?? 'below',
+                    gap_mm: req.smartImage.gap_mm ?? 2,
+                  },
+                }
+              : {}),
           },
           throwOnError: false,
         });
@@ -1327,7 +1340,7 @@ export function MaquetacionPage({
   );
 
   const handleConvertBoxToImage = useCallback(
-    async (assetId: number, box: CanvasFrame) => {
+    async (assetId: number, box: CanvasFrame, smartImage?: SmartImagePlacementConfig) => {
       const activeRes = await reservation.ensureReservation();
       if (!activeRes) return;
       const rev = revisionRef.current;
@@ -1358,6 +1371,16 @@ export function MaquetacionPage({
             pos_top: box.top,
             width: box.width,
             height: box.height,
+            ...(smartImage && (smartImage.caption || smartImage.credit)
+              ? {
+                  smart_image: {
+                    caption: smartImage.caption,
+                    credit: smartImage.credit,
+                    position: smartImage.position ?? 'below',
+                    gap_mm: smartImage.gap_mm ?? 2,
+                  },
+                }
+              : {}),
           },
           throwOnError: false,
         });
@@ -1399,6 +1422,51 @@ export function MaquetacionPage({
       }
     },
     [effectiveDocState, pageId, persistDocument, reloadPageQueries, reservation],
+  );
+
+  const handleResetSmartImageText = useCallback(
+    async (placement: DocumentPlacement) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      const part = placement.article_field === 'image_credit' ? 'credit' : 'caption';
+      setActionError(null);
+      setConflictNotice(null);
+      try {
+        const result = await resetSmartImageText({
+          path: { page_id: pageId, placement_id: placement.id },
+          query: { part },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+          },
+          throwOnError: false,
+        });
+
+        if ('error' in result && result.error !== undefined) {
+          const problem = normalizeProblem(result.error, result.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(false);
+            return;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+
+        await reloadPageQueries();
+        setLiveStatusMessage('Texto restaurado desde metadatos de la imagen');
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        if (problem.status === 409) {
+          handleConcurrencyConflict(false);
+        } else {
+          setActionError(problem.detail ?? problem.title);
+        }
+      }
+    },
+    [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
   );
 
   // Frame update / move / delete
@@ -2255,7 +2323,9 @@ export function MaquetacionPage({
             }}
             onSelect={handleSelectTarget}
             onToggleSelectBox={handleToggleSelectBox}
-            onDropImageOnBox={(assetId, frame) => void handleConvertBoxToImage(assetId, frame)}
+            onDropImageOnBox={(assetId, frame, smartImage) =>
+              void handleConvertBoxToImage(assetId, frame, smartImage)
+            }
             onDropArticleOnBox={(assetId, frame) => void handleConvertBoxToArticle(assetId, frame)}
             onMovePlacementCommit={(p, rect) => void handleMovePlacementCommit(p, rect)}
             onDirectSelectDragCommit={(p, dxMm, dyMm) =>
@@ -2270,13 +2340,14 @@ export function MaquetacionPage({
                 scale_y: scaleY,
               })
             }
-            onDropAssetOnCanvas={(assetId, xMm, yMm, slotId, assetType) =>
+            onDropAssetOnCanvas={(assetId, xMm, yMm, slotId, assetType, smartImage) =>
               void handlePlaceAsset({
                 assetId,
                 assetType,
                 leftMm: xMm,
                 topMm: yMm,
                 slotId: slotId ?? null,
+                smartImage,
               })
             }
             onMoveFrameCommit={(frame, rect) =>
@@ -2354,6 +2425,7 @@ export function MaquetacionPage({
                 brandStyles={brandStylesQuery.data ?? []}
                 onUpdatePlacementGeometry={(p, rect) => void handleMovePlacementCommit(p, rect)}
                 onUpdatePlacementProps={(p, patch) => void persistPlacementPatch(p, patch)}
+                onResetSmartImageText={(p) => void handleResetSmartImageText(p)}
                 onDeletePlacement={(p) => void handleDeletePlacement(p)}
                 onUpdateFrame={handleUpdateFrame}
                 onDeleteFrame={handleDeleteFrame}
@@ -2427,7 +2499,9 @@ export function MaquetacionPage({
                 selectedBoxFrame={selectedBoxFrames.length === 1 ? selectedBoxFrames[0] : null}
                 isPlacing={isPlacingAsset}
                 onPlaceAsset={(req) => void handlePlaceAsset(req)}
-                onPlaceImageInBox={(assetId, frame) => void handleConvertBoxToImage(assetId, frame)}
+                onPlaceImageInBox={(assetId, frame, smartImage) =>
+                  void handleConvertBoxToImage(assetId, frame, smartImage)
+                }
                 onPlaceArticleInBox={(assetId, frame) => void handleConvertBoxToArticle(assetId, frame)}
               />
             )}

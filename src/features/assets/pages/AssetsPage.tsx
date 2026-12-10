@@ -84,6 +84,8 @@ const editAssetSchema = z.object({
   name: z.string().min(1, 'Campo obligatorio'),
   slugline: z.string().optional(),
   section_id: z.string().nullable().optional(),
+  caption: z.string().optional(),
+  credit: z.string().optional(),
 });
 
 type EditAssetFormValues = z.infer<typeof editAssetSchema>;
@@ -234,11 +236,15 @@ export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPagePr
             name: detail.name,
             slugline: detail.slugline,
             section_id: detail.section_id ? String(detail.section_id) : null,
+            caption: detail.caption ?? '',
+            credit: detail.credit ?? '',
           }
         : {
             name: '',
             slugline: '',
             section_id: null,
+            caption: '',
+            credit: '',
           },
     [detail],
   );
@@ -249,6 +255,8 @@ export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPagePr
       name: '',
       slugline: '',
       section_id: null,
+      caption: '',
+      credit: '',
     },
     values: editFormValues,
   });
@@ -380,6 +388,12 @@ export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPagePr
         section_id: values.section_id ? Number(values.section_id) : null,
         content_blocks: draftBlocks,
         metadata: draftMetadata,
+        ...(detail.asset_type === 'image'
+          ? {
+              caption: values.caption?.trim() || null,
+              credit: values.credit?.trim() || null,
+            }
+          : {}),
       },
     });
   });
@@ -778,6 +792,28 @@ export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPagePr
                         )}
                       />
                     </Grid.Col>
+                    {detail.asset_type === 'image' ? (
+                      <>
+                        <Grid.Col span={{ base: 12, sm: 7 }}>
+                          <TextInput
+                            label="Epígrafe"
+                            readOnly={!effectiveCanEdit}
+                            data-testid="asset-caption-input"
+                            {...editForm.register('caption')}
+                            error={editForm.formState.errors.caption?.message}
+                          />
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 12, sm: 5 }}>
+                          <TextInput
+                            label="Crédito"
+                            readOnly={!effectiveCanEdit}
+                            data-testid="asset-credit-input"
+                            {...editForm.register('credit')}
+                            error={editForm.formState.errors.credit?.message}
+                          />
+                        </Grid.Col>
+                      </>
+                    ) : null}
                   </Grid>
                   </Stack>
                 </form>

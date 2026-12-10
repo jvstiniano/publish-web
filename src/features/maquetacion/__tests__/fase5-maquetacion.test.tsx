@@ -12,6 +12,7 @@ import type {
   CanvasRead,
   DocumentPlacement,
   PageDocumentRead,
+  PlacementRead,
   ReservationRead,
   StateRead,
   StyleRead,
@@ -321,6 +322,7 @@ function registerBaseHandlers(doc: PageDocumentRead) {
         jumps: [],
       }),
     ),
+    http.get(`${API_BASE}/assets/:assetId/renditions`, () => HttpResponse.json([])),
     http.post(`${API_BASE}/compose/preview`, () => new HttpResponse(null, { status: 204 })),
     http.post(`${API_BASE}/compose/fit`, () =>
       HttpResponse.json({
@@ -454,5 +456,152 @@ describe('Fase 5 — Maquetación (API-11, API-8, API-9)', () => {
 
     expect(assetGetCalls).toBe(0);
     expect(lockGetCalls).toBe(0);
+  });
+
+  it('5.1 (API-8): places image with smart_image options, reloads document for caption/credit boxes, edits text_override and resets from metadata', async () => {
+    const initialDoc = makeDoc();
+    let currentDoc = initialDoc;
+    let placeBody: Record<string, unknown> | null = null;
+    let patchBody: Record<string, unknown> | null = null;
+    let resetQueryPart: string | null = null;
+
+    const imageDocPlacement = makePlacement({
+      id: 801,
+      placed_asset_id: 15,
+      placement_type: 'image_frame',
+      element_guid: 'img-801',
+      article_field: null,
+      style_role: null,
+      placed_asset_name: 'Foto portada',
+      placed_asset_type: 'image',
+      placed_asset_state_id: 11,
+    });
+    const imagePlacement: PlacementRead = imageDocPlacement;
+
+    const captionPlacement = makePlacement({
+      id: 802,
+      placed_asset_id: 15,
+      placement_type: 'article_frame',
+      element_guid: 'img-801:caption',
+      pos_top: 102,
+      height: 10,
+      article_field: 'image_caption',
+      style_role: 'caption',
+      linked_image_placement_id: 801,
+      text_override: null,
+      placed_asset_name: 'Foto portada',
+      placed_asset_type: 'image',
+      placed_asset_state_id: 11,
+    });
+
+    const creditPlacement = makePlacement({
+      id: 803,
+      placed_asset_id: 15,
+      placement_type: 'article_frame',
+      element_guid: 'img-801:credit',
+      pos_top: 114,
+      height: 5,
+      article_field: 'image_credit',
+      style_role: 'credit',
+      linked_image_placement_id: 801,
+      text_override: null,
+      placed_asset_name: 'Foto portada',
+      placed_asset_type: 'image',
+      placed_asset_state_id: 11,
+    });
+
+    registerBaseHandlers(initialDoc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () => HttpResponse.json(currentDoc)),
+      http.get(`${API_BASE}/assets`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 15,
+              name: 'Foto portada',
+              asset_type: 'image',
+              state_id: 11,
+            },
+          ],
+          total: 1,
+          limit: 50,
+          offset: 0,
+        }),
+      ),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        placeBody = (await request.json()) as Record<string, unknown>;
+        currentDoc = makeDoc({
+          placements: [imageDocPlacement, captionPlacement, creditPlacement],
+        });
+        return HttpResponse.json(imagePlacement, { status: 201 });
+      }),
+      http.patch(
+        `${API_BASE}/issue-pages/42/layout/canvas/placements/802`,
+        async ({ request }) => {
+          patchBody = (await request.json()) as Record<string, unknown>;
+          const updated: DocumentPlacement = {
+            ...captionPlacement,
+            text_override: (patchBody.text_override as string | null) ?? null,
+            updated_at: '2026-12-01T10:05:00Z',
+          };
+          currentDoc = makeDoc({
+            placements: [imageDocPlacement, updated, creditPlacement],
+          });
+          return HttpResponse.json(updated);
+        },
+      ),
+      http.post(
+        `${API_BASE}/issue-pages/42/layout/canvas/placements/802/smart-image/reset`,
+        ({ request }) => {
+          resetQueryPart = new URL(request.url).searchParams.get('part');
+          const restored: DocumentPlacement = {
+            ...captionPlacement,
+            text_override: null,
+            updated_at: '2026-12-01T10:06:00Z',
+          };
+          currentDoc = makeDoc({
+            placements: [imageDocPlacement, restored, creditPlacement],
+          });
+          return HttpResponse.json(restored);
+        },
+      ),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Contenido' }));
+    const captionToggle = await screen.findByTestId('mq-smart-image-caption');
+    const creditToggle = screen.getByTestId('mq-smart-image-credit');
+    fireEvent.click(captionToggle);
+    fireEvent.click(creditToggle);
+
+    fireEvent.click(screen.getByTestId('mq-place-asset-15'));
+
+    await waitFor(() => expect(placeBody).not.toBeNull());
+    expect(placeBody).toMatchObject({
+      asset_id: 15,
+      smart_image: { caption: true, credit: true, position: 'below', gap_mm: 2 },
+    });
+
+    await screen.findByTestId('mq-placement-802');
+    expect(screen.getByTestId('mq-placement-803')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Inspector' }));
+    fireEvent.click(screen.getByTestId('mq-placement-802'));
+
+    const overrideInput = await screen.findByTestId('mq-smart-image-text-override');
+    fireEvent.change(overrideInput, { target: { value: 'Epígrafe editado en página' } });
+    fireEvent.blur(overrideInput);
+
+    await waitFor(() =>
+      expect(patchBody).toMatchObject({ text_override: 'Epígrafe editado en página' }),
+    );
+
+    const resetBtn = await screen.findByTestId('mq-smart-image-reset-btn');
+    fireEvent.click(resetBtn);
+
+    await waitFor(() => expect(resetQueryPart).toBe('caption'));
   });
 });

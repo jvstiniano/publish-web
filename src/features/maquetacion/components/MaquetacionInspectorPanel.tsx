@@ -11,7 +11,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import type { KeyboardEvent } from 'react';
-import { IconExternalLink, IconLink, IconLock, IconTrash } from '@tabler/icons-react';
+import { IconExternalLink, IconLink, IconLock, IconRefresh, IconTrash } from '@tabler/icons-react';
 import {
   ARTICLE_FIELD_LABELS,
   ARTICLE_FIELD_OPTIONS,
@@ -53,8 +53,10 @@ export interface MaquetacionInspectorPanelProps {
       content_dy?: number;
       scale_x?: number;
       scale_y?: number;
+      text_override?: string | null;
     },
   ) => void;
+  onResetSmartImageText?: (placement: DocumentPlacement) => void;
   onDeletePlacement: (placement: DocumentPlacement) => void;
   onUpdateFrame: (frame: CanvasFrame) => void;
   onDeleteFrame: (frameId: string) => void;
@@ -86,6 +88,7 @@ export function MaquetacionInspectorPanel({
   brandStyles = [],
   onUpdatePlacementGeometry,
   onUpdatePlacementProps,
+  onResetSmartImageText,
   onDeletePlacement,
   onUpdateFrame,
   onDeleteFrame,
@@ -98,7 +101,12 @@ export function MaquetacionInspectorPanel({
   if (selectedPlacement) {
     const isAd = selectedPlacement.placement_type === 'ad_slot' || Boolean(selectedPlacement.ad_booking_id);
     const isImage = selectedPlacement.placement_type === 'image_frame';
-    const isArticle = selectedPlacement.placement_type === 'article_frame';
+    const isSmartImageText =
+      selectedPlacement.article_field === 'image_caption' ||
+      selectedPlacement.article_field === 'image_credit';
+    const isJumpLine = selectedPlacement.article_field === 'jump_line';
+    const isArticle =
+      selectedPlacement.placement_type === 'article_frame' && !isSmartImageText && !isJumpLine;
     const placementChain = chains.find((c) => c.includes(selectedPlacement.id));
     const displayAssetName =
       selectedPlacement.placed_asset_id != null
@@ -241,6 +249,47 @@ export function MaquetacionInspectorPanel({
             }}
           />
         </Group>
+
+        {isSmartImageText && !isAd && (
+          <>
+            <Divider
+              label={
+                selectedPlacement.article_field === 'image_caption'
+                  ? 'Epígrafe de imagen'
+                  : 'Crédito de imagen'
+              }
+              labelPosition="left"
+            />
+            <TextInput
+              key={`smart-img-text-${selectedPlacement.id}-${selectedPlacement.updated_at}-${selectedPlacement.text_override ?? ''}`}
+              label="Texto en página (opcional)"
+              size="xs"
+              placeholder="Usa metadatos de la imagen"
+              defaultValue={selectedPlacement.text_override ?? ''}
+              readOnly={!canEdit}
+              onKeyDown={blurOnEnter}
+              onBlur={(e) => {
+                const raw = e.currentTarget.value.trim();
+                const next = raw.length > 0 ? raw : null;
+                if (next !== (selectedPlacement.text_override ?? null)) {
+                  onUpdatePlacementProps(selectedPlacement, { text_override: next });
+                }
+              }}
+              data-testid="mq-smart-image-text-override"
+            />
+            {canEdit && onResetSmartImageText && (
+              <Button
+                size="xs"
+                variant="light"
+                leftSection={<IconRefresh size={14} />}
+                onClick={() => onResetSmartImageText(selectedPlacement)}
+                data-testid="mq-smart-image-reset-btn"
+              >
+                Restaurar desde metadatos de imagen
+              </Button>
+            )}
+          </>
+        )}
 
         {isArticle && !isAd && (
           <>

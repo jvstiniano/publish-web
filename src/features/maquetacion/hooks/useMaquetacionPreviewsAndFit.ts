@@ -117,7 +117,7 @@ export function useMaquetacionPreviewsAndFit(
       placements
         .map(
           (p) =>
-            `${p.id}:${p.placement_type}:${p.placed_asset_id ?? 0}:${p.updated_at}:${p.width}x${p.height}:${p.article_field ?? ''}:${p.style_role ?? ''}:${refreshTickByAsset[p.placed_asset_id ?? 0] ?? 0}`,
+            `${p.id}:${p.placement_type}:${p.placed_asset_id ?? 0}:${p.updated_at}:${p.width}x${p.height}:${p.article_field ?? ''}:${p.style_role ?? ''}:${p.style_variant ?? ''}:${p.text_override ?? ''}:${p.smart_role ?? ''}:${refreshTickByAsset[p.placed_asset_id ?? 0] ?? 0}`,
         )
         .join('|'),
     [placements, refreshTickByAsset],
@@ -135,7 +135,15 @@ export function useMaquetacionPreviewsAndFit(
     const articleAssetIds = Array.from(
       new Set(
         currentPlacements
-          .filter((p) => p.placement_type === 'article_frame' && p.placed_asset_id != null)
+          .filter(
+            (p) =>
+              p.placement_type === 'article_frame' &&
+              p.placed_asset_id != null &&
+              p.placed_asset_type !== 'image' &&
+              p.article_field !== 'image_caption' &&
+              p.article_field !== 'image_credit' &&
+              p.article_field !== 'jump_line',
+          )
           .map((p) => p.placed_asset_id as number),
       ),
     );

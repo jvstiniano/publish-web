@@ -2,6 +2,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Divider,
   Group,
   Loader,
@@ -31,6 +32,13 @@ import {
   readContentOptions,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 
+export interface SmartImagePlacementConfig {
+  caption: boolean;
+  credit: boolean;
+  position?: 'below' | 'above';
+  gap_mm?: number;
+}
+
 export interface PlaceAssetRequest {
   assetId: number;
   assetType?: string | null;
@@ -41,6 +49,7 @@ export interface PlaceAssetRequest {
   topMm?: number;
   widthMm?: number;
   heightMm?: number;
+  smartImage?: SmartImagePlacementConfig;
 }
 
 const ARTICLE_PLACEMENT_FIELDS = [
@@ -62,7 +71,11 @@ export interface MaquetacionContentPanelProps {
   selectedBoxFrame?: CanvasFrame | null;
   isPlacing: boolean;
   onPlaceAsset: (req: PlaceAssetRequest) => void;
-  onPlaceImageInBox?: (assetId: number, frame: CanvasFrame) => void;
+  onPlaceImageInBox?: (
+    assetId: number,
+    frame: CanvasFrame,
+    smartImage?: SmartImagePlacementConfig,
+  ) => void;
   onPlaceArticleInBox?: (assetId: number, frame: CanvasFrame) => void;
 }
 
@@ -86,6 +99,13 @@ export function MaquetacionContentPanel({
 }: MaquetacionContentPanelProps) {
   const [search, setSearch] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [smartCaption, setSmartCaption] = useState(false);
+  const [smartCredit, setSmartCredit] = useState(false);
+
+  const activeSmartImage: SmartImagePlacementConfig | undefined =
+    smartCaption || smartCredit
+      ? { caption: smartCaption, credit: smartCredit, position: 'below', gap_mm: 2 }
+      : undefined;
 
   const contentQuery = useQuery({
     ...readContentOptions({ path: { page_id: pageId } }),
@@ -179,6 +199,23 @@ export function MaquetacionContentPanel({
 
       <Divider label="Artículos e imágenes" labelPosition="left" />
 
+      <Group gap="sm" wrap="wrap">
+        <Checkbox
+          size="xs"
+          label="Generar epígrafe"
+          checked={smartCaption}
+          onChange={(e) => setSmartCaption(e.currentTarget.checked)}
+          data-testid="mq-smart-image-caption"
+        />
+        <Checkbox
+          size="xs"
+          label="Generar crédito"
+          checked={smartCredit}
+          onChange={(e) => setSmartCredit(e.currentTarget.checked)}
+          data-testid="mq-smart-image-credit"
+        />
+      </Group>
+
       {assetsQuery.isLoading ? (
         <Loader size="xs" color="conecta" />
       ) : assets.length === 0 ? (
@@ -229,7 +266,7 @@ export function MaquetacionContentPanel({
               loading={isPlacing}
               onClick={() => {
                 if (canPlaceImageInSelectedBox && selectedBoxFrame) {
-                  onPlaceImageInBox(asset.id, selectedBoxFrame);
+                  onPlaceImageInBox(asset.id, selectedBoxFrame, activeSmartImage);
                   return;
                 }
                 if (canPlaceArticleInSelectedBox && selectedBoxFrame) {
@@ -240,6 +277,7 @@ export function MaquetacionContentPanel({
                   assetId: asset.id,
                   assetType: asset.asset_type,
                   slotId: selectedSlotId,
+                  smartImage: !isArticle ? activeSmartImage : undefined,
                 });
               }}
               data-testid={`mq-place-asset-${asset.id}`}
@@ -319,6 +357,12 @@ export function MaquetacionContentPanel({
               onDragStart={(e) => {
                 e.dataTransfer.setData('application/x-mypublish-asset-id', String(asset.id));
                 e.dataTransfer.setData('application/x-mypublish-asset-type', asset.asset_type);
+                if (!isArticle && activeSmartImage) {
+                  e.dataTransfer.setData(
+                    'application/x-mypublish-smart-image',
+                    JSON.stringify(activeSmartImage),
+                  );
+                }
                 e.dataTransfer.effectAllowed = 'copy';
               }}
               data-testid={`mq-content-asset-${asset.id}`}

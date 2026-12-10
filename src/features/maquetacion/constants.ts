@@ -59,6 +59,9 @@ export const ARTICLE_FIELD_LABELS: Record<string, string> = {
   body: 'Cuerpo',
   captions: 'Epígrafes',
   highlights: 'Destacados',
+  image_caption: 'Epígrafe',
+  image_credit: 'Crédito',
+  jump_line: 'Cintillo de salto',
 };
 
 export const ELEMENT_LABEL_LABELS: Record<string, string> = {
