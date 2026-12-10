@@ -516,6 +516,14 @@ export type AssetCreate = {
      * External Document Id
      */
     external_document_id?: string | null;
+    /**
+     * Caption
+     */
+    caption?: string | null;
+    /**
+     * Credit
+     */
+    credit?: string | null;
 };
 
 /**
@@ -672,6 +680,14 @@ export type AssetDetail = {
     metadata: {
         [key: string]: unknown;
     };
+    /**
+     * Caption
+     */
+    caption?: string | null;
+    /**
+     * Credit
+     */
+    credit?: string | null;
     lock?: LockRead | null;
 };
 
@@ -827,6 +843,14 @@ export type AssetRead = {
     metadata: {
         [key: string]: unknown;
     };
+    /**
+     * Caption
+     */
+    caption?: string | null;
+    /**
+     * Credit
+     */
+    credit?: string | null;
 };
 
 /**
@@ -972,7 +996,8 @@ export type AssetSummary = {
 /**
  * AssetUpdate
  *
- * A save. `content_blocks` and `metadata` replace the whole object.
+ * A save. `content_blocks` and `metadata` replace the whole object; `caption` and `credit`
+ * accept `null` to clear them.
  */
 export type AssetUpdate = {
     /**
@@ -1007,6 +1032,34 @@ export type AssetUpdate = {
      * External Document Id
      */
     external_document_id?: string | null;
+    /**
+     * Caption
+     */
+    caption?: string | null;
+    /**
+     * Credit
+     */
+    credit?: string | null;
+};
+
+/**
+ * AssetUsage
+ *
+ * Where the asset is used (API-10): its pages, by issue and page order, and its dossiers.
+ */
+export type AssetUsage = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Pages
+     */
+    pages: Array<UsagePage>;
+    /**
+     * Dossiers
+     */
+    dossiers: Array<UsageDossier>;
 };
 
 /**
@@ -1977,6 +2030,12 @@ export type CanvasFrameUpdate = {
     style_overrides?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Text Override
+     *
+     * Caption or credit boxes only: local text shown instead of the image's own; null (or the smart-image reset) shows the image's text again. On a jump line, the template of its smart_role, or its literal text once converted to static.
+     */
+    text_override?: string | null;
 };
 
 /**
@@ -2063,6 +2122,16 @@ export type CanvasPlaceAsset = {
      * Fill this canvas v1 slot: the placement takes the slot's geometry and composition, and the slot leaves the draft (its revision changes).
      */
     slot_id?: string | null;
+    /**
+     * Images only: also create caption/credit boxes (article_field image_caption/image_credit) linked to the image frame. The response is the image frame; reload the page document for the boxes.
+     */
+    smart_image?: SmartImage | null;
+    /**
+     * Smart Role
+     *
+     * Articles only (Smart Jump): place a jump line (article_field jump_line) showing 'Continúa en pág. {jump.to_page}' (jump_to) or 'Viene de pág. {jump.from_page}' (jump_from) with the current folios of the article's jump leaving or reaching this page; text_override replaces the template.
+     */
+    smart_role?: 'jump_to' | 'jump_from' | null;
 };
 
 /**
@@ -2990,6 +3059,38 @@ export type DocumentPlacement = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Text Override
+     */
+    text_override?: string | null;
+    /**
+     * Linked Image Placement Id
+     */
+    linked_image_placement_id?: number | null;
+    /**
+     * Smart Role
+     */
+    smart_role?: 'jump_to' | 'jump_from' | null;
+    /**
+     * Placed Asset Name
+     */
+    placed_asset_name?: string | null;
+    /**
+     * Placed Asset Type
+     */
+    placed_asset_type?: string | null;
+    /**
+     * Placed Asset State Id
+     */
+    placed_asset_state_id?: number | null;
+    /**
+     * Placed Asset Locked By User Id
+     */
+    placed_asset_locked_by_user_id?: number | null;
+    /**
+     * Placed Asset Locked By Name
+     */
+    placed_asset_locked_by_name?: string | null;
     content_version: ContentVersion | null;
 };
 
@@ -3342,6 +3443,40 @@ export type FitFrame = {
 };
 
 /**
+ * FitJumpChain
+ *
+ * One chain of jumps (API-9): its frames in reading order with the pages they are on.
+ */
+export type FitJumpChain = {
+    /**
+     * Article Field
+     */
+    article_field: string | null;
+    /**
+     * Jump Ids
+     */
+    jump_ids: Array<number>;
+    /**
+     * Placement Ids
+     */
+    placement_ids: Array<number>;
+    /**
+     * Issue Page Ids
+     */
+    issue_page_ids: Array<number>;
+    /**
+     * Page Numbers
+     */
+    page_numbers: Array<string>;
+    /**
+     * Overset Lines
+     *
+     * Engine only: lines of the field no frame holds when the chain ends at the field's last frame, 0 when later frames continue it; null when estimated.
+     */
+    overset_lines: number | null;
+};
+
+/**
  * FitRead
  *
  * The text of an asset against the capacity its frames give it. `char_capacity`,
@@ -3398,6 +3533,12 @@ export type FitRead = {
      * Engine only: lines used minus lines available.
      */
     delta_lines?: number | null;
+    /**
+     * Jumps
+     *
+     * Smart Jump chains of the asset across pages, each in reading order.
+     */
+    jumps?: Array<FitJumpChain>;
 };
 
 /**
@@ -4198,6 +4339,62 @@ export type IssueUpdate = {
 export type JsonValue = unknown;
 
 /**
+ * JumpCreate
+ *
+ * Continue the `from` article frame in the `to` one (API-9).
+ */
+export type JumpCreate = {
+    /**
+     * From Placement Id
+     */
+    from_placement_id: number;
+    /**
+     * To Placement Id
+     */
+    to_placement_id: number;
+};
+
+/**
+ * JumpRead
+ *
+ * A jump with the pages its frames are on now; the folios follow the flatplan.
+ */
+export type JumpRead = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * From Placement Id
+     */
+    from_placement_id: number;
+    /**
+     * To Placement Id
+     */
+    to_placement_id: number;
+    /**
+     * From Issue Page Id
+     */
+    from_issue_page_id: number;
+    /**
+     * To Issue Page Id
+     */
+    to_issue_page_id: number;
+    /**
+     * From Page Number
+     */
+    from_page_number: string;
+    /**
+     * To Page Number
+     */
+    to_page_number: string;
+};
+
+/**
  * LayoutTemplateCreate
  */
 export type LayoutTemplateCreate = {
@@ -4378,6 +4575,26 @@ export type LinkedAssetRead = {
      */
     minor_version: number;
     fit: TextFitRead | null;
+    /**
+     * Placed Asset Name
+     */
+    placed_asset_name?: string | null;
+    /**
+     * Placed Asset Type
+     */
+    placed_asset_type?: string | null;
+    /**
+     * Placed Asset State Id
+     */
+    placed_asset_state_id?: number | null;
+    /**
+     * Placed Asset Locked By User Id
+     */
+    placed_asset_locked_by_user_id?: number | null;
+    /**
+     * Placed Asset Locked By Name
+     */
+    placed_asset_locked_by_name?: string | null;
 };
 
 /**
@@ -5413,6 +5630,38 @@ export type PlacementRead = {
      * Updated At
      */
     updated_at: string;
+    /**
+     * Text Override
+     */
+    text_override?: string | null;
+    /**
+     * Linked Image Placement Id
+     */
+    linked_image_placement_id?: number | null;
+    /**
+     * Smart Role
+     */
+    smart_role?: 'jump_to' | 'jump_from' | null;
+    /**
+     * Placed Asset Name
+     */
+    placed_asset_name?: string | null;
+    /**
+     * Placed Asset Type
+     */
+    placed_asset_type?: string | null;
+    /**
+     * Placed Asset State Id
+     */
+    placed_asset_state_id?: number | null;
+    /**
+     * Placed Asset Locked By User Id
+     */
+    placed_asset_locked_by_user_id?: number | null;
+    /**
+     * Placed Asset Locked By Name
+     */
+    placed_asset_locked_by_name?: string | null;
 };
 
 /**
@@ -6112,6 +6361,30 @@ export type SectionUpdate = {
 export type SeparationInk = 'c' | 'm' | 'y' | 'k';
 
 /**
+ * SmartImage
+ *
+ * Also create the image's caption and/or credit boxes, linked to its image frame.
+ */
+export type SmartImage = {
+    /**
+     * Caption
+     */
+    caption?: boolean;
+    /**
+     * Credit
+     */
+    credit?: boolean;
+    /**
+     * Position
+     */
+    position?: 'below' | 'above';
+    /**
+     * Gap Mm
+     */
+    gap_mm?: number;
+};
+
+/**
  * StateChange
  *
  * Move an asset to another state. Without `state_id` (omitted or null) the asset goes to the
@@ -6803,6 +7076,64 @@ export type TrashItem = {
      * Has Permanent Version
      */
     has_permanent_version: boolean;
+};
+
+/**
+ * UsageDossier
+ */
+export type UsageDossier = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * UsagePage
+ *
+ * A page that holds the asset, with the asset's boxes on it.
+ */
+export type UsagePage = {
+    /**
+     * Issue Id
+     */
+    issue_id: number;
+    /**
+     * Issue Page Id
+     */
+    issue_page_id: number;
+    /**
+     * Page Number
+     */
+    page_number: string;
+    /**
+     * Page State Id
+     */
+    page_state_id: number | null;
+    /**
+     * Placements
+     */
+    placements: Array<UsagePlacement>;
+};
+
+/**
+ * UsagePlacement
+ *
+ * One box of the asset on a page.
+ */
+export type UsagePlacement = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Article Field
+     */
+    article_field: string | null;
 };
 
 /**
@@ -11910,6 +12241,102 @@ export type UpdatePlacementResponses = {
 
 export type UpdatePlacementResponse = UpdatePlacementResponses[keyof UpdatePlacementResponses];
 
+export type CreateJumpData = {
+    body: JumpCreate;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/jumps';
+};
+
+export type CreateJumpErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type CreateJumpError = CreateJumpErrors[keyof CreateJumpErrors];
+
+export type CreateJumpResponses = {
+    /**
+     * Successful Response
+     */
+    201: JumpRead;
+};
+
+export type CreateJumpResponse = CreateJumpResponses[keyof CreateJumpResponses];
+
+export type DeleteJumpData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+        /**
+         * Jump Id
+         */
+        jump_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/jumps/{jump_id}';
+};
+
+export type DeleteJumpErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type DeleteJumpError = DeleteJumpErrors[keyof DeleteJumpErrors];
+
+export type DeleteJumpResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteJumpResponse = DeleteJumpResponses[keyof DeleteJumpResponses];
+
 export type ReadAssetFitData = {
     body?: never;
     path: {
@@ -11951,6 +12378,94 @@ export type ReadAssetFitResponses = {
 };
 
 export type ReadAssetFitResponse = ReadAssetFitResponses[keyof ReadAssetFitResponses];
+
+export type ReadAssetUsageData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/usage';
+};
+
+export type ReadAssetUsageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReadAssetUsageError = ReadAssetUsageErrors[keyof ReadAssetUsageErrors];
+
+export type ReadAssetUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: AssetUsage;
+};
+
+export type ReadAssetUsageResponse = ReadAssetUsageResponses[keyof ReadAssetUsageResponses];
+
+export type ReflowJumpsData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/assets/{asset_id}/jumps/reflow';
+};
+
+export type ReflowJumpsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Validation Error
+     */
+    422: Problem;
+};
+
+export type ReflowJumpsError = ReflowJumpsErrors[keyof ReflowJumpsErrors];
+
+export type ReflowJumpsResponses = {
+    /**
+     * Successful Response
+     */
+    200: FitRead;
+};
+
+export type ReflowJumpsResponse = ReflowJumpsResponses[keyof ReflowJumpsResponses];
 
 export type ComposeFitData = {
     body: ComposeFitRequest;
@@ -12468,6 +12983,111 @@ export type UpdateCanvasPlacementResponses = {
 };
 
 export type UpdateCanvasPlacementResponse = UpdateCanvasPlacementResponses[keyof UpdateCanvasPlacementResponses];
+
+export type ResetSmartImageTextData = {
+    body: CanvasEdit;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: {
+        /**
+         * Part
+         */
+        part?: 'caption' | 'credit' | null;
+    };
+    url: '/issue-pages/{page_id}/layout/canvas/placements/{placement_id}/smart-image/reset';
+};
+
+export type ResetSmartImageTextErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ResetSmartImageTextError = ResetSmartImageTextErrors[keyof ResetSmartImageTextErrors];
+
+export type ResetSmartImageTextResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlacementRead;
+};
+
+export type ResetSmartImageTextResponse = ResetSmartImageTextResponses[keyof ResetSmartImageTextResponses];
+
+export type ConvertJumpLineToStaticData = {
+    body: CanvasEdit;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+        /**
+         * Placement Id
+         */
+        placement_id: number;
+    };
+    query?: never;
+    url: '/issue-pages/{page_id}/layout/canvas/placements/{placement_id}/convert-static';
+};
+
+export type ConvertJumpLineToStaticErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Problem;
+    /**
+     * Forbidden
+     */
+    403: Problem;
+    /**
+     * Not Found
+     */
+    404: Problem;
+    /**
+     * Conflict
+     */
+    409: Problem;
+    /**
+     * Unprocessable Content
+     */
+    422: Problem;
+};
+
+export type ConvertJumpLineToStaticError = ConvertJumpLineToStaticErrors[keyof ConvertJumpLineToStaticErrors];
+
+export type ConvertJumpLineToStaticResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlacementRead;
+};
+
+export type ConvertJumpLineToStaticResponse = ConvertJumpLineToStaticResponses[keyof ConvertJumpLineToStaticResponses];
 
 export type ReserveCanvasData = {
     body?: never;
