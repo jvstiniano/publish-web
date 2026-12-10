@@ -971,6 +971,11 @@ describe('Fase 4 — T3: Panel Elementos enriquecido (4.5) y Notas adhesivas (4.
           geometry_snapshot: {},
           updated_at: '2026-12-01T10:00:00Z',
           content_version: null,
+          placed_asset_name: 'Nota de política',
+          placed_asset_type: 'article',
+          placed_asset_state_id: 10,
+          placed_asset_locked_by_user_id: 2,
+          placed_asset_locked_by_name: 'Ana Redactora',
         },
       ],
     });
@@ -988,19 +993,13 @@ describe('Fase 4 — T3: Panel Elementos enriquecido (4.5) y Notas adhesivas (4.
             major_version: 2,
             minor_version: 1,
             fit: null,
+            placed_asset_name: 'Nota de política',
+            placed_asset_type: 'article',
+            placed_asset_state_id: 10,
+            placed_asset_locked_by_user_id: 2,
+            placed_asset_locked_by_name: 'Ana Redactora',
           },
         ]),
-      ),
-      http.get(`${API_BASE}/assets/8/lock`, () =>
-        HttpResponse.json({
-          asset_id: 8,
-          user_id: 2,
-          full_name: 'Ana Redactora',
-          lock_mode: 'edit',
-          app_name: 'redaccion',
-          locked_at: '2026-12-07T10:00:00Z',
-          expires_at: '2026-12-07T10:30:00Z',
-        }),
       ),
       http.post(`${API_BASE}/compose/preview`, () => {
         composeCalls += 1;

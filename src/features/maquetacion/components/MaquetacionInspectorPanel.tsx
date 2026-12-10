@@ -11,7 +11,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import type { KeyboardEvent } from 'react';
-import { IconExternalLink, IconLink, IconTrash } from '@tabler/icons-react';
+import { IconExternalLink, IconLink, IconLock, IconTrash } from '@tabler/icons-react';
 import {
   ARTICLE_FIELD_LABELS,
   ARTICLE_FIELD_OPTIONS,
@@ -101,9 +101,12 @@ export function MaquetacionInspectorPanel({
     const isArticle = selectedPlacement.placement_type === 'article_frame';
     const placementChain = chains.find((c) => c.includes(selectedPlacement.id));
     const displayAssetName =
-      selectedPlacementAssetName ||
-      selectedPlacement.element_name ||
-      (selectedPlacement.placed_asset_id ? `Activo #${selectedPlacement.placed_asset_id}` : null);
+      selectedPlacement.placed_asset_id != null
+        ? (selectedPlacement.placed_asset_name ?? selectedPlacementAssetName ?? 'Activo sin acceso')
+        : (selectedPlacementAssetName ?? selectedPlacement.element_name ?? null);
+    const lockedByName = selectedPlacement.placed_asset_locked_by_name ?? null;
+    const isAssetLocked =
+      lockedByName != null || selectedPlacement.placed_asset_locked_by_user_id != null;
 
     return (
       <Stack gap="xs" data-testid="mq-placement-inspector">
@@ -139,6 +142,18 @@ export function MaquetacionInspectorPanel({
               </Badge>
             )}
           </Group>
+        )}
+
+        {isAssetLocked && (
+          <Badge
+            size="xs"
+            variant="light"
+            color="sol"
+            leftSection={<IconLock size={11} aria-hidden="true" />}
+            data-testid="mq-placement-lock-badge"
+          >
+            Bloqueado por {lockedByName || 'otro usuario'}
+          </Badge>
         )}
 
         {isAd && (

@@ -1,14 +1,10 @@
 import { Badge, Button, Card, Group, Loader, Stack, Text } from '@mantine/core';
 import { IconAlertTriangle, IconExternalLink, IconLock, IconRefresh } from '@tabler/icons-react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { ARTICLE_FIELD_LABELS } from '@/features/maquetacion/constants';
-import type { ComposeFitRead, DocumentPlacement, LockRead } from '@/shared/api/generated';
-import {
-  readAssetOptions,
-  readCanvasLinkedAssetsOptions,
-  readLockOptions,
-} from '@/shared/api/generated/@tanstack/react-query.gen';
+import type { ComposeFitRead, DocumentPlacement } from '@/shared/api/generated';
+import { readCanvasLinkedAssetsOptions } from '@/shared/api/generated/@tanstack/react-query.gen';
 
 export interface MaquetacionLinksPanelProps {
   pageId: number;
@@ -44,49 +40,6 @@ export function MaquetacionLinksPanel({
   });
 
   const linkedList = useMemo(() => linkedQuery.data ?? [], [linkedQuery.data]);
-
-  const uniqueAssetIds = useMemo(
-    () => Array.from(new Set(linkedList.map((link) => link.asset_id))),
-    [linkedList],
-  );
-
-  const assetQueries = useQueries({
-    queries: uniqueAssetIds.map((assetId) => ({
-      ...readAssetOptions({ path: { asset_id: assetId } }),
-      retry: false,
-      staleTime: 60_000,
-    })),
-  });
-
-  const lockQueries = useQueries({
-    queries: uniqueAssetIds.map((assetId) => ({
-      ...readLockOptions({ path: { asset_id: assetId } }),
-      retry: false,
-      staleTime: 10_000,
-    })),
-  });
-
-  const assetNameById = useMemo(() => {
-    const map = new Map<number, string>();
-    uniqueAssetIds.forEach((assetId, idx) => {
-      const name = assetQueries[idx]?.data?.name;
-      if (name) {
-        map.set(assetId, name);
-      }
-    });
-    return map;
-  }, [assetQueries, uniqueAssetIds]);
-
-  const lockByAssetId = useMemo(() => {
-    const map = new Map<number, LockRead>();
-    uniqueAssetIds.forEach((assetId, idx) => {
-      const lock = lockQueries[idx]?.data;
-      if (lock) {
-        map.set(assetId, lock);
-      }
-    });
-    return map;
-  }, [lockQueries, uniqueAssetIds]);
 
   if (linkedQuery.isLoading) {
     return <Loader size="xs" color="conecta" />;
@@ -124,10 +77,14 @@ export function MaquetacionLinksPanel({
           const deltaLines = fieldFit?.delta_lines ?? null;
           const oversetLines = placement?.overset_lines ?? 0;
           const displayName =
-            assetNameById.get(link.asset_id) ||
-            placement?.element_name ||
-            `Activo #${link.asset_id}`;
-          const activeLock = lockByAssetId.get(link.asset_id);
+            link.placed_asset_name ?? placement?.placed_asset_name ?? 'Activo sin acceso';
+          const lockedByName =
+            link.placed_asset_locked_by_name ?? placement?.placed_asset_locked_by_name ?? null;
+          const lockedByUserId =
+            link.placed_asset_locked_by_user_id ??
+            placement?.placed_asset_locked_by_user_id ??
+            null;
+          const isAssetLocked = lockedByName != null || lockedByUserId != null;
           const hasUpdatedContent = Boolean(updatedAssetIds?.has(link.asset_id));
 
           return (
@@ -196,7 +153,7 @@ export function MaquetacionLinksPanel({
                   ) : null}
                 </Group>
 
-                {activeLock && (
+                {isAssetLocked && (
                   <Badge
                     size="xs"
                     variant="light"
@@ -204,7 +161,7 @@ export function MaquetacionLinksPanel({
                     leftSection={<IconLock size={11} aria-hidden="true" />}
                     data-testid={`mq-link-lock-${link.placement_id}`}
                   >
-                    Bloqueado por {activeLock.full_name || 'otro usuario'}
+                    Bloqueado por {lockedByName || 'otro usuario'}
                   </Badge>
                 )}
 

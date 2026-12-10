@@ -95,7 +95,6 @@ import {
   listIssueStatesOptions,
   listStylesOptions,
   listTransitionsOptions,
-  readAssetOptions,
   readBrandOptions,
   readCanvasAdsOptions,
   readCanvasOptions,
@@ -1766,12 +1765,6 @@ export function MaquetacionPage({
     return docQuery.data?.placements.find((p) => p.id === selected.id) ?? null;
   }, [docQuery.data?.placements, selected]);
 
-  const selectedPlacementAssetQuery = useQuery({
-    ...readAssetOptions({ path: { asset_id: selectedPlacement?.placed_asset_id ?? 0 } }),
-    enabled: Boolean(selectedPlacement?.placed_asset_id && !selectedPlacement.element_name),
-    retry: false,
-  });
-
   const selectedFrame = useMemo(() => {
     if (selected?.kind !== 'frame') return null;
     return effectiveDocState.frames.find((f) => f.id === selected.id) ?? null;
@@ -2353,9 +2346,7 @@ export function MaquetacionPage({
                 brandGrid={brandGrid}
                 brandColors={brandColorsQuery.data ?? []}
                 selectedPlacement={selectedPlacement}
-                selectedPlacementAssetName={
-                  selectedPlacement?.element_name || selectedPlacementAssetQuery.data?.name || null
-                }
+                selectedPlacementAssetName={selectedPlacement?.placed_asset_name ?? null}
                 selectedFrame={selectedFrame}
                 selectedExclusion={selectedExclusion}
                 chains={effectiveDocState.chains}

@@ -739,7 +739,12 @@ export function MaquetacionCanvas({
               {previewUrl ? (
                 <img
                   src={previewUrl}
-                  alt={p.element_name ?? `Caja ${p.id}`}
+                  alt={
+                    p.placed_asset_name ??
+                    (p.placed_asset_id != null
+                      ? 'Activo sin acceso'
+                      : (p.element_name ?? `Caja ${p.id}`))
+                  }
                   draggable={false}
                   style={{
                     width: '100%',
@@ -755,7 +760,12 @@ export function MaquetacionCanvas({
                 />
               ) : (
                 <div style={{ padding: 4, fontSize: 10, color: 'var(--mp-text-muted)', lineHeight: 1.25 }}>
-                  <strong>{p.element_name ?? `#${p.placed_asset_id ?? p.id}`}</strong>
+                  <strong>
+                    {p.placed_asset_name ??
+                      (p.placed_asset_id != null
+                        ? 'Activo sin acceso'
+                        : (p.element_name ?? `#${p.id}`))}
+                  </strong>
                   <div>
                     {p.placement_type} · {roundMm(rect.width)}×{roundMm(rect.height)} mm
                   </div>
