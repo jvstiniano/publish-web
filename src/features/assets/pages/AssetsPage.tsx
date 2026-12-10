@@ -42,6 +42,7 @@ import { AssetRenditionsPanel } from '@/features/assets/components/AssetRenditio
 import { downloadOriginalNativeRendition } from '@/features/assets/utils/renditionDownload';
 import { AssetStateTransitionBar } from '@/features/assets/components/AssetStateTransitionBar';
 import { AssetTypeIcon } from '@/features/assets/components/AssetTypeIcon';
+import { AssetUsagePanel } from '@/features/assets/components/AssetUsagePanel';
 import { AssetVersionsPanel } from '@/features/assets/components/AssetVersionsPanel';
 import { DossierMembersTasksPanel } from '@/features/assets/components/DossierMembersTasksPanel';
 import { StructuredBlockEditor } from '@/features/assets/components/StructuredBlockEditor';
@@ -895,6 +896,7 @@ export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPagePr
                         <Tabs.Tab value="dossier">{t('assets.tabs.dossier')}</Tabs.Tab>
                       ) : null}
                       <Tabs.Tab value="issues">{t('assets.tabs.issues')}</Tabs.Tab>
+                      <Tabs.Tab value="usage">Dónde se usa</Tabs.Tab>
                       <Tabs.Tab value="annotations">{t('assets.tabs.annotations')}</Tabs.Tab>
                     </Tabs.List>
 
@@ -1031,6 +1033,10 @@ export function AssetsPage({ defaultAssetType, onOpenInRedaccion }: AssetsPagePr
                           </Stack>
                         )}
                       </Stack>
+                    </Tabs.Panel>
+
+                    <Tabs.Panel value="usage">
+                      <AssetUsagePanel assetId={detail.id} brandId={detail.brand_id} />
                     </Tabs.Panel>
 
                     <Tabs.Panel value="annotations">

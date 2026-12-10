@@ -1650,6 +1650,28 @@ export function MaquetacionPage({
         return;
       }
 
+      if (event === 'asset.lock_changed') {
+        const payload = (data ?? {}) as Record<string, unknown>;
+        const changedAssetId =
+          typeof payload.asset_id === 'number'
+            ? payload.asset_id
+            : typeof payload.id === 'number'
+              ? payload.id
+              : null;
+        const placedIds = new Set(
+          (docQuery.data?.placements ?? [])
+            .map((p) => p.placed_asset_id)
+            .filter((id): id is number => typeof id === 'number'),
+        );
+        if (changedAssetId === null || placedIds.has(changedAssetId)) {
+          void Promise.all([
+            invalidateQueryById(queryClient, 'readPageDocument'),
+            invalidateQueryById(queryClient, 'readCanvasLinkedAssets'),
+          ]);
+        }
+        return;
+      }
+
       if (event === 'asset.content_changed') {
         const payload = (data ?? {}) as Record<string, unknown>;
         const changedAssetId =

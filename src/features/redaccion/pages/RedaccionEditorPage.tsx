@@ -90,6 +90,8 @@ import {
   readAssetFitQueryKey,
   readAssetOptions,
   readAssetQueryKey,
+  readAssetUsageOptions,
+  readAssetUsageQueryKey,
   readCatalogOptions,
   reflowJumpsMutation,
   updateAssetMutation,
@@ -283,6 +285,32 @@ export function RedaccionEditorPage({
       })),
     [articlePlacements.pages, articlePlacements.placements, asset?.brand_id, asset?.issue_id],
   );
+
+  const assetUsageQuery = useQuery({
+    ...readAssetUsageOptions({ path: { asset_id: asset?.id ?? 0 } }),
+    enabled: Boolean(isArticleLoaded && asset?.id),
+    retry: false,
+  });
+
+  const usagePagesInfo = useMemo(() => {
+    if (assetUsageQuery.data) {
+      return assetUsageQuery.data.pages.map((page) => ({
+        issuePageId: page.issue_page_id,
+        pageNumber: page.page_number,
+        fields: Array.from(
+          new Set(
+            page.placements
+              .map((p) => p.article_field)
+              .filter((f): f is string => Boolean(f)),
+          ),
+        ),
+        href: buildMaquetacionPath(page.issue_page_id, page.issue_id, asset?.brand_id),
+      }));
+    }
+    return placedPagesInfo;
+  }, [asset?.brand_id, assetUsageQuery.data, placedPagesInfo]);
+
+  const usageDossiers = assetUsageQuery.data?.dossiers ?? [];
 
   const typography = useBrandTypography(asset?.brand_id, articlePlacements.placements);
   const brandCatalogQuery = useQuery({
@@ -642,6 +670,9 @@ export function RedaccionEditorPage({
         placementSseTimerRef.current = window.setTimeout(() => {
           placementSseTimerRef.current = null;
           void articlePlacements.reloadPlacements();
+          void queryClient.invalidateQueries({
+            queryKey: readAssetUsageQueryKey({ path: { asset_id: asset.id } }),
+          });
           setFitRefreshToken((n) => n + 1);
           if (activeView === 'maqueta') {
             maquetaPreview.refreshPagePreview();
@@ -1305,40 +1336,56 @@ export function RedaccionEditorPage({
             </Alert>
           ) : localBlocks ? (
             <>
-              {placedPagesInfo.length > 0 ? (
+              {usagePagesInfo.length > 0 || usageDossiers.length > 0 ? (
                 <Paper px="sm" py={6} mb="sm" withBorder data-testid="redaccion-placed-pages">
                   <Group gap="xs" align="center" wrap="wrap">
-                    <Text size="xs" fw={600} c="dimmed">
-                      {t('redaccion.maqueta.placedPagesTitle')}:
-                    </Text>
-                    {placedPagesInfo.map((page) => (
-                      <Group key={page.issuePageId} gap={4} wrap="nowrap">
-                        <Anchor
-                          component="a"
-                          size="xs"
-                          fw={600}
-                          href={page.href}
-                          aria-label={t('redaccion.maqueta.openPageInMaquetacion', {
-                            page: page.pageNumber,
-                          })}
-                          data-testid={`redaccion-placed-page-link-${page.issuePageId}`}
-                        >
-                          {t('redaccion.maqueta.pageLabel', { number: page.pageNumber })}
-                        </Anchor>
-                        {page.fields.map((field) => (
-                          <Badge
-                            key={`${page.issuePageId}-${field}`}
-                            size="xs"
-                            variant="light"
-                            color="gray"
-                          >
-                            {isArticleFieldValue(field)
-                              ? t(`redaccion.editor.fields.${field}`)
-                              : field}
+                    {usagePagesInfo.length > 0 && (
+                      <>
+                        <Text size="xs" fw={600} c="dimmed">
+                          {t('redaccion.maqueta.placedPagesTitle')}:
+                        </Text>
+                        {usagePagesInfo.map((page) => (
+                          <Group key={page.issuePageId} gap={4} wrap="nowrap">
+                            <Anchor
+                              component="a"
+                              size="xs"
+                              fw={600}
+                              href={page.href}
+                              aria-label={t('redaccion.maqueta.openPageInMaquetacion', {
+                                page: page.pageNumber,
+                              })}
+                              data-testid={`redaccion-placed-page-link-${page.issuePageId}`}
+                            >
+                              {t('redaccion.maqueta.pageLabel', { number: page.pageNumber })}
+                            </Anchor>
+                            {page.fields.map((field) => (
+                              <Badge
+                                key={`${page.issuePageId}-${field}`}
+                                size="xs"
+                                variant="light"
+                                color="gray"
+                              >
+                                {isArticleFieldValue(field)
+                                  ? t(`redaccion.editor.fields.${field}`)
+                                  : field}
+                              </Badge>
+                            ))}
+                          </Group>
+                        ))}
+                      </>
+                    )}
+                    {usageDossiers.length > 0 && (
+                      <Group gap={4} wrap="wrap" data-testid="redaccion-usage-dossiers">
+                        <Text size="xs" fw={600} c="dimmed">
+                          Dossiers:
+                        </Text>
+                        {usageDossiers.map((dossier) => (
+                          <Badge key={dossier.id} size="xs" variant="light" color="cielo">
+                            {dossier.name}
                           </Badge>
                         ))}
                       </Group>
-                    ))}
+                    )}
                   </Group>
                 </Paper>
               ) : null}

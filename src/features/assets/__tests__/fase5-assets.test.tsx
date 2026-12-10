@@ -344,4 +344,81 @@ describe('Fase 5 — Assets (API-8 Smart Image y API-10 Usage)', () => {
       credit: 'Juan Pérez / EFE',
     });
   });
+
+  it('5.3 (API-10): shows Dónde se usa tab with pages (null page_state_id tolerated) and dossiers from GET /assets/{id}/usage', async () => {
+    const imageAsset: AssetDetail = {
+      id: 42,
+      public_uid: 'img-42',
+      brand_id: 1,
+      issue_id: 101,
+      section_id: null,
+      state_id: 11,
+      asset_type: 'image',
+      name: 'Foto marcha',
+      slugline: 'FOTO-MARCHA',
+      routed_to_user_id: null,
+      routed_to_group_id: null,
+      major_version: 1,
+      minor_version: 0,
+      deadline: null,
+      deadline_soft: null,
+      deadline_manually_changed: false,
+      word_count: 0,
+      char_count: 0,
+      line_count: 0,
+      paragraph_count: 0,
+      planned_page_range: null,
+      placed_page_range: null,
+      storage_key: null,
+      file_format: 'jpg',
+      file_size_bytes: 12000,
+      content_source: null,
+      external_document_id: null,
+      rating: 0,
+      is_closed: false,
+      created_by: 2,
+      updated_by: 2,
+      created_at: '2026-12-01T10:00:00Z',
+      updated_at: '2026-12-01T10:00:00Z',
+      content_blocks: {},
+      plain_content: '',
+      metadata: {},
+      caption: 'Multitud en la plaza',
+      credit: 'Archivo / LR',
+      lock: null,
+    };
+
+    registerBaseAssetHandlers(imageAsset);
+    server.use(
+      http.get(`${API_BASE}/assets/42/usage`, () =>
+        HttpResponse.json({
+          asset_id: 42,
+          pages: [
+            {
+              issue_id: 101,
+              issue_page_id: 67,
+              page_number: '11',
+              page_state_id: null,
+              placements: [{ id: 15, article_field: 'image_caption' }],
+            },
+          ],
+          dossiers: [{ id: 31, name: 'Cobertura Reforma' }],
+        }),
+      ),
+    );
+
+    renderAssetsApp(<AssetsPage />);
+
+    fireEvent.click(await screen.findByText('Foto marcha'));
+    const usageTab = await screen.findByRole('tab', { name: 'Dónde se usa' });
+    fireEvent.click(usageTab);
+
+    const usagePanel = await screen.findByTestId('asset-usage-panel');
+    expect(usagePanel).toHaveTextContent('Pág. 11');
+    expect(usagePanel).toHaveTextContent('Cobertura Reforma');
+    expect(screen.getByTestId('asset-usage-page-link-67')).toHaveAttribute(
+      'href',
+      '/maquetacion/paginas/67?issueId=101&brandId=1',
+    );
+  });
 });

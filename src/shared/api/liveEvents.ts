@@ -7,7 +7,7 @@ import { sessionStore, useSession } from '@/shared/auth/sessionStore';
 
 const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
   'asset.content_changed': ['readAsset', 'listVersions', 'readAssetFit'],
-  'asset.lock_changed': ['readLock', 'readAsset', 'readCanvasLinkedAssets', 'readPageDocument'],
+  'asset.lock_changed': ['readLock', 'readAsset'],
   'asset.state_changed': [
     'readAsset',
     'listAssets',
@@ -24,7 +24,6 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'listAssets',
     'readCanvasLinkedAssets',
     'readPageDocument',
-    'readAssetUsage',
   ],
   'booking.changed': [
     'listBookings',

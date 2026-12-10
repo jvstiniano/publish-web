@@ -282,4 +282,65 @@ describe('Fase 5 — Redacción (API-9 Smart Jump y API-10 Usage)', () => {
     fireEvent.click(screen.getByTestId('redaccion-jump-reflow-btn'));
     await waitFor(() => expect(reflowCalled).toBe(1));
   });
+
+  it('5.3 (API-10): displays GET /assets/{id}/usage pages (tolerating null page_state_id) and dossiers in RedaccionEditorPage', async () => {
+    server.use(
+      http.get(`${API_BASE}/assets/201`, () => HttpResponse.json(makeArticleDetail())),
+      http.get(`${API_BASE}/brands/1/workflow-states`, () =>
+        HttpResponse.json([{ id: 20, name: 'En redacción' }]),
+      ),
+      http.get(`${API_BASE}/brands/1/admins`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/brands/1/effective-permissions`, () =>
+        HttpResponse.json({ permissions: ['read', 'edit'] }),
+      ),
+      http.get(`${API_BASE}/workflow-states/20/transitions`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/brands/1/typography`, () =>
+        HttpResponse.json({ brand_id: 1, fonts: [], colors: [], paragraph_styles: [] }),
+      ),
+      http.get(`${API_BASE}/assets/201/fit`, () =>
+        HttpResponse.json({
+          asset_id: 201,
+          word_count: 10,
+          char_count: 60,
+          line_count: 2,
+          char_capacity: null,
+          difference: null,
+          status: null,
+          frames: [],
+          jumps: [],
+        }),
+      ),
+      http.get(`${API_BASE}/assets/201/usage`, () =>
+        HttpResponse.json({
+          asset_id: 201,
+          pages: [
+            {
+              issue_id: 10,
+              issue_page_id: 67,
+              page_number: '11',
+              page_state_id: null,
+              placements: [{ id: 15, article_field: 'body' }],
+            },
+          ],
+          dossiers: [{ id: 31, name: 'Cobertura Reforma' }],
+        }),
+      ),
+      http.post(`${API_BASE}/compose/fit`, () =>
+        HttpResponse.json({ asset_id: 201, source: 'draft', elapsed_ms: 5, fields: [] }),
+      ),
+      http.get(`${API_BASE}/assets/201/versions`, () => HttpResponse.json([])),
+      http.get(`${API_BASE}/annotations`, () => HttpResponse.json({ items: [], total: 0 })),
+      http.get(`${API_BASE}/deadlines/assets/201`, () => HttpResponse.json([])),
+    );
+
+    renderWithProviders(<RedaccionEditorPage assetId={201} />);
+
+    const strip = await screen.findByTestId('redaccion-placed-pages');
+    expect(strip).toHaveTextContent('Pág. 11');
+    expect(screen.getByTestId('redaccion-placed-page-link-67')).toHaveAttribute(
+      'href',
+      '/maquetacion/paginas/67?issueId=10&brandId=1',
+    );
+    expect(screen.getByTestId('redaccion-usage-dossiers')).toHaveTextContent('Cobertura Reforma');
+  });
 });
