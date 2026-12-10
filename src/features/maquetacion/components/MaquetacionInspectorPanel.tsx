@@ -26,6 +26,7 @@ import type {
   ColorRead,
   DocumentPlacement,
   Exclusion,
+  FitJumpChain,
   StyleRead,
 } from '@/shared/api/generated';
 
@@ -38,6 +39,8 @@ export interface MaquetacionInspectorPanelProps {
   selectedFrame: CanvasFrame | null;
   selectedExclusion: Exclusion | null;
   chains: number[][];
+  assetJumps?: FitJumpChain[];
+  currentPageId?: number;
   styleRoles?: string[];
   brandStyles?: StyleRead[];
   onUpdatePlacementGeometry: (placement: DocumentPlacement, nextRect: RectMm) => void;
@@ -57,6 +60,11 @@ export interface MaquetacionInspectorPanelProps {
     },
   ) => void;
   onResetSmartImageText?: (placement: DocumentPlacement) => void;
+  onOpenJumpModal?: (placement: DocumentPlacement) => void;
+  onDeleteJump?: (assetId: number, jumpId: number) => void;
+  onReflowJumps?: (assetId: number) => void;
+  onPlaceJumpLine?: (placement: DocumentPlacement, smartRole: 'jump_to' | 'jump_from') => void;
+  onConvertJumpLineToStatic?: (placement: DocumentPlacement) => void;
   onDeletePlacement: (placement: DocumentPlacement) => void;
   onUpdateFrame: (frame: CanvasFrame) => void;
   onDeleteFrame: (frameId: string) => void;
@@ -84,11 +92,18 @@ export function MaquetacionInspectorPanel({
   selectedFrame,
   selectedExclusion,
   chains,
+  assetJumps = [],
+  currentPageId,
   styleRoles = ['headline', 'subhead', 'body', 'caption', 'pull_quote', 'byline', 'folio'],
   brandStyles = [],
   onUpdatePlacementGeometry,
   onUpdatePlacementProps,
   onResetSmartImageText,
+  onOpenJumpModal,
+  onDeleteJump,
+  onReflowJumps,
+  onPlaceJumpLine,
+  onConvertJumpLineToStatic,
   onDeletePlacement,
   onUpdateFrame,
   onDeleteFrame,
@@ -291,6 +306,71 @@ export function MaquetacionInspectorPanel({
           </>
         )}
 
+        {isJumpLine && !isAd && (() => {
+          const hasMatchingJump =
+            currentPageId == null || !selectedPlacement.smart_role
+              ? false
+              : assetJumps.some((chain) => {
+                  const idx = chain.issue_page_ids.indexOf(currentPageId);
+                  if (idx < 0) return false;
+                  return selectedPlacement.smart_role === 'jump_to'
+                    ? idx < chain.issue_page_ids.length - 1
+                    : idx > 0;
+                });
+
+          return (
+            <>
+              <Divider label="Cintillo de salto" labelPosition="left" />
+              <Group gap="xs" align="center">
+                <Badge size="xs" variant="light" color="conecta" data-testid="mq-jump-line-role">
+                  {selectedPlacement.smart_role === 'jump_to'
+                    ? 'Continúa en…'
+                    : selectedPlacement.smart_role === 'jump_from'
+                      ? 'Viene de…'
+                      : 'Texto estático'}
+                </Badge>
+              </Group>
+              {selectedPlacement.smart_role != null && !hasMatchingJump && (
+                <Text size="xs" c="dimmed" data-testid="mq-jump-line-no-jump">
+                  Sin salto vinculado en esta página
+                </Text>
+              )}
+              <TextInput
+                key={`jump-text-${selectedPlacement.id}-${selectedPlacement.updated_at}-${selectedPlacement.text_override ?? ''}`}
+                label="Plantilla / texto en página"
+                description="Usa {jump.to_page} o {jump.from_page}"
+                size="xs"
+                placeholder={
+                  selectedPlacement.smart_role === 'jump_to'
+                    ? 'Continúa en pág. {jump.to_page}'
+                    : 'Viene de pág. {jump.from_page}'
+                }
+                defaultValue={selectedPlacement.text_override ?? ''}
+                readOnly={!canEdit}
+                onKeyDown={blurOnEnter}
+                onBlur={(e) => {
+                  const raw = e.currentTarget.value.trim();
+                  const next = raw.length > 0 ? raw : null;
+                  if (next !== (selectedPlacement.text_override ?? null)) {
+                    onUpdatePlacementProps(selectedPlacement, { text_override: next });
+                  }
+                }}
+                data-testid="mq-jump-line-text-override"
+              />
+              {selectedPlacement.smart_role != null && canEdit && onConvertJumpLineToStatic && (
+                <Button
+                  size="xs"
+                  variant="light"
+                  onClick={() => onConvertJumpLineToStatic(selectedPlacement)}
+                  data-testid="mq-jump-convert-static-btn"
+                >
+                  Convertir a texto estático
+                </Button>
+              )}
+            </>
+          );
+        })()}
+
         {isArticle && !isAd && (
           <>
             <Divider label="Composición" labelPosition="left" />
@@ -491,6 +571,91 @@ export function MaquetacionInspectorPanel({
                 </Button>
               )}
             </Group>
+
+            {selectedPlacement.placed_asset_id != null && (
+              <>
+                <Divider label="Saltos entre páginas (Smart Jump)" labelPosition="left" />
+                {assetJumps
+                  .filter((chain) => chain.placement_ids.includes(selectedPlacement.id))
+                  .map((chain, chainIdx) => (
+                    <Stack key={`jump-chain-${chainIdx}`} gap={4} data-testid={`mq-jump-chain-${chainIdx}`}>
+                      <Group justify="space-between" gap="xs" wrap="nowrap">
+                        <Text size="xs" fw={500}>
+                          {chain.page_numbers.map((n) => `Pág. ${n}`).join(' → ')}
+                        </Text>
+                        {chain.overset_lines != null && chain.overset_lines > 0 && (
+                          <Badge size="xs" color="alerta" variant="light">
+                            +{chain.overset_lines} lín.
+                          </Badge>
+                        )}
+                      </Group>
+                      {canEdit && onDeleteJump && (
+                        <Group gap={4} wrap="wrap">
+                          {chain.jump_ids.map((jumpId) => (
+                            <Button
+                              key={jumpId}
+                              size="compact-xs"
+                              variant="subtle"
+                              color="alerta"
+                              onClick={() =>
+                                onDeleteJump(selectedPlacement.placed_asset_id!, jumpId)
+                              }
+                              data-testid={`mq-jump-delete-${jumpId}`}
+                            >
+                              Desvincular salto #{jumpId}
+                            </Button>
+                          ))}
+                        </Group>
+                      )}
+                    </Stack>
+                  ))}
+
+                <Group gap="xs" wrap="wrap">
+                  {onOpenJumpModal && (
+                    <Button
+                      size="xs"
+                      variant="light"
+                      onClick={() => onOpenJumpModal(selectedPlacement)}
+                      data-testid="mq-open-jump-modal-btn"
+                    >
+                      Continuar en otra página…
+                    </Button>
+                  )}
+                  {assetJumps.length > 0 && onReflowJumps && (
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      leftSection={<IconRefresh size={14} />}
+                      onClick={() => onReflowJumps(selectedPlacement.placed_asset_id!)}
+                      data-testid="mq-jump-reflow-btn"
+                    >
+                      Redistribuir salto
+                    </Button>
+                  )}
+                </Group>
+
+                {canEdit && onPlaceJumpLine && (
+                  <Group gap="xs" wrap="wrap">
+                    <Button
+                      size="compact-xs"
+                      variant="default"
+                      onClick={() => onPlaceJumpLine(selectedPlacement, 'jump_to')}
+                      data-testid="mq-place-jump-to-btn"
+                    >
+                      Insertar «Continúa en…»
+                    </Button>
+                    <Button
+                      size="compact-xs"
+                      variant="default"
+                      onClick={() => onPlaceJumpLine(selectedPlacement, 'jump_from')}
+                      data-testid="mq-place-jump-from-btn"
+                    >
+                      Insertar «Viene de…»
+                    </Button>
+                  </Group>
+                )}
+              </>
+            )}
           </>
         )}
 

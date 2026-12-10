@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FitFrame, PlacementRead } from '@/shared/api/generated';
+import type { FitFrame, FitJumpChain, PlacementRead } from '@/shared/api/generated';
 import {
   listPlacementsOptions,
   listPlacementsQueryKey,
@@ -15,6 +15,7 @@ export interface ArticlePlacedPage {
 
 export interface UseArticlePlacementsResult {
   frames: FitFrame[];
+  jumps: FitJumpChain[];
   placements: PlacementRead[];
   pages: ArticlePlacedPage[];
   isLoading: boolean;
@@ -37,6 +38,7 @@ export function useArticlePlacements(
   });
 
   const frames = useMemo(() => fitQuery.data?.frames ?? [], [fitQuery.data?.frames]);
+  const jumps = useMemo(() => fitQuery.data?.jumps ?? [], [fitQuery.data?.jumps]);
 
   const pages = useMemo<ArticlePlacedPage[]>(() => {
     const seen = new Map<number, ArticlePlacedPage>();
@@ -100,11 +102,12 @@ export function useArticlePlacements(
   return useMemo(
     () => ({
       frames,
+      jumps,
       placements,
       pages,
       isLoading,
       reloadPlacements,
     }),
-    [frames, placements, pages, isLoading, reloadPlacements],
+    [frames, jumps, placements, pages, isLoading, reloadPlacements],
   );
 }

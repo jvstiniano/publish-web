@@ -1,13 +1,14 @@
 import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MaquetacionPage } from '@/features/maquetacion/pages/MaquetacionPage';
 import { configureApiClient, resetApiClientForTests } from '@/shared/api/client';
+import { emitLiveEvent } from '@/shared/api/liveEvents';
 import type {
   CanvasRead,
   DocumentPlacement,
@@ -603,5 +604,205 @@ describe('Fase 5 — Maquetación (API-11, API-8, API-9)', () => {
     fireEvent.click(resetBtn);
 
     await waitFor(() => expect(resetQueryPart).toBe('caption'));
+  });
+
+  it('5.2 (API-9): creates/deletes/reflows jumps without reservation_id, manages jump_line convert-static, and debounces placement.changed', async () => {
+    const bodyPlacement = makePlacement({
+      id: 701,
+      placed_asset_id: 8,
+      placement_type: 'article_frame',
+      article_field: 'body',
+      placed_asset_name: 'Crónica de salto',
+    });
+    const jumpLinePlacement = makePlacement({
+      id: 705,
+      placed_asset_id: 8,
+      placement_type: 'article_frame',
+      element_guid: 'jump-705',
+      article_field: 'jump_line',
+      smart_role: 'jump_to',
+      text_override: null,
+      placed_asset_name: 'Crónica de salto',
+    });
+
+    let currentDoc = makeDoc({ placements: [bodyPlacement, jumpLinePlacement] });
+    let fitJumps: Array<Record<string, unknown>> = [];
+    let createJumpBody: Record<string, unknown> | null = null;
+    let deletedJumpId: string | null = null;
+    let reflowCalled = 0;
+    let convertStaticBody: Record<string, unknown> | null = null;
+    let placeJumpLineBody: Record<string, unknown> | null = null;
+    let docGetCount = 0;
+
+    registerBaseHandlers(currentDoc);
+    server.use(
+      http.get(`${API_BASE}/issue-pages/42/layout/document`, () => {
+        docGetCount += 1;
+        return HttpResponse.json(currentDoc);
+      }),
+      http.get(`${API_BASE}/issues/10/flatplan`, () =>
+        HttpResponse.json({
+          issue_id: 10,
+          expected_pages: 12,
+          page_count: 2,
+          pages: [
+            { id: 42, issue_id: 10, page_number: '6', page_order: 6 },
+            { id: 46, issue_id: 10, page_number: '10', page_order: 10 },
+          ],
+        }),
+      ),
+      http.get(`${API_BASE}/issue-pages/46/placements`, () =>
+        HttpResponse.json([
+          makePlacement({
+            id: 901,
+            issue_page_id: 46,
+            placed_asset_id: 8,
+            article_field: 'body',
+            placed_asset_name: 'Crónica de salto',
+          }),
+        ]),
+      ),
+      http.get(`${API_BASE}/assets/8/fit`, () =>
+        HttpResponse.json({
+          asset_id: 8,
+          word_count: 100,
+          char_count: 600,
+          line_count: 20,
+          char_capacity: 600,
+          difference: 0,
+          status: 'fits',
+          frames: [],
+          jumps: fitJumps,
+        }),
+      ),
+      http.post(`${API_BASE}/assets/8/jumps`, async ({ request }) => {
+        createJumpBody = (await request.json()) as Record<string, unknown>;
+        fitJumps = [
+          {
+            article_field: 'body',
+            jump_ids: [77],
+            placement_ids: [701, 901],
+            issue_page_ids: [42, 46],
+            page_numbers: ['6', '10'],
+            overset_lines: 0,
+          },
+        ];
+        return HttpResponse.json(
+          {
+            id: 77,
+            asset_id: 8,
+            from_placement_id: 701,
+            to_placement_id: 901,
+            from_issue_page_id: 42,
+            to_issue_page_id: 46,
+            from_page_number: '6',
+            to_page_number: '10',
+          },
+          { status: 201 },
+        );
+      }),
+      http.delete(`${API_BASE}/assets/8/jumps/:jumpId`, ({ params }) => {
+        deletedJumpId = String(params.jumpId);
+        fitJumps = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${API_BASE}/assets/8/jumps/reflow`, () => {
+        reflowCalled += 1;
+        return HttpResponse.json({
+          asset_id: 8,
+          word_count: 100,
+          char_count: 600,
+          line_count: 20,
+          char_capacity: 600,
+          difference: 0,
+          status: 'fits',
+          frames: [],
+          jumps: fitJumps,
+        });
+      }),
+      http.post(`${API_BASE}/issue-pages/42/layout/canvas/placements`, async ({ request }) => {
+        placeJumpLineBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(jumpLinePlacement, { status: 201 });
+      }),
+      http.post(
+        `${API_BASE}/issue-pages/42/layout/canvas/placements/705/convert-static`,
+        async ({ request }) => {
+          convertStaticBody = (await request.json()) as Record<string, unknown>;
+          const updated: DocumentPlacement = {
+            ...jumpLinePlacement,
+            smart_role: null,
+            text_override: 'Continúa en pág. 10',
+            updated_at: '2026-12-01T10:08:00Z',
+          };
+          currentDoc = makeDoc({ placements: [bodyPlacement, updated] });
+          return HttpResponse.json(updated);
+        },
+      ),
+    );
+
+    renderWithProviders(
+      <MaquetacionPage pageId={42} issueId={10} brandId={1} enableLiveEvents={false} draftDebounceMs={10} />,
+    );
+
+    // Select jump_line placement first to verify neutral "no jump" notice and convert-static
+    fireEvent.click(await screen.findByTestId('mq-placement-705'));
+    expect(await screen.findByTestId('mq-jump-line-no-jump')).toHaveTextContent(
+      'Sin salto vinculado en esta página',
+    );
+    expect(screen.queryByTestId('mq-smart-image-reset-btn')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('mq-jump-convert-static-btn'));
+    await waitFor(() =>
+      expect(convertStaticBody).toMatchObject({ revision: REV_1, reservation_id: RES_ID }),
+    );
+
+    // Select body placement and create a jump to page 46 / placement 901
+    fireEvent.click(screen.getByTestId('mq-placement-701'));
+    fireEvent.click(await screen.findByTestId('mq-open-jump-modal-btn'));
+
+    const modal = await screen.findByTestId('mq-jump-modal');
+    expect(modal).toBeInTheDocument();
+
+    const pageSelect = await screen.findByTestId('mq-jump-target-page');
+    fireEvent.click(pageSelect);
+    const pageOption = await screen.findAllByText('Pág. 10');
+    fireEvent.click(pageOption[pageOption.length - 1]);
+
+    const placementSelect = screen.getByTestId('mq-jump-target-placement');
+    fireEvent.click(placementSelect);
+    const placementOption = await screen.findAllByText(/#901/);
+    fireEvent.click(placementOption[placementOption.length - 1]);
+
+    fireEvent.click(screen.getByTestId('mq-jump-submit-btn'));
+    await waitFor(() => expect(createJumpBody).not.toBeNull());
+    expect(createJumpBody).toEqual({ from_placement_id: 701, to_placement_id: 901 });
+    expect(createJumpBody).not.toHaveProperty('reservation_id');
+
+    // Place a jump_to cintillo from Inspector
+    fireEvent.click(screen.getByTestId('mq-place-jump-to-btn'));
+    await waitFor(() => expect(placeJumpLineBody).not.toBeNull());
+    expect(placeJumpLineBody).toMatchObject({
+      asset_id: 8,
+      article_field: 'jump_line',
+      smart_role: 'jump_to',
+    });
+
+    // Reflow and unlink jump
+    fireEvent.click(await screen.findByTestId('mq-jump-reflow-btn'));
+    await waitFor(() => expect(reflowCalled).toBe(1));
+
+    fireEvent.click(await screen.findByTestId('mq-jump-delete-77'));
+    await waitFor(() => expect(deletedJumpId).toBe('77'));
+
+    // Burst placement.changed SSE events should debounce into a single reload
+    const countBeforeBurst = docGetCount;
+    act(() => {
+      emitLiveEvent('placement.changed', { issue_page_id: 42, asset_id: 8 });
+      emitLiveEvent('placement.changed', { issue_page_id: 42, asset_id: 8 });
+      emitLiveEvent('placement.changed', { issue_page_id: 42, asset_id: 8 });
+    });
+    await waitFor(() => expect(docGetCount).toBeGreaterThan(countBeforeBurst));
+    await new Promise((r) => setTimeout(r, 250));
+    expect(docGetCount - countBeforeBurst).toBe(1);
   });
 });

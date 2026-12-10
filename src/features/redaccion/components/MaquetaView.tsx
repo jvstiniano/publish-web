@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { ARTICLE_FIELDS, type ArticleField } from '@/features/redaccion/constants';
 import type { ArticlePlacedPage } from '@/features/redaccion/hooks/useArticlePlacements';
 import type { FramePreviewEntry } from '@/features/redaccion/hooks/useMaquetaPreview';
-import type { PlacementRead } from '@/shared/api/generated';
+import type { FitJumpChain, PlacementRead } from '@/shared/api/generated';
 
 export interface MaquetaViewProps {
   pages: ArticlePlacedPage[];
@@ -29,6 +29,9 @@ export interface MaquetaViewProps {
   isFramesLoading: boolean;
   isEngineUnavailable: boolean;
   geometryChanged?: boolean;
+  jumps?: FitJumpChain[];
+  onReflowJumps?: () => void;
+  isReflowingJumps?: boolean;
   onRefresh: () => void;
   onRefreshGeometry?: () => void;
 }
@@ -56,6 +59,9 @@ export function MaquetaView({
   isFramesLoading,
   isEngineUnavailable,
   geometryChanged = false,
+  jumps = [],
+  onReflowJumps,
+  isReflowingJumps = false,
   onRefresh,
   onRefreshGeometry,
 }: MaquetaViewProps) {
@@ -181,6 +187,42 @@ export function MaquetaView({
           </Button>
         </Group>
       </Group>
+
+      {jumps.length > 0 && (
+        <Paper p="xs" withBorder data-testid="redaccion-jumps-bar">
+          <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+            <Group gap="xs" wrap="wrap">
+              <Text size="xs" fw={600} c="dimmed">
+                Saltos:
+              </Text>
+              {jumps.map((chain, idx) => (
+                <Group key={`maqueta-jump-${idx}`} gap={4}>
+                  <Badge size="xs" variant="light" color="conecta">
+                    {chain.page_numbers.map((n) => `Pág. ${n}`).join(' → ')}
+                  </Badge>
+                  {chain.overset_lines != null && chain.overset_lines > 0 && (
+                    <Badge size="xs" variant="light" color="alerta">
+                      +{chain.overset_lines} lín.
+                    </Badge>
+                  )}
+                </Group>
+              ))}
+            </Group>
+            {onReflowJumps && (
+              <Button
+                size="compact-xs"
+                variant="light"
+                leftSection={<IconRefresh size={13} />}
+                loading={isReflowingJumps}
+                onClick={onReflowJumps}
+                data-testid="redaccion-jump-reflow-btn"
+              >
+                Redistribuir salto
+              </Button>
+            )}
+          </Group>
+        </Paper>
+      )}
 
       {canOverlayOnPage && pageImageUrl && pageDimensions ? (
         <Paper

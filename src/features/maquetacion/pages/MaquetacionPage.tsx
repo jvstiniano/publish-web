@@ -52,6 +52,7 @@ import { MaquetacionPreflightPanel } from '@/features/maquetacion/components/Maq
 import { MaquetacionTemplatesPanel } from '@/features/maquetacion/components/MaquetacionTemplatesPanel';
 import { MaquetacionToolbar } from '@/features/maquetacion/components/MaquetacionToolbar';
 import {
+  ARTICLE_FIELD_LABELS,
   ARTICLE_FIELD_OPTIONS,
   clampZoom,
   getBoxElementLabel,
@@ -94,11 +95,14 @@ import {
   listColorsOptions,
   listIssueSectionsOptions,
   listIssueStatesOptions,
+  listPlacementsOptions,
   listStylesOptions,
   listTransitionsOptions,
+  readAssetFitOptions,
   readBrandOptions,
   readCanvasAdsOptions,
   readCanvasOptions,
+  readFlatplanOptions,
   readIssueOptions,
   readPageDocumentOptions,
   readPageOptions,
@@ -106,10 +110,14 @@ import {
 import {
   applyCanvasTemplate,
   changePageState,
+  convertJumpLineToStatic,
   createAsset,
+  createJump,
   deleteCanvasPlacement,
+  deleteJump,
   placeCanvasAsset,
   readCanvas,
+  reflowJumps,
   resetSmartImageText,
   saveCanvas,
   updateCanvasPlacement,
@@ -155,6 +163,7 @@ export function MaquetacionPage({
   const sharedCtx = useContext(EditorialContext);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const placementSseTimerRef = useRef<number | null>(null);
 
   const effectiveIssueId = issueId ?? sharedCtx?.issueId ?? null;
 
@@ -366,6 +375,11 @@ export function MaquetacionPage({
   const [pendingNotePoint, setPendingNotePoint] = useState<{ xMm: number; yMm: number } | null>(null);
   const [pendingNoteMessage, setPendingNoteMessage] = useState<string>('');
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
+  const [jumpModalSourcePlacement, setJumpModalSourcePlacement] =
+    useState<DocumentPlacement | null>(null);
+  const [jumpTargetPageId, setJumpTargetPageId] = useState<string | null>(null);
+  const [jumpTargetPlacementId, setJumpTargetPlacementId] = useState<string | null>(null);
+  const [isJumpMutating, setIsJumpMutating] = useState(false);
 
   const createNoteMutation = useMutation({
     ...createAnnotationMutation(),
@@ -1621,11 +1635,18 @@ export function MaquetacionPage({
       }
 
       if (event === 'placement.changed') {
-        void Promise.all([
-          invalidateQueryById(queryClient, 'readPageDocument'),
-          invalidateQueryById(queryClient, 'readCanvasLinkedAssets'),
-          invalidateQueryById(queryClient, 'readCanvas'),
-        ]);
+        if (placementSseTimerRef.current !== null) {
+          window.clearTimeout(placementSseTimerRef.current);
+        }
+        placementSseTimerRef.current = window.setTimeout(() => {
+          placementSseTimerRef.current = null;
+          void Promise.all([
+            invalidateQueryById(queryClient, 'readPageDocument'),
+            invalidateQueryById(queryClient, 'readCanvasLinkedAssets'),
+            invalidateQueryById(queryClient, 'readCanvas'),
+            invalidateQueryById(queryClient, 'readAssetFit'),
+          ]);
+        }, 150);
         return;
       }
 
@@ -1667,6 +1688,14 @@ export function MaquetacionPage({
     reloadPageQueries,
     reservation.hasActiveReservation,
   ]);
+
+  useEffect(() => {
+    return () => {
+      if (placementSseTimerRef.current !== null) {
+        window.clearTimeout(placementSseTimerRef.current);
+      }
+    };
+  }, []);
 
   // Keyboard shortcuts: InDesign tools, Ctrl+D, Arrows (1/5 mm), Delete, Zoom, Undo/Redo (§7)
   useEffect(() => {
@@ -1832,6 +1861,237 @@ export function MaquetacionPage({
     if (selected?.kind !== 'placement') return null;
     return docQuery.data?.placements.find((p) => p.id === selected.id) ?? null;
   }, [docQuery.data?.placements, selected]);
+
+  const selectedArticleFitQuery = useQuery({
+    ...readAssetFitOptions({ path: { asset_id: selectedPlacement?.placed_asset_id ?? 0 } }),
+    enabled: Boolean(
+      selectedPlacement?.placement_type === 'article_frame' && selectedPlacement?.placed_asset_id,
+    ),
+    retry: false,
+  });
+
+  const flatplanQuery = useQuery({
+    ...readFlatplanOptions({ path: { issue_id: effectiveIssueId ?? 0 } }),
+    enabled: Boolean(jumpModalSourcePlacement && effectiveIssueId),
+    retry: false,
+  });
+
+  const targetPagePlacementsQuery = useQuery({
+    ...listPlacementsOptions({ path: { page_id: Number(jumpTargetPageId ?? 0) } }),
+    enabled: Boolean(jumpModalSourcePlacement && jumpTargetPageId),
+    retry: false,
+  });
+
+  const jumpTargetPagesOptions = useMemo(() => {
+    const pages = flatplanQuery.data?.pages ?? [];
+    return pages
+      .filter((p) => p.id !== pageId)
+      .map((p) => ({
+        value: String(p.id),
+        label: `Pág. ${p.page_number}`,
+      }));
+  }, [flatplanQuery.data?.pages, pageId]);
+
+  const jumpTargetPlacementOptions = useMemo(() => {
+    if (!jumpModalSourcePlacement?.placed_asset_id) return [];
+    const list = targetPagePlacementsQuery.data ?? [];
+    return list
+      .filter(
+        (p) =>
+          p.placed_asset_id === jumpModalSourcePlacement.placed_asset_id &&
+          p.placement_type === 'article_frame' &&
+          p.article_field !== 'jump_line' &&
+          p.article_field !== 'image_caption' &&
+          p.article_field !== 'image_credit' &&
+          p.id !== jumpModalSourcePlacement.id,
+      )
+      .map((p) => ({
+        value: String(p.id),
+        label: `#${p.id} · ${ARTICLE_FIELD_LABELS[p.article_field ?? ''] ?? p.article_field ?? 'Artículo'}`,
+      }));
+  }, [jumpModalSourcePlacement, targetPagePlacementsQuery.data]);
+
+  const handleCreateJump = useCallback(async () => {
+    if (!jumpModalSourcePlacement?.placed_asset_id || !jumpTargetPlacementId) return;
+    setIsJumpMutating(true);
+    setActionError(null);
+    try {
+      const res = await createJump({
+        path: { asset_id: jumpModalSourcePlacement.placed_asset_id },
+        body: {
+          from_placement_id: jumpModalSourcePlacement.id,
+          to_placement_id: Number(jumpTargetPlacementId),
+        },
+        throwOnError: false,
+      });
+      if ('error' in res && res.error !== undefined) {
+        const problem = normalizeProblem(res.error, res.response?.status ?? 500);
+        setActionError(problem.detail ?? problem.title);
+        return;
+      }
+      setJumpModalSourcePlacement(null);
+      setJumpTargetPageId(null);
+      setJumpTargetPlacementId(null);
+      await Promise.all([
+        invalidateQueryById(queryClient, 'readAssetFit'),
+        reloadPageQueries(),
+      ]);
+      setLiveStatusMessage('Salto entre páginas creado');
+    } catch (err) {
+      const problem = normalizeProblem(err);
+      setActionError(problem.detail ?? problem.title);
+    } finally {
+      setIsJumpMutating(false);
+    }
+  }, [jumpModalSourcePlacement, jumpTargetPlacementId, queryClient, reloadPageQueries]);
+
+  const handleDeleteJump = useCallback(
+    async (assetId: number, jumpId: number) => {
+      setActionError(null);
+      try {
+        const res = await deleteJump({
+          path: { asset_id: assetId, jump_id: jumpId },
+          throwOnError: false,
+        });
+        if ('error' in res && res.error !== undefined) {
+          const problem = normalizeProblem(res.error, res.response?.status ?? 500);
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+        await Promise.all([
+          invalidateQueryById(queryClient, 'readAssetFit'),
+          reloadPageQueries(),
+        ]);
+        setLiveStatusMessage(`Salto #${jumpId} desvinculado`);
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        setActionError(problem.detail ?? problem.title);
+      }
+    },
+    [queryClient, reloadPageQueries],
+  );
+
+  const handleReflowJumps = useCallback(
+    async (assetId: number) => {
+      setActionError(null);
+      try {
+        const res = await reflowJumps({
+          path: { asset_id: assetId },
+          throwOnError: false,
+        });
+        if ('error' in res && res.error !== undefined) {
+          const problem = normalizeProblem(res.error, res.response?.status ?? 500);
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+        await Promise.all([
+          invalidateQueryById(queryClient, 'readAssetFit'),
+          reloadPageQueries(),
+        ]);
+        setLiveStatusMessage('Saltos redistribuidos');
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        setActionError(problem.detail ?? problem.title);
+      }
+    },
+    [queryClient, reloadPageQueries],
+  );
+
+  const handlePlaceJumpLine = useCallback(
+    async (sourcePlacement: DocumentPlacement, smartRole: 'jump_to' | 'jump_from') => {
+      if (!sourcePlacement.placed_asset_id) return;
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      setActionError(null);
+      try {
+        const elementGuid =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `jump-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const topMm =
+          smartRole === 'jump_to'
+            ? Math.min(Math.max(0, pageHeightMm - 10), sourcePlacement.pos_top + sourcePlacement.height + 2)
+            : Math.max(0, sourcePlacement.pos_top - 12);
+
+        const res = await placeCanvasAsset({
+          path: { page_id: pageId },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+            asset_id: sourcePlacement.placed_asset_id,
+            element_guid: elementGuid,
+            pos_left: sourcePlacement.pos_left,
+            pos_top: topMm,
+            width: Math.min(60, Math.max(20, sourcePlacement.width)),
+            height: 10,
+            article_field: 'jump_line',
+            smart_role: smartRole,
+          },
+          throwOnError: false,
+        });
+        if ('error' in res && res.error !== undefined) {
+          const problem = normalizeProblem(res.error, res.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(false);
+            return;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+        await reloadPageQueries();
+        setLiveStatusMessage(
+          smartRole === 'jump_to' ? 'Cintillo «Continúa en…» insertado' : 'Cintillo «Viene de…» insertado',
+        );
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        setActionError(problem.detail ?? problem.title);
+      }
+    },
+    [handleConcurrencyConflict, pageHeightMm, pageId, reloadPageQueries, reservation],
+  );
+
+  const handleConvertJumpLineToStatic = useCallback(
+    async (placement: DocumentPlacement) => {
+      const activeRes = await reservation.ensureReservation();
+      if (!activeRes) return;
+      const rev = revisionRef.current;
+      if (!rev) return;
+
+      setActionError(null);
+      try {
+        const res = await convertJumpLineToStatic({
+          path: { page_id: pageId, placement_id: placement.id },
+          body: {
+            revision: rev,
+            reservation_id: activeRes.reservation_id,
+          },
+          throwOnError: false,
+        });
+        if ('error' in res && res.error !== undefined) {
+          const problem = normalizeProblem(res.error, res.response?.status ?? 500);
+          if (problem.status === 409) {
+            handleConcurrencyConflict(false);
+            return;
+          }
+          setActionError(problem.detail ?? problem.title);
+          return;
+        }
+        await reloadPageQueries();
+        setLiveStatusMessage('Cintillo convertido a texto estático');
+      } catch (err) {
+        const problem = normalizeProblem(err);
+        if (problem.status === 409) {
+          handleConcurrencyConflict(false);
+        } else {
+          setActionError(problem.detail ?? problem.title);
+        }
+      }
+    },
+    [handleConcurrencyConflict, pageId, reloadPageQueries, reservation],
+  );
 
   const selectedFrame = useMemo(() => {
     if (selected?.kind !== 'frame') return null;
@@ -2421,11 +2681,22 @@ export function MaquetacionPage({
                 selectedFrame={selectedFrame}
                 selectedExclusion={selectedExclusion}
                 chains={effectiveDocState.chains}
+                assetJumps={selectedArticleFitQuery.data?.jumps ?? []}
+                currentPageId={pageId}
                 styleRoles={availableStyleRoles}
                 brandStyles={brandStylesQuery.data ?? []}
                 onUpdatePlacementGeometry={(p, rect) => void handleMovePlacementCommit(p, rect)}
                 onUpdatePlacementProps={(p, patch) => void persistPlacementPatch(p, patch)}
                 onResetSmartImageText={(p) => void handleResetSmartImageText(p)}
+                onOpenJumpModal={(p) => {
+                  setJumpModalSourcePlacement(p);
+                  setJumpTargetPageId(null);
+                  setJumpTargetPlacementId(null);
+                }}
+                onDeleteJump={(assetId, jumpId) => void handleDeleteJump(assetId, jumpId)}
+                onReflowJumps={(assetId) => void handleReflowJumps(assetId)}
+                onPlaceJumpLine={(p, role) => void handlePlaceJumpLine(p, role)}
+                onConvertJumpLineToStatic={(p) => void handleConvertJumpLineToStatic(p)}
                 onDeletePlacement={(p) => void handleDeletePlacement(p)}
                 onUpdateFrame={handleUpdateFrame}
                 onDeleteFrame={handleDeleteFrame}
@@ -2784,6 +3055,68 @@ export function MaquetacionPage({
       <p role="status" className="mq-sr-only" data-testid="mq-live-status">
         {liveStatusMessage}
       </p>
+      <Modal
+        opened={jumpModalSourcePlacement !== null}
+        onClose={() => {
+          if (!isJumpMutating) {
+            setJumpModalSourcePlacement(null);
+            setJumpTargetPageId(null);
+            setJumpTargetPlacementId(null);
+          }
+        }}
+        title="Continuar en otra página"
+        size="sm"
+        data-testid="mq-jump-modal"
+      >
+        <Stack gap="sm">
+          <Select
+            label="Página destino"
+            placeholder="Elige una página…"
+            comboboxProps={{ withinPortal: false }}
+            value={jumpTargetPageId}
+            onChange={(val) => {
+              setJumpTargetPageId(val);
+              setJumpTargetPlacementId(null);
+            }}
+            data={jumpTargetPagesOptions}
+            data-testid="mq-jump-target-page"
+          />
+          <Select
+            label="Caja destino del mismo artículo"
+            placeholder={
+              jumpTargetPageId ? 'Elige una caja destino…' : 'Selecciona primero la página'
+            }
+            disabled={!jumpTargetPageId}
+            comboboxProps={{ withinPortal: false }}
+            value={jumpTargetPlacementId}
+            onChange={setJumpTargetPlacementId}
+            data={jumpTargetPlacementOptions}
+            data-testid="mq-jump-target-placement"
+          />
+          <Group justify="flex-end" gap="xs">
+            <Button
+              variant="subtle"
+              disabled={isJumpMutating}
+              onClick={() => {
+                setJumpModalSourcePlacement(null);
+                setJumpTargetPageId(null);
+                setJumpTargetPlacementId(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              color="conecta"
+              loading={isJumpMutating}
+              disabled={!jumpTargetPlacementId}
+              onClick={() => void handleCreateJump()}
+              data-testid="mq-jump-submit-btn"
+            >
+              Crear salto
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </div>
   );
 }

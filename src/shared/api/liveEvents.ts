@@ -24,6 +24,7 @@ const EVENT_OPERATION_MAP: Record<string, ReadonlyArray<string>> = {
     'listAssets',
     'readCanvasLinkedAssets',
     'readPageDocument',
+    'readAssetUsage',
   ],
   'booking.changed': [
     'listBookings',
@@ -262,6 +263,7 @@ async function runLiveEventsLoop({
         const parsed = parseSseFrames(buffer);
         buffer = parsed.remainder;
 
+        const batchInvalidateOps = new Set<string>();
         for (const frame of parsed.frames) {
           if (frame.event === 'ready') {
             backoffMs = initialBackoffMs;
@@ -291,12 +293,14 @@ async function runLiveEventsLoop({
             shouldDelayReconnect = true;
             break;
           } else {
-            const ops = getInvalidatedOperationsForEvent(frame.event);
-            if (ops.length > 0) {
-              invalidateOperations(queryClient, ops);
+            for (const op of getInvalidatedOperationsForEvent(frame.event)) {
+              batchInvalidateOps.add(op);
             }
             emitLiveEvent(frame.event, frame.data);
           }
+        }
+        if (batchInvalidateOps.size > 0) {
+          invalidateOperations(queryClient, Array.from(batchInvalidateOps));
         }
 
         if (reconnectNow || (shouldDelayReconnect && parsed.frames.some((f) => f.event === 'resync'))) {

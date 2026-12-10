@@ -91,6 +91,7 @@ import {
   readAssetOptions,
   readAssetQueryKey,
   readCatalogOptions,
+  reflowJumpsMutation,
   updateAssetMutation,
 } from '@/shared/api/generated/@tanstack/react-query.gen';
 import { subscribeLiveEvents, useLiveEvents } from '@/shared/api/liveEvents';
@@ -227,6 +228,8 @@ export function RedaccionEditorPage({
   const [shortcutsModalOpened, setShortcutsModalOpened] = useState(false);
   const [fitRefreshToken, setFitRefreshToken] = useState(0);
   const [geometryChangedAssetId, setGeometryChangedAssetId] = useState<number | null>(null);
+  const [jumpReflowError, setJumpReflowError] = useState<unknown>(null);
+  const placementSseTimerRef = useRef<number | null>(null);
   const geometryChangedNotice = geometryChangedAssetId === assetId;
 
   useLiveEvents({
@@ -633,11 +636,17 @@ export function RedaccionEditorPage({
             }
           }
         }
-        void articlePlacements.reloadPlacements();
-        setFitRefreshToken((n) => n + 1);
-        if (activeView === 'maqueta') {
-          maquetaPreview.refreshPagePreview();
+        if (placementSseTimerRef.current !== null) {
+          window.clearTimeout(placementSseTimerRef.current);
         }
+        placementSseTimerRef.current = window.setTimeout(() => {
+          placementSseTimerRef.current = null;
+          void articlePlacements.reloadPlacements();
+          setFitRefreshToken((n) => n + 1);
+          if (activeView === 'maqueta') {
+            maquetaPreview.refreshPagePreview();
+          }
+        }, 150);
         return;
       }
 
@@ -666,6 +675,25 @@ export function RedaccionEditorPage({
     maquetaPreview,
     queryClient,
   ]);
+
+  useEffect(() => {
+    return () => {
+      if (placementSseTimerRef.current !== null) {
+        window.clearTimeout(placementSseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const reflowJumpsMut = useMutation({
+    ...reflowJumpsMutation(),
+    onSuccess: async () => {
+      setJumpReflowError(null);
+      await articlePlacements.reloadPlacements();
+      setFitRefreshToken((n) => n + 1);
+      maquetaPreview.refreshPagePreview();
+    },
+    onError: (err) => setJumpReflowError(err),
+  });
 
   // §7 Keyboard shortcuts (never uses Ctrl+Alt / AltGr or browser-reserved combos)
   useEffect(() => {
@@ -1440,6 +1468,11 @@ export function RedaccionEditorPage({
                   </Tabs.Panel>
 
                   <Tabs.Panel value="maqueta">
+                    {jumpReflowError ? (
+                      <Box mb="xs">
+                        <ProblemAlert error={jumpReflowError} />
+                      </Box>
+                    ) : null}
                     <MaquetaView
                       pages={articlePlacements.pages}
                       selectedPageId={activePageId}
@@ -1452,6 +1485,15 @@ export function RedaccionEditorPage({
                       isFramesLoading={maquetaPreview.isFramesLoading}
                       isEngineUnavailable={maquetaPreview.isEngineUnavailable}
                       geometryChanged={geometryChangedNotice}
+                      jumps={articlePlacements.jumps}
+                      isReflowingJumps={reflowJumpsMut.isPending}
+                      onReflowJumps={
+                        asset
+                          ? () => {
+                              reflowJumpsMut.mutate({ path: { asset_id: asset.id } });
+                            }
+                          : undefined
+                      }
                       onRefresh={maquetaPreview.refreshPagePreview}
                       onRefreshGeometry={() => void handleRefreshGeometry()}
                     />
